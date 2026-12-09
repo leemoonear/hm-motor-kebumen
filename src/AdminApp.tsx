@@ -1,0 +1,2989 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ChangeEvent, FormEvent } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { ArrowRight, Bot, CalendarDays, CircleGauge, Moon, Plus, Printer, ReceiptText, RefreshCw, Sun, Trash2 } from 'lucide-react'
+import PaymentFileActions from './PaymentFileActions'
+import {
+  contentTypeFromFileName,
+  PAYMENT_FILE_MAX_BYTES,
+  paymentFileExtension,
+  paymentUploadContentType,
+} from './lib/payment-files'
+import { supabase } from './lib/supabase'
+import { emptyPaymentSettings, normalizeWhatsappNumber, type PaymentSettings } from './lib/payment-settings'
+import { readThemePreference, saveThemePreference } from './lib/theme'
+import { localizeUiNode, readLanguagePreference, saveLanguagePreference, translateUi } from './lib/language'
+
+type AdminBooking = {
+  id: string
+  name: string
+  phone: string
+  brand: string
+  model: string
+  plate: string
+  service: string
+  date: string
+  time: string
+  status: string
+  customer_id: string | null
+}
+
+type AdminInvoice = {
+  id: string
+  invoice_number: string
+  description: string
+  booking_id: string | null
+  amount: number
+  deposit_amount: number
+  payment_status: string
+  due_at: string | null
+  created_at: string
+}
+
+type InvoiceItem = {
+  id: string
+  invoice_id: string
+  item_type: string
+  description: string
+  quantity: number
+  unit_price: number
+  line_total: number
+}
+
+type InvoicePayment = {
+  id: string
+  invoice_id: string
+  amount: number
+  payment_method: string
+  status: string
+  provider: string | null
+  reference: string | null
+  receipt_object_path: string | null
+  created_at: string
+}
+
+type PaymentProof = {
+  id: string
+  invoice_id: string
+  customer_id: string
+  object_path: string
+  amount: number
+  payment_method: string
+  transaction_at: string
+  status: 'pending' | 'verified' | 'rejected'
+  customer_note: string | null
+  reviewer_note: string | null
+  reviewed_by: string | null
+  reviewed_at: string | null
+  created_at: string
+}
+
+type Expense = {
+  id: string
+  category: string
+  description: string
+  amount: number
+  payment_method: string
+  incurred_at: string
+}
+
+type DailyFinancialRow = {
+  report_date: string
+  income_total: number
+  expense_total: number
+  net_total: number
+  income_count: number
+  expense_count: number
+}
+
+type StaffMember = {
+  user_id: string
+  email: string
+  role: string
+}
+
+type Supplier = {
+  id: string
+  name: string
+  phone: string | null
+}
+
+type InventoryItem = {
+  id: string
+  sku: string
+  name: string
+  category: string
+  unit: string
+  stock_on_hand: number
+  reorder_point: number
+  cost_price: number
+  sale_price: number
+  supplier_id: string | null
+  is_active: boolean
+}
+
+type InventoryMovement = {
+  id: string
+  inventory_item_id: string
+  movement_type: string
+  quantity_delta: number
+  stock_before: number
+  stock_after: number
+  reason: string
+  reference: string | null
+  created_at: string
+}
+
+type InvoiceLineDraft = {
+  item_type: 'service' | 'part' | 'labor' | 'fee' | 'discount' | 'tax'
+  description: string
+  quantity: string
+  unit_price: string
+}
+
+type AiAgentSettings = {
+  enabled: boolean
+  model: string
+  endpoint: string
+  systemPrompt: string
+  temperature: number
+  telegramEnabled: boolean
+  telegramAdminBindings: Record<string, string>
+}
+
+type AiAgentSecretName = 'providerApiKey' | 'telegramBotToken' | 'telegramWebhookSecret'
+type AiAgentSecretsConfigured = Record<AiAgentSecretName, boolean>
+const secretNamesForAdmin: { name: AiAgentSecretName; label: string }[] = [
+  { name: 'providerApiKey', label: 'API key provider' },
+  { name: 'telegramBotToken', label: 'token bot Telegram' },
+  { name: 'telegramWebhookSecret', label: 'secret webhook Telegram' },
+]
+
+const defaultAiAgentSettings: AiAgentSettings = {
+  enabled: false,
+  model: 'gpt-4o-mini',
+  endpoint: 'https://api.openai.com/v1/chat/completions',
+  systemPrompt: 'Kamu adalah asisten layanan pelanggan HM MOTOR. Jawab dalam Bahasa Indonesia dengan ramah dan singkat. Bantu pertanyaan umum tentang servis, booking, pembayaran, dan penggunaan aplikasi. Jangan mengarang harga, jam operasional, ketersediaan slot, status kendaraan, atau data transaksi; arahkan pelanggan menghubungi admin melalui WhatsApp untuk informasi spesifik. Jangan meminta kata sandi, OTP, nomor kartu, atau data sensitif. Kamu tidak memiliki akses atau izin untuk mengubah data booking, pembayaran, atau operasional.',
+  temperature: 0.3,
+  telegramEnabled: false,
+  telegramAdminBindings: {},
+}
+
+const emptyAiAgentSecrets: AiAgentSecretsConfigured = {
+  providerApiKey: false,
+  telegramBotToken: false,
+  telegramWebhookSecret: false,
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function parseAiAgentConfig(value: unknown): {
+  settings: AiAgentSettings
+  secretsConfigured: AiAgentSecretsConfigured
+} {
+  if (!isRecord(value) || !isRecord(value.settings) || !isRecord(value.secretsConfigured)) {
+    throw new Error('Respons pengaturan AI agent tidak valid.')
+  }
+  const { settings, secretsConfigured } = value
+  const configured: AiAgentSecretsConfigured = {
+    providerApiKey: secretsConfigured.providerApiKey === true,
+    telegramBotToken: secretsConfigured.telegramBotToken === true,
+    telegramWebhookSecret: secretsConfigured.telegramWebhookSecret === true,
+  }
+  if (
+    typeof settings.enabled !== 'boolean' ||
+    typeof settings.model !== 'string' ||
+    typeof settings.endpoint !== 'string' ||
+    typeof settings.systemPrompt !== 'string' ||
+    typeof settings.temperature !== 'number' ||
+    typeof settings.telegramEnabled !== 'boolean' ||
+    !isRecord(settings.telegramAdminBindings)
+  ) throw new Error('Nilai pengaturan AI agent tidak valid.')
+
+  const bindings: Record<string, string> = {}
+  for (const [telegramId, userId] of Object.entries(settings.telegramAdminBindings)) {
+    if (typeof userId !== 'string') throw new Error('Pemetaan Telegram admin tidak valid.')
+    bindings[telegramId] = userId
+  }
+  return {
+    settings: {
+      enabled: settings.enabled,
+      model: settings.model,
+      endpoint: settings.endpoint,
+      systemPrompt: settings.systemPrompt,
+      temperature: settings.temperature,
+      telegramEnabled: settings.telegramEnabled,
+      telegramAdminBindings: bindings,
+    },
+    secretsConfigured: configured,
+  }
+}
+
+const newInvoiceLine = (): InvoiceLineDraft => ({
+  item_type: 'service',
+  description: '',
+  quantity: '1',
+  unit_price: '',
+})
+
+const bookingStatuses = [
+  'Menunggu konfirmasi',
+  'Dikonfirmasi',
+  'Dijadwalkan',
+  'Kendaraan masuk',
+  'Sedang diperbaiki',
+  'Dikerjakan',
+  'Menunggu sparepart',
+  'Selesai',
+  'Siap Diambil',
+  'Dibatalkan',
+]
+
+const paymentMethods = [
+  ['cash', 'Tunai'],
+  ['bank_transfer', 'Transfer bank'],
+  ['qris', 'QRIS'],
+  ['e_wallet', 'E-wallet'],
+  ['credit_card', 'Kartu kredit'],
+  ['other', 'Lainnya'],
+] as const
+
+const getJakartaDateInput = () => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((item) => item.type === type)?.value ?? ''
+  return `${part('year')}-${part('month')}-${part('day')}`
+}
+
+const isFinanceStaffRole = (role: string | null) =>
+  ['super_admin', 'owner', 'manager', 'admin', 'cashier'].includes(role ?? '')
+
+const formatReportDate = (date: string, locale = 'id-ID') =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString(locale, {
+    timeZone: 'UTC',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  })
+
+function AdminApp() {
+  const [theme, setTheme] = useState(() => readThemePreference('hm-admin-theme'))
+  const [language, setLanguage] = useState(() => readLanguagePreference('hm-admin-language'))
+  const t = (text: string) => translateUi(text, language)
+  const locale = language === 'en' ? 'en-US' : 'id-ID'
+  const money = (value: number) => new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(value)
+  const filePickerActive = useRef(false)
+  const startAdminFilePicker = useCallback(() => {
+    filePickerActive.current = true
+  }, [])
+  const releaseAdminFilePicker = useCallback(() => {
+    filePickerActive.current = false
+  }, [])
+  const [session, setSession] = useState<Session | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [checkedAccessToken, setCheckedAccessToken] = useState<string | null>(null)
+  const [staffRole, setStaffRole] = useState<string | null>(null)
+  const [adminEmail, setAdminEmail] = useState('')
+  const [adminPassword, setAdminPassword] = useState('')
+  const [adminDisplayName, setAdminDisplayName] = useState('')
+  const [adminAvatarPath, setAdminAvatarPath] = useState('')
+  const [adminAvatarUrl, setAdminAvatarUrl] = useState('')
+  const [pendingAdminAvatar, setPendingAdminAvatar] = useState<File | null>(null)
+  const [pendingAdminAvatarUrl, setPendingAdminAvatarUrl] = useState('')
+  const [adminProfileBusy, setAdminProfileBusy] = useState(false)
+  const [adminProfileNotice, setAdminProfileNotice] = useState('')
+  const [loginBusy, setLoginBusy] = useState(false)
+  const [adminError, setAdminError] = useState('')
+  const [aiAgentSettings, setAiAgentSettings] = useState<AiAgentSettings>(defaultAiAgentSettings)
+  const [aiAgentBindingsDraft, setAiAgentBindingsDraft] = useState('{}')
+  const [aiAgentSecrets, setAiAgentSecrets] = useState<Record<AiAgentSecretName, string>>({
+    providerApiKey: '',
+    telegramBotToken: '',
+    telegramWebhookSecret: '',
+  })
+  const [aiAgentSecretsConfigured, setAiAgentSecretsConfigured] = useState(emptyAiAgentSecrets)
+  const [aiAgentClearSecrets, setAiAgentClearSecrets] = useState<AiAgentSecretName[]>([])
+  const [aiAgentBusy, setAiAgentBusy] = useState(false)
+  const [aiAgentTestBusy, setAiAgentTestBusy] = useState(false)
+  const [aiAgentWebhookBusy, setAiAgentWebhookBusy] = useState(false)
+  const [aiAgentNotice, setAiAgentNotice] = useState('')
+  const [aiAgentError, setAiAgentError] = useState('')
+  const [staffDirectory, setStaffDirectory] = useState<StaffMember[]>([])
+  const [staffEmail, setStaffEmail] = useState('')
+  const [staffRoleToAssign, setStaffRoleToAssign] = useState('admin')
+  const [staffBusy, setStaffBusy] = useState(false)
+  const [staffNotice, setStaffNotice] = useState('')
+  const [staffError, setStaffError] = useState('')
+  const [paymentSettings, setPaymentSettings] = useState<PaymentSettings>(emptyPaymentSettings)
+  const [paymentSettingsBusy, setPaymentSettingsBusy] = useState(false)
+  const [customerServiceBusy, setCustomerServiceBusy] = useState(false)
+  const [qrisUploadBusy, setQrisUploadBusy] = useState(false)
+  const [paymentSettingsNotice, setPaymentSettingsNotice] = useState('')
+  const [paymentSettingsError, setPaymentSettingsError] = useState('')
+  const [adminBookings, setAdminBookings] = useState<AdminBooking[]>([])
+  const [adminInvoices, setAdminInvoices] = useState<AdminInvoice[]>([])
+  const [invoiceItems, setInvoiceItems] = useState<InvoiceItem[]>([])
+  const [invoicePayments, setInvoicePayments] = useState<InvoicePayment[]>([])
+  const [paymentProofs, setPaymentProofs] = useState<PaymentProof[]>([])
+  const [proofReviewBusyId, setProofReviewBusyId] = useState<string | null>(null)
+  const [expenses, setExpenses] = useState<Expense[]>([])
+  const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([])
+  const [suppliers, setSuppliers] = useState<Supplier[]>([])
+  const [inventoryMovements, setInventoryMovements] = useState<InventoryMovement[]>([])
+  const [invoiceLines, setInvoiceLines] = useState<InvoiceLineDraft[]>([newInvoiceLine()])
+  const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null)
+  const [invoiceBusy, setInvoiceBusy] = useState(false)
+  const [paymentBusy, setPaymentBusy] = useState(false)
+  const [voidingPaymentId, setVoidingPaymentId] = useState<string | null>(null)
+  const [confirmingPaymentId, setConfirmingPaymentId] = useState<string | null>(null)
+  const [expenseBusy, setExpenseBusy] = useState(false)
+  const [inventoryBusy, setInventoryBusy] = useState(false)
+  const [dailyRange, setDailyRange] = useState(() => {
+    const today = getJakartaDateInput()
+    return { start: today, end: today }
+  })
+  const [dailyReportRange, setDailyReportRange] = useState(dailyRange)
+  const [dailyReportRefresh, setDailyReportRefresh] = useState(0)
+  const [dailyReport, setDailyReport] = useState<DailyFinancialRow[]>([])
+  const [dailyReportLoading, setDailyReportLoading] = useState(false)
+  const [dailyReportError, setDailyReportError] = useState('')
+  const [financePrint, setFinancePrint] = useState(false)
+  const [adminRefreshToken, setAdminRefreshToken] = useState(0)
+  const [archiveBusy, setArchiveBusy] = useState(false)
+  const [archiveNotice, setArchiveNotice] = useState('')
+
+  useEffect(() => {
+    saveThemePreference('hm-admin-theme', theme)
+  }, [theme])
+
+  useEffect(() => {
+    const handleWindowFocus = () => {
+      if (filePickerActive.current) releaseAdminFilePicker()
+    }
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible' && filePickerActive.current) {
+        releaseAdminFilePicker()
+      }
+    }
+    window.addEventListener('focus', handleWindowFocus)
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => {
+      window.removeEventListener('focus', handleWindowFocus)
+      document.removeEventListener('visibilitychange', handleVisibility)
+      filePickerActive.current = false
+    }
+  }, [releaseAdminFilePicker])
+
+  useEffect(() => {
+    saveLanguagePreference('hm-admin-language', language)
+    document.documentElement.lang = language
+  }, [language])
+
+  useEffect(() => {
+    let active = true
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!active) return
+      setSession(nextSession)
+      setAuthLoading(false)
+      setAdminError('')
+      if (!nextSession) {
+        setStaffRole(null)
+        setStaffDirectory([])
+        setStaffError('')
+        setPaymentSettingsError('')
+        setDailyReport([])
+        setDailyReportError('')
+        setDailyReportLoading(false)
+      }
+    })
+
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return
+      if (error) setAdminError(error.message)
+      setSession(data.session)
+      setAuthLoading(false)
+    }).catch((error: unknown) => {
+      if (!active) return
+      setAdminError(error instanceof Error ? error.message : 'Sesi login tidak dapat diperiksa.')
+      setAuthLoading(false)
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  const profileUserId = session?.user.id
+  useEffect(() => {
+    let active = true
+    if (!profileUserId) return
+    const loadProfile = async () => {
+      try {
+        const { data, error } = await supabase.from('staff_profiles')
+          .select('full_name, avatar_path')
+          .eq('user_id', profileUserId)
+          .maybeSingle()
+        if (!active) return
+        if (error) {
+          setAdminError(error.message)
+          return
+        }
+        const name = data?.full_name || ''
+        const path = data?.avatar_path || ''
+        setAdminDisplayName(name)
+        setAdminAvatarPath(path)
+        if (!path) {
+          setAdminAvatarUrl('')
+          return
+        }
+        const { data: avatar, error: avatarError } = await supabase.storage
+          .from('profile-avatars')
+          .createSignedUrl(path, 3600)
+        if (!active) return
+        if (avatarError) setAdminError(avatarError.message)
+        else setAdminAvatarUrl(avatar.signedUrl)
+      } catch (error) {
+        if (active) setAdminError(error instanceof Error ? error.message : 'Profil staf gagal dimuat.')
+      }
+    }
+    void loadProfile()
+    return () => { active = false }
+  }, [profileUserId])
+
+  useEffect(() => {
+    let active = true
+    if (authLoading) return
+    if (!session) return
+
+    const loadAdminBookings = async () => {
+      const { data: role, error: roleError } = await supabase
+        .from('staff_roles')
+        .select('role')
+        .eq('user_id', session.user.id)
+        .maybeSingle()
+
+      if (!active) return
+      if (roleError) {
+        setStaffRole(null)
+        setAdminBookings([])
+        setDailyReport([])
+        setDailyReportError('')
+        setDailyReportLoading(false)
+        setAdminError(roleError.message)
+        setCheckedAccessToken(session.access_token)
+        return
+      }
+      if (!role) {
+        setStaffRole(null)
+        setAdminBookings([])
+        setDailyReport([])
+        setDailyReportError('')
+        setDailyReportLoading(false)
+        setAdminError('Akun ini belum diberi role staf. Minta super admin menambahkan akses.')
+        setCheckedAccessToken(session.access_token)
+        return
+      }
+
+      setDailyReport([])
+      setDailyReportError('')
+      setDailyReportLoading(isFinanceStaffRole(role.role))
+      setStaffRole(role.role)
+      const [bookingResult, invoiceResult, itemResult, paymentResult, proofResult, expenseResult, inventoryResult, supplierResult, movementResult, paymentSettingsResult] = await Promise.all([
+        supabase
+          .from('bookings')
+          .select('id, name, phone, brand, model, plate, service, date, time, status, customer_id')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('invoices')
+          .select('id, invoice_number, description, booking_id, amount, deposit_amount, payment_status, due_at, created_at')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('invoice_items')
+          .select('id, invoice_id, item_type, description, quantity, unit_price, line_total')
+          .order('created_at'),
+        supabase
+          .from('invoice_payments')
+          .select('id, invoice_id, amount, payment_method, status, provider, reference, receipt_object_path, created_at')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('payment_proofs')
+          .select('id, invoice_id, customer_id, object_path, amount, payment_method, transaction_at, status, customer_note, reviewer_note, reviewed_by, reviewed_at, created_at')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('expenses')
+          .select('id, category, description, amount, payment_method, incurred_at')
+          .order('incurred_at', { ascending: false }),
+        supabase
+          .from('inventory_items')
+          .select('id, sku, name, category, unit, stock_on_hand, reorder_point, cost_price, sale_price, supplier_id, is_active')
+          .order('name'),
+        supabase
+          .from('suppliers')
+          .select('id, name, phone')
+          .order('name'),
+        supabase
+          .from('inventory_movements')
+          .select('id, inventory_item_id, movement_type, quantity_delta, stock_before, stock_after, reason, reference, created_at')
+          .order('created_at', { ascending: false })
+          .limit(50),
+        supabase
+          .from('payment_settings')
+          .select('id, bank_name, bank_account_number, bank_account_name, qris_image_url, instructions, enabled_methods, customer_service_whatsapp, updated_at')
+          .eq('id', true)
+          .maybeSingle(),
+      ])
+
+      if (!active) return
+      if (bookingResult.error) {
+        setAdminError(bookingResult.error.message)
+        setAdminBookings([])
+      } else {
+        setAdminBookings((bookingResult.data || []).map((booking) => ({
+          ...booking,
+          time: String(booking.time).slice(0, 5),
+        })))
+      }
+      if (invoiceResult.error) {
+        setAdminError(invoiceResult.error.message)
+        setAdminInvoices([])
+      } else setAdminInvoices(invoiceResult.data || [])
+      if (itemResult.error) {
+        setAdminError(itemResult.error.message)
+        setInvoiceItems([])
+      } else setInvoiceItems(itemResult.data || [])
+      if (paymentResult.error) {
+        setAdminError(paymentResult.error.message)
+        setInvoicePayments([])
+      } else setInvoicePayments(paymentResult.data || [])
+      if (proofResult.error) {
+        setAdminError(proofResult.error.message)
+        setPaymentProofs([])
+      } else setPaymentProofs(proofResult.data || [])
+      if (expenseResult.error) {
+        setAdminError(expenseResult.error.message)
+        setExpenses([])
+      } else setExpenses(expenseResult.data || [])
+      if (inventoryResult.error) {
+        setAdminError(inventoryResult.error.message)
+        setInventoryItems([])
+      } else setInventoryItems(inventoryResult.data || [])
+      if (supplierResult.error) {
+        setAdminError(supplierResult.error.message)
+        setSuppliers([])
+      } else setSuppliers(supplierResult.data || [])
+      if (movementResult.error) {
+        setAdminError(movementResult.error.message)
+        setInventoryMovements([])
+      } else setInventoryMovements(movementResult.data || [])
+      if (paymentSettingsResult.error) {
+        setPaymentSettingsError(paymentSettingsResult.error.message)
+      } else if (paymentSettingsResult.data) {
+        setPaymentSettings({ ...emptyPaymentSettings, ...paymentSettingsResult.data })
+        setPaymentSettingsError('')
+      }
+      setCheckedAccessToken(session.access_token)
+    }
+
+    void loadAdminBookings()
+    return () => { active = false }
+  }, [authLoading, session, adminRefreshToken])
+
+  useEffect(() => {
+    let active = true
+    if (staffRole !== 'super_admin') return
+
+    void supabase.functions.invoke('staff-management', { body: { action: 'list' } })
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) {
+          setStaffError(error.message)
+          return
+        }
+        setStaffDirectory(Array.isArray(data?.staff) ? data.staff as StaffMember[] : [])
+      })
+      .catch((error: unknown) => {
+        if (active) setStaffError(error instanceof Error ? error.message : 'Daftar staf tidak dapat dimuat.')
+      })
+
+    return () => { active = false }
+  }, [staffRole])
+
+  const realtimeUserId = session?.user.id
+  useEffect(() => {
+    if (!realtimeUserId || !isFinanceStaffRole(staffRole)) return
+
+    let active = true
+    const refreshPaymentProofs = async () => {
+      const { data, error } = await supabase
+        .from('payment_proofs')
+        .select('id, invoice_id, customer_id, object_path, amount, payment_method, transaction_at, status, customer_note, reviewer_note, reviewed_by, reviewed_at, created_at')
+        .order('created_at', { ascending: false })
+      if (!active) return
+      if (error) {
+        setAdminError(error.message)
+        return
+      }
+      setPaymentProofs(data || [])
+    }
+
+    const channel = supabase
+      .channel(`admin-payment-proofs-${realtimeUserId}`)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'payment_proofs',
+      }, () => { void refreshPaymentProofs() })
+      .subscribe((status) => {
+        if (active && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) {
+          setAdminError('Pembaruan bukti transaksi tidak tersambung. Muat ulang aplikasi.')
+        }
+      })
+
+    return () => {
+      active = false
+      void supabase.removeChannel(channel)
+    }
+  }, [realtimeUserId, staffRole])
+
+  useEffect(() => {
+    let active = true
+    if (staffRole !== 'super_admin') return
+
+    void supabase.functions.invoke('ai-agent-config', { body: { action: 'get' } })
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) {
+          setAiAgentError(error.message)
+          return
+        }
+        try {
+          const response = parseAiAgentConfig(data)
+          setAiAgentSettings(response.settings)
+          setAiAgentBindingsDraft(JSON.stringify(response.settings.telegramAdminBindings, null, 2))
+          setAiAgentSecretsConfigured(response.secretsConfigured)
+        } catch (parseError) {
+          setAiAgentError(parseError instanceof Error ? parseError.message : 'Pengaturan AI agent tidak valid.')
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) setAiAgentError(error instanceof Error ? error.message : 'Pengaturan AI agent gagal dimuat.')
+      })
+
+    return () => { active = false }
+  }, [staffRole])
+
+  useEffect(() => {
+    if (!session || !isFinanceStaffRole(staffRole)) return
+
+    let active = true
+    const loadDailyReport = async () => {
+      try {
+        const { data, error } = await supabase.rpc('get_daily_financial_summary', {
+          p_start_date: dailyReportRange.start,
+          p_end_date: dailyReportRange.end,
+        })
+        if (!active) return
+        if (error) {
+          setDailyReportError(error.message)
+          return
+        }
+        if (!Array.isArray(data)) {
+          setDailyReportError('Format data laporan keuangan tidak valid.')
+          return
+        }
+        setDailyReport(data.map((row) => ({
+          report_date: String(row.report_date),
+          income_total: Number(row.income_total),
+          expense_total: Number(row.expense_total),
+          net_total: Number(row.net_total),
+          income_count: Number(row.income_count),
+          expense_count: Number(row.expense_count),
+        })))
+      } catch (error) {
+        if (active) {
+          setDailyReportError(error instanceof Error ? error.message : 'Laporan keuangan tidak dapat dimuat.')
+        }
+      } finally {
+        if (active) setDailyReportLoading(false)
+      }
+    }
+
+    void loadDailyReport()
+
+    return () => { active = false }
+  }, [session, staffRole, dailyReportRange.start, dailyReportRange.end, dailyReportRefresh])
+
+  const showDailyReport = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const startTime = Date.parse(`${dailyRange.start}T00:00:00Z`)
+    const endTime = Date.parse(`${dailyRange.end}T00:00:00Z`)
+    if (!Number.isFinite(startTime) || !Number.isFinite(endTime) || endTime < startTime) {
+      setDailyReportError('Pilih rentang tanggal yang valid dan tidak terbalik.')
+      return
+    }
+    if ((endTime - startTime) / 86_400_000 > 365) {
+      setDailyReportError('Rentang laporan maksimal 366 hari.')
+      return
+    }
+
+    setDailyReportError('')
+    setDailyReport([])
+    setDailyReportLoading(true)
+    if (dailyRange.start === dailyReportRange.start && dailyRange.end === dailyReportRange.end) {
+      setDailyReportRefresh((current) => current + 1)
+    } else {
+      setDailyReportRange(dailyRange)
+    }
+  }
+
+  const adminLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setLoginBusy(true)
+    setAdminError('')
+    const { error } = await supabase.auth.signInWithPassword({
+      email: adminEmail,
+      password: adminPassword,
+    })
+    if (error) setAdminError(error.message)
+    setLoginBusy(false)
+  }
+
+  const adminLogout = async () => {
+    const { error } = await supabase.auth.signOut()
+    if (error) setAdminError(error.message)
+  }
+
+  const saveAdminProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!session) return
+    setAdminProfileBusy(true)
+    setAdminProfileNotice('')
+    setAdminError('')
+    const oldPath = adminAvatarPath
+    let newPath: string | null = null
+    let avatarUploaded = false
+    try {
+      if (pendingAdminAvatar) {
+        const extensions: Record<string, string> = {
+          'image/jpeg': 'jpg',
+          'image/png': 'png',
+          'image/webp': 'webp',
+        }
+        const extension = extensions[pendingAdminAvatar.type]
+        if (!extension || pendingAdminAvatar.size > 2 * 1024 * 1024) {
+          setAdminError('Pilih gambar JPG, PNG, atau WebP maksimal 2 MB.')
+          return
+        }
+        newPath = `${session.user.id}/${crypto.randomUUID()}.${extension}`
+        const { error: uploadError } = await supabase.storage
+          .from('profile-avatars')
+          .upload(newPath, pendingAdminAvatar, { contentType: pendingAdminAvatar.type, cacheControl: '3600' })
+        if (uploadError) throw uploadError
+        avatarUploaded = true
+      }
+      const { error } = await supabase.from('staff_profiles').upsert({
+        user_id: session.user.id,
+        full_name: adminDisplayName.trim(),
+        avatar_path: (newPath ?? adminAvatarPath) || null,
+      }, { onConflict: 'user_id' })
+      if (error) throw error
+      if (newPath) {
+        setAdminAvatarPath(newPath)
+        const { data: avatar, error: avatarError } = await supabase.storage
+          .from('profile-avatars')
+          .createSignedUrl(newPath, 3600)
+        if (avatarError) {
+          setAdminAvatarUrl('')
+          setAdminProfileNotice('Profil tersimpan. Pratinjau avatar baru belum dapat dimuat.')
+        } else {
+          setAdminAvatarUrl(avatar.signedUrl)
+          setAdminProfileNotice('Profil dan avatar staf berhasil diperbarui.')
+        }
+        if (oldPath) {
+          const { error: cleanupError } = await supabase.storage.from('profile-avatars').remove([oldPath])
+          if (cleanupError) console.warn('Avatar staf lama belum dapat dihapus.', cleanupError)
+        }
+      } else {
+        setAdminProfileNotice('Profil staf berhasil disimpan.')
+      }
+      setPendingAdminAvatar(null)
+      setPendingAdminAvatarUrl('')
+    } catch (error) {
+      if (avatarUploaded && newPath) {
+        await supabase.storage.from('profile-avatars').remove([newPath])
+      }
+      setAdminError(error instanceof Error ? error.message : 'Profil staf gagal disimpan.')
+    } finally {
+      setAdminProfileBusy(false)
+    }
+  }
+
+  const uploadAdminAvatar = async (event: ChangeEvent<HTMLInputElement>) => {
+    releaseAdminFilePicker()
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (!file || !session) return
+    const extensions: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+    }
+    const extension = extensions[file.type]
+    if (!extension || file.size > 2 * 1024 * 1024) {
+      setAdminError('Pilih gambar JPG, PNG, atau WebP maksimal 2 MB.')
+      return
+    }
+    setAdminError('')
+    setPendingAdminAvatar(file)
+    setPendingAdminAvatarUrl(URL.createObjectURL(file))
+    setAdminProfileNotice('Pratinjau avatar siap. Tekan Simpan profil untuk menyimpan.')
+  }
+
+  const removeAdminAvatar = async () => {
+    if (!session || adminProfileBusy) return
+    setAdminProfileBusy(true)
+    setAdminError('')
+    setAdminProfileNotice('')
+    const oldPath = adminAvatarPath
+    try {
+      const { error } = await supabase.from('staff_profiles').upsert({
+        user_id: session.user.id,
+        full_name: adminDisplayName.trim(),
+        avatar_path: null,
+      }, { onConflict: 'user_id' })
+      if (error) throw error
+      setAdminAvatarPath('')
+      setAdminAvatarUrl('')
+      setPendingAdminAvatar(null)
+      setPendingAdminAvatarUrl('')
+      if (oldPath) {
+        const { error: cleanupError } = await supabase.storage.from('profile-avatars').remove([oldPath])
+        if (cleanupError) throw cleanupError
+      }
+      setAdminProfileNotice('Avatar staf berhasil dihapus.')
+    } catch (error) {
+      setAdminError(error instanceof Error ? error.message : 'Avatar staf gagal dihapus.')
+    } finally {
+      setAdminProfileBusy(false)
+    }
+  }
+
+  const inviteStaff = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (staffRole !== 'super_admin') return
+    setStaffBusy(true)
+    setStaffError('')
+    setStaffNotice('')
+    try {
+      const { data, error } = await supabase.functions.invoke('staff-management', {
+        body: { action: 'invite', email: staffEmail.trim(), role: staffRoleToAssign },
+      })
+      if (error) throw error
+      setStaffNotice(`Undangan dikirim ke ${data.email}. Staf akan mengatur password lewat email undangan.`)
+      setStaffEmail('')
+      const { data: directory, error: directoryError } = await supabase.functions.invoke(
+        'staff-management',
+        { body: { action: 'list' } },
+      )
+      if (directoryError) throw directoryError
+      setStaffDirectory(Array.isArray(directory?.staff) ? directory.staff as StaffMember[] : [])
+    } catch (error) {
+      setStaffError(error instanceof Error ? error.message : 'Undangan staf tidak dapat dikirim.')
+    } finally {
+      setStaffBusy(false)
+    }
+  }
+
+  const saveAiAgentSettings = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (staffRole !== 'super_admin' || aiAgentBusy) return
+    setAiAgentBusy(true)
+    setAiAgentError('')
+    setAiAgentNotice('')
+    try {
+      const bindings: unknown = JSON.parse(aiAgentBindingsDraft)
+      if (!isRecord(bindings)) throw new Error('Pemetaan Telegram harus berupa objek JSON.')
+      const { data, error } = await supabase.functions.invoke('ai-agent-config', {
+        body: {
+          action: 'save',
+          settings: { ...aiAgentSettings, telegramAdminBindings: bindings },
+          secrets: aiAgentSecrets,
+          clearSecrets: aiAgentClearSecrets,
+        },
+      })
+      if (error) throw new Error(isRecord(data) && typeof data.error === 'string' ? data.error : error.message)
+      const response = parseAiAgentConfig(data)
+      setAiAgentSettings(response.settings)
+      setAiAgentBindingsDraft(JSON.stringify(response.settings.telegramAdminBindings, null, 2))
+      setAiAgentSecretsConfigured(response.secretsConfigured)
+      setAiAgentSecrets({ providerApiKey: '', telegramBotToken: '', telegramWebhookSecret: '' })
+      setAiAgentClearSecrets([])
+      setAiAgentNotice('Pengaturan AI agent berhasil disimpan. Nilai rahasia hanya disimpan di server dan tidak ditampilkan kembali.')
+    } catch (error) {
+      setAiAgentError(error instanceof Error ? error.message : 'Pengaturan AI agent gagal disimpan.')
+    } finally {
+      setAiAgentBusy(false)
+    }
+  }
+
+  const testAiProvider = async () => {
+    if (staffRole !== 'super_admin' || aiAgentTestBusy) return
+    setAiAgentTestBusy(true)
+    setAiAgentError('')
+    setAiAgentNotice('')
+    try {
+      const { data, error } = await supabase.functions.invoke('ai-agent-config', {
+        body: { action: 'test-provider' },
+      })
+      if (error) throw new Error(isRecord(data) && typeof data.error === 'string' ? data.error : error.message)
+      if (!isRecord(data) || data.ok !== true) throw new Error('Provider tidak mengonfirmasi koneksi.')
+      setAiAgentNotice(`Koneksi provider berhasil diuji dengan model ${aiAgentSettings.model}.`)
+    } catch (error) {
+      setAiAgentError(error instanceof Error ? error.message : 'Koneksi provider gagal diuji.')
+    } finally {
+      setAiAgentTestBusy(false)
+    }
+  }
+
+  const configureTelegramWebhook = async () => {
+    if (staffRole !== 'super_admin' || aiAgentWebhookBusy) return
+    setAiAgentWebhookBusy(true)
+    setAiAgentError('')
+    setAiAgentNotice('')
+    try {
+      const { data, error } = await supabase.functions.invoke('ai-agent-config', {
+        body: { action: 'set-webhook' },
+      })
+      if (error) throw new Error(isRecord(data) && typeof data.error === 'string' ? data.error : error.message)
+      if (!isRecord(data) || data.ok !== true || typeof data.webhookUrl !== 'string') {
+        throw new Error('Webhook Telegram tidak berhasil dikonfigurasi.')
+      }
+      setAiAgentNotice(`Webhook Telegram aktif di ${data.webhookUrl}.`)
+    } catch (error) {
+      setAiAgentError(error instanceof Error ? error.message : 'Webhook Telegram gagal dikonfigurasi.')
+    } finally {
+      setAiAgentWebhookBusy(false)
+    }
+  }
+
+  const updateBookingStatus = async (id: string, status: string) => {
+    const { error } = await supabase
+      .from('bookings')
+      .update({ status })
+      .eq('id', id)
+    if (error) {
+      setAdminError(error.message)
+      return
+    }
+    setAdminBookings((current) =>
+      current.map((booking) => booking.id === id ? { ...booking, status } : booking),
+    )
+  }
+
+  const createInvoice = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
+    const bookingId = String(form.get('bookingId') || '')
+    const booking = adminBookings.find((item) => item.id === bookingId && item.customer_id)
+    const description = String(form.get('description') || '').trim()
+    const dueDate = String(form.get('dueDate') || '')
+    const initialPayment = Number(form.get('initialPayment') || 0)
+    const paymentMethod = String(form.get('paymentMethod') || '')
+    const paymentReference = String(form.get('paymentReference') || '').trim()
+    const parsedItems = invoiceLines.map((item) => ({
+      item_type: item.item_type,
+      description: item.description.trim(),
+      quantity: Number(item.quantity),
+      unit_price: Number(item.unit_price),
+    }))
+    const total = parsedItems.reduce((sum, item) => {
+      const lineTotal = Math.round(item.quantity * item.unit_price * 100) / 100
+      return sum + (item.item_type === 'discount' ? -lineTotal : lineTotal)
+    }, 0)
+    if (!booking?.customer_id) {
+      setAdminError('Pilih booking pelanggan yang sudah terhubung ke akun.')
+      return
+    }
+    if (!description || description.length > 500 || parsedItems.length === 0 ||
+      parsedItems.some((item) =>
+        !item.description || item.description.length > 250 ||
+        !Number.isFinite(item.quantity) || item.quantity <= 0 ||
+        !Number.isFinite(item.unit_price) || item.unit_price < 0 ||
+        item.unit_price > 9_999_999_999.99
+      ) || !Number.isFinite(total) || total <= 0 || total > 9_999_999_999.99 || !Number.isInteger(total) ||
+      !Number.isFinite(initialPayment) || initialPayment < 0 || !Number.isInteger(initialPayment) || initialPayment > total ||
+      (initialPayment > 0 && !paymentMethods.some(([value]) => value === paymentMethod))) {
+      setAdminError('Periksa uraian, rincian pekerjaan/suku cadang, total, dan pembayaran awal.')
+      return
+    }
+
+    setInvoiceBusy(true)
+    setAdminError('')
+    const { error } = await supabase.rpc('create_invoice', {
+      p_booking_id: booking.id,
+      p_description: description,
+      p_items: parsedItems,
+      p_due_at: dueDate ? new Date(`${dueDate}T23:59:59`).toISOString() : null,
+      p_initial_payment: initialPayment,
+      p_payment_method: initialPayment > 0 ? paymentMethod : null,
+      p_payment_reference: paymentReference || null,
+    })
+    if (error) {
+      setAdminError(error.message)
+    } else {
+      const [invoiceResult, itemResult, paymentResult] = await Promise.all([
+        supabase
+          .from('invoices')
+          .select('id, invoice_number, description, booking_id, amount, deposit_amount, payment_status, due_at, created_at')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('invoice_items')
+          .select('id, invoice_id, item_type, description, quantity, unit_price, line_total')
+          .order('created_at'),
+        supabase
+          .from('invoice_payments')
+          .select('id, invoice_id, amount, payment_method, status, provider, reference, receipt_object_path, created_at')
+          .order('created_at', { ascending: false }),
+      ])
+      if (invoiceResult.error || itemResult.error || paymentResult.error) {
+        setAdminError(
+          invoiceResult.error?.message ||
+          itemResult.error?.message ||
+          paymentResult.error?.message ||
+          'Invoice tersimpan, tetapi data turunannya gagal dimuat ulang.',
+        )
+      } else {
+        setAdminInvoices(invoiceResult.data || [])
+        setInvoiceItems(itemResult.data || [])
+        setInvoicePayments(paymentResult.data || [])
+      }
+      formElement.reset()
+      setInvoiceLines([newInvoiceLine()])
+    }
+    setInvoiceBusy(false)
+  }
+
+  const recordPayment = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
+    const invoiceId = String(form.get('invoiceId') || '')
+    const amount = Number(form.get('paymentAmount'))
+    const paymentMethod = String(form.get('recordPaymentMethod') || '')
+    const reference = String(form.get('paymentReference') || '').trim()
+    const receiptEntry = form.get('paymentReceipt')
+    const receiptFile = receiptEntry && typeof receiptEntry !== 'string' && receiptEntry.size > 0
+      ? receiptEntry
+      : null
+    const receiptContentType = receiptFile
+      ? paymentUploadContentType(receiptFile.type, receiptFile.name)
+      : null
+    const receiptExtension = receiptContentType ? paymentFileExtension(receiptContentType) : null
+    if (!invoiceId || !Number.isSafeInteger(amount) || amount <= 0 ||
+      !paymentMethods.some(([value]) => value === paymentMethod)) {
+      setAdminError('Pilih invoice dan masukkan jumlah serta metode pembayaran yang valid.')
+      return
+    }
+    if (receiptFile && (
+      !receiptContentType ||
+      !receiptExtension ||
+      receiptFile.size > PAYMENT_FILE_MAX_BYTES
+    )) {
+      setAdminError('Bukti harus JPG, PNG, atau PDF dan maksimal 5 MB.')
+      return
+    }
+    const uploaderId = session?.user.id
+    if (!uploaderId) {
+      setAdminError('Sesi admin berakhir. Silakan masuk kembali.')
+      return
+    }
+
+    setPaymentBusy(true)
+    setAdminError('')
+    let receiptPath: string | null = null
+    let paymentSaved = false
+    try {
+      if (receiptFile && receiptContentType && receiptExtension) {
+        receiptPath = `${uploaderId}/${crypto.randomUUID()}.${receiptExtension}`
+        const { error: uploadError } = await supabase.storage
+          .from('payment-proofs')
+          .upload(receiptPath, receiptFile, {
+            contentType: receiptContentType,
+            upsert: false,
+          })
+        if (uploadError) throw uploadError
+      }
+
+      const { error: insertError } = await supabase.from('invoice_payments').insert({
+        invoice_id: invoiceId,
+        amount,
+        payment_method: paymentMethod,
+        status: 'paid',
+        reference: reference || null,
+        received_by: uploaderId,
+        receipt_object_path: receiptPath,
+      })
+      if (insertError) throw insertError
+      paymentSaved = true
+
+      const [invoiceResult, paymentResult] = await Promise.all([
+        supabase
+          .from('invoices')
+          .select('id, invoice_number, description, booking_id, amount, deposit_amount, payment_status, due_at, created_at')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('invoice_payments')
+          .select('id, invoice_id, amount, payment_method, status, provider, reference, receipt_object_path, created_at')
+          .order('created_at', { ascending: false }),
+      ])
+      if (invoiceResult.error) throw invoiceResult.error
+      if (paymentResult.error) throw paymentResult.error
+      setAdminInvoices(invoiceResult.data || [])
+      setInvoicePayments(paymentResult.data || [])
+      formElement.reset()
+    } catch (error) {
+      if (receiptPath && !paymentSaved) {
+        try {
+          const { error: cleanupError } = await supabase.storage
+            .from('payment-proofs')
+            .remove([receiptPath])
+          if (cleanupError) console.error('Could not clean up an unlinked invoice receipt.', cleanupError)
+        } catch (cleanupError) {
+          console.error('Could not clean up an unlinked invoice receipt.', cleanupError)
+        }
+      }
+      const message = error instanceof Error
+        ? error.message
+        : error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+          ? error.message
+          : 'Pembayaran tidak dapat disimpan.'
+      setAdminError(message)
+    } finally {
+      setPaymentBusy(false)
+    }
+  }
+
+  const voidPayment = async (payment: InvoicePayment) => {
+    if (!['super_admin', 'owner', 'manager', 'admin'].includes(staffRole ?? '') ||
+      payment.provider !== null || payment.status !== 'paid') return
+    if (!window.confirm(t(
+      'Hapus transaksi manual ini dari riwayat? Transaksi akan ditandai dibatalkan dan tidak lagi dihitung pada invoice, tetapi jejak auditnya tetap disimpan.',
+    ))) return
+
+    setVoidingPaymentId(payment.id)
+    setAdminError('')
+    try {
+      const { error } = await supabase.rpc('void_invoice_payment', {
+        p_payment_id: payment.id,
+      })
+      if (error) {
+        setAdminError(error.message)
+        return
+      }
+
+      setInvoicePayments((current) => current.map((item) =>
+        item.id === payment.id ? { ...item, status: 'voided' } : item,
+      ))
+      const { data: invoice, error: invoiceError } = await supabase
+        .from('invoices')
+        .select('payment_status')
+        .eq('id', payment.invoice_id)
+        .single()
+      if (invoiceError) {
+        setAdminError(`Transaksi dibatalkan, tetapi status invoice gagal dimuat ulang: ${invoiceError.message}`)
+      } else {
+        setAdminInvoices((current) => current.map((item) =>
+          item.id === payment.invoice_id
+            ? { ...item, payment_status: invoice.payment_status }
+            : item,
+        ))
+      }
+    } catch (error) {
+      setAdminError(error instanceof Error ? error.message : 'Transaksi tidak dapat dibatalkan.')
+    } finally {
+      setVoidingPaymentId(null)
+    }
+  }
+
+  const confirmPayment = async (payment: InvoicePayment) => {
+    if (!['super_admin', 'owner', 'manager', 'admin'].includes(staffRole ?? '') ||
+      payment.provider !== null || payment.status !== 'pending') return
+    if (!window.confirm(t(
+      'Konfirmasi bahwa dana untuk transaksi ini sudah benar-benar diterima? Status invoice akan diperbarui setelah konfirmasi.',
+    ))) return
+
+    setConfirmingPaymentId(payment.id)
+    setAdminError('')
+    try {
+      const { error } = await supabase.rpc('confirm_manual_payment', {
+        p_payment_id: payment.id,
+      })
+      if (error) {
+        setAdminError(error.message)
+        return
+      }
+      setInvoicePayments((current) => current.map((item) =>
+        item.id === payment.id ? { ...item, status: 'paid' } : item,
+      ))
+      const { data: invoice, error: invoiceError } = await supabase
+        .from('invoices')
+        .select('payment_status')
+        .eq('id', payment.invoice_id)
+        .single()
+      if (invoiceError) {
+        setAdminError(`Pembayaran dikonfirmasi, tetapi status invoice gagal dimuat ulang: ${invoiceError.message}`)
+      } else {
+        setAdminInvoices((current) => current.map((item) =>
+          item.id === payment.invoice_id
+            ? { ...item, payment_status: invoice.payment_status }
+            : item,
+        ))
+      }
+    } catch (error) {
+      setAdminError(error instanceof Error ? error.message : 'Pembayaran tidak dapat dikonfirmasi.')
+    } finally {
+      setConfirmingPaymentId(null)
+    }
+  }
+
+  const reviewPaymentProof = async (proof: PaymentProof, decision: 'verified' | 'rejected') => {
+    if (!['super_admin', 'owner', 'manager', 'admin', 'cashier'].includes(staffRole ?? '') || proof.status !== 'pending') return
+
+    const reviewerNote = decision === 'rejected'
+      ? window.prompt(t('Jelaskan alasan penolakan agar customer tahu yang perlu diperbaiki:'))
+      : null
+    if (decision === 'rejected' && !reviewerNote?.trim()) {
+      if (reviewerNote !== null) setAdminError('Catatan wajib diisi saat menolak bukti pembayaran.')
+      return
+    }
+    if (decision === 'verified' && !window.confirm(
+      translateUi(`Pastikan dana ${money(Number(proof.amount))} benar-benar diterima sebelum menyetujui bukti ini.`, language),
+    )) return
+
+    setProofReviewBusyId(proof.id)
+    setAdminError('')
+    try {
+      const { error } = await supabase.rpc('review_payment_proof', {
+        p_proof_id: proof.id,
+        p_decision: decision,
+        p_reviewer_note: reviewerNote?.trim() || null,
+      })
+      if (error) throw error
+
+      const [proofResult, paymentResult, invoiceResult] = await Promise.all([
+        supabase
+          .from('payment_proofs')
+          .select('id, invoice_id, customer_id, object_path, amount, payment_method, transaction_at, status, customer_note, reviewer_note, reviewed_by, reviewed_at, created_at')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('invoice_payments')
+          .select('id, invoice_id, amount, payment_method, status, provider, reference, receipt_object_path, created_at')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('invoices')
+          .select('id, payment_status'),
+      ])
+      if (proofResult.error) throw proofResult.error
+      if (paymentResult.error) throw paymentResult.error
+      if (invoiceResult.error) throw invoiceResult.error
+
+      setPaymentProofs(proofResult.data || [])
+      setInvoicePayments(paymentResult.data || [])
+      setAdminInvoices((current) => current.map((invoice) => ({
+        ...invoice,
+        payment_status: invoiceResult.data?.find((item) => item.id === invoice.id)?.payment_status ?? invoice.payment_status,
+      })))
+    } catch (error) {
+      setAdminError(error instanceof Error ? `Bukti pembayaran gagal diproses: ${error.message}` : 'Bukti pembayaran gagal diproses.')
+    } finally {
+      setProofReviewBusyId(null)
+    }
+  }
+
+  const savePaymentSettings = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const bankFields = [
+      paymentSettings.bank_name.trim(),
+      paymentSettings.bank_account_number.trim(),
+      paymentSettings.bank_account_name.trim(),
+    ]
+    const hasAnyBankField = bankFields.some(Boolean)
+    if (hasAnyBankField && bankFields.some((value) => !value)) {
+      setPaymentSettingsError('Isi nama bank, nomor rekening, dan nama pemilik secara lengkap.')
+      return
+    }
+    if (paymentSettings.enabled_methods.includes('bank_transfer') && bankFields.some((value) => !value)) {
+      setPaymentSettingsError('Lengkapi rekening sebelum mempublikasikan metode transfer bank.')
+      return
+    }
+    if (paymentSettings.enabled_methods.includes('qris') && !paymentSettings.qris_image_url.trim()) {
+      setPaymentSettingsError('Unggah gambar QRIS sebelum mempublikasikan metode QRIS.')
+      return
+    }
+    const customerServiceWhatsapp = normalizeWhatsappNumber(paymentSettings.customer_service_whatsapp)
+    if (!customerServiceWhatsapp) {
+      setPaymentSettingsError('Masukkan nomor CS yang benar, misalnya 0812 3456 7890 atau +62 812 3456 7890.')
+      return
+    }
+    if (paymentSettings.qris_image_url && !/^https:\/\/\S+$/i.test(paymentSettings.qris_image_url.trim())) {
+      setPaymentSettingsError('Tautan QRIS harus menggunakan alamat HTTPS yang valid.')
+      return
+    }
+
+    setPaymentSettingsBusy(true)
+    setPaymentSettingsError('')
+    setPaymentSettingsNotice('')
+    try {
+      const nextSettings = {
+        bank_name: bankFields[0],
+        bank_account_number: bankFields[1],
+        bank_account_name: bankFields[2],
+        qris_image_url: paymentSettings.qris_image_url.trim(),
+        instructions: paymentSettings.instructions.trim(),
+        enabled_methods: paymentSettings.enabled_methods,
+        customer_service_whatsapp: customerServiceWhatsapp,
+        updated_at: new Date().toISOString(),
+      }
+      const { data, error } = await supabase
+        .from('payment_settings')
+        .update(nextSettings)
+        .eq('id', true)
+        .select('id')
+        .maybeSingle()
+      if (error) {
+        setPaymentSettingsError(error.message)
+      } else if (!data) {
+        setPaymentSettingsError('Pengaturan tidak tersimpan. Periksa akses admin dan coba lagi.')
+      } else {
+        setPaymentSettings((current) => ({ ...current, ...nextSettings }))
+        setPaymentSettingsNotice('Pengaturan customer berhasil disimpan.')
+      }
+    } catch (error) {
+      setPaymentSettingsError(error instanceof Error ? error.message : 'Pengaturan pembayaran gagal disimpan.')
+    } finally {
+      setPaymentSettingsBusy(false)
+    }
+  }
+
+  const saveCustomerServiceWhatsapp = async () => {
+    const customerServiceWhatsapp = normalizeWhatsappNumber(paymentSettings.customer_service_whatsapp)
+    if (!customerServiceWhatsapp) {
+      setPaymentSettingsError('Masukkan nomor CS yang benar, misalnya 0812 3456 7890 atau +62 812 3456 7890.')
+      return
+    }
+
+    setCustomerServiceBusy(true)
+    setPaymentSettingsError('')
+    setPaymentSettingsNotice('')
+    try {
+      const { data, error } = await supabase
+        .from('payment_settings')
+        .update({
+          customer_service_whatsapp: customerServiceWhatsapp,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', true)
+        .select('id')
+        .maybeSingle()
+
+      if (error) {
+        setPaymentSettingsError(`Nomor CS gagal disimpan: ${error.message}`)
+      } else if (!data) {
+        setPaymentSettingsError('Nomor CS tidak tersimpan. Pastikan akun ini memiliki akses admin.')
+      } else {
+        setPaymentSettings((current) => ({ ...current, customer_service_whatsapp: customerServiceWhatsapp }))
+        setPaymentSettingsNotice('Nomor CS tersimpan. Tombol WhatsApp customer akan memakai nomor ini.')
+      }
+    } catch (error) {
+      setPaymentSettingsError(error instanceof Error ? `Nomor CS gagal disimpan: ${error.message}` : 'Nomor CS gagal disimpan. Coba lagi.')
+    } finally {
+      setCustomerServiceBusy(false)
+    }
+  }
+
+  const uploadPaymentQris = async (event: ChangeEvent<HTMLInputElement>) => {
+    releaseAdminFilePicker()
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (!file) return
+
+    const allowedTypes = new Set(['image/png', 'image/jpeg', 'image/webp'])
+    if (!allowedTypes.has(file.type)) {
+      setPaymentSettingsError('Pilih gambar QRIS berformat PNG, JPG, atau WebP.')
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPaymentSettingsError('Ukuran gambar QRIS maksimal 5 MB.')
+      return
+    }
+
+    setQrisUploadBusy(true)
+    setPaymentSettingsError('')
+    setPaymentSettingsNotice('')
+    try {
+      const extensionByType: Record<string, string> = {
+        'image/png': 'png',
+        'image/jpeg': 'jpg',
+        'image/webp': 'webp',
+      }
+      const objectPath = `qris/${crypto.randomUUID()}.${extensionByType[file.type]}`
+      const { error } = await supabase.storage
+        .from('payment-qris')
+        .upload(objectPath, file, {
+          cacheControl: '31536000',
+          contentType: file.type,
+          upsert: false,
+        })
+      if (error) {
+        setPaymentSettingsError(`Gambar QRIS gagal diunggah: ${error.message}`)
+        return
+      }
+
+      const { data: currentSettings, error: currentSettingsError } = await supabase
+        .from('payment_settings')
+        .select('enabled_methods')
+        .eq('id', true)
+        .maybeSingle()
+      if (currentSettingsError) {
+        setPaymentSettingsError(`QRIS terunggah, tetapi konfigurasi belum dapat dibaca: ${currentSettingsError.message}`)
+        return
+      }
+      if (!currentSettings) {
+        setPaymentSettingsError('QRIS terunggah, tetapi konfigurasi pembayaran tidak ditemukan.')
+        return
+      }
+
+      const { data } = supabase.storage.from('payment-qris').getPublicUrl(objectPath)
+      const enabledMethods = [...new Set([...currentSettings.enabled_methods, 'qris'])]
+      const { data: savedSettings, error: saveError } = await supabase
+        .from('payment_settings')
+        .update({
+          qris_image_url: data.publicUrl,
+          enabled_methods: enabledMethods,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', true)
+        .select('id')
+        .maybeSingle()
+      if (saveError) {
+        setPaymentSettingsError(`QRIS terunggah, tetapi gagal dipublikasikan: ${saveError.message}`)
+        return
+      }
+      if (!savedSettings) {
+        setPaymentSettingsError('QRIS terunggah, tetapi belum dipublikasikan. Pastikan akun ini memiliki akses admin.')
+        return
+      }
+
+      setPaymentSettings((current) => ({
+        ...current,
+        qris_image_url: data.publicUrl,
+        enabled_methods: [...new Set([...current.enabled_methods, 'qris'])],
+      }))
+      setPaymentSettingsNotice('QRIS berhasil diunggah dan langsung dipublikasikan ke aplikasi customer.')
+    } catch (error) {
+      setPaymentSettingsError(`Gambar QRIS gagal diproses: ${error instanceof Error ? error.message : 'Terjadi kesalahan.'}`)
+    } finally {
+      setQrisUploadBusy(false)
+    }
+  }
+
+  const recordExpense = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
+    const category = String(form.get('expenseCategory') || '').trim()
+    const description = String(form.get('expenseDescription') || '').trim()
+    const amount = Number(form.get('expenseAmount'))
+    const paymentMethod = String(form.get('expensePaymentMethod') || '')
+    const incurredAt = String(form.get('incurredAt') || '')
+    const reference = String(form.get('expenseReference') || '').trim()
+    if (!category || category.length > 100 || !description || description.length > 500 ||
+      !Number.isSafeInteger(amount) || amount <= 0 ||
+      !paymentMethods.some(([value]) => value === paymentMethod)) {
+      setAdminError('Periksa kategori, uraian, nominal, dan metode pembayaran pengeluaran.')
+      return
+    }
+    setExpenseBusy(true)
+    setAdminError('')
+    const { data, error } = await supabase.from('expenses').insert({
+      category,
+      description,
+      amount,
+      payment_method: paymentMethod,
+      incurred_at: incurredAt ? new Date(`${incurredAt}T12:00:00`).toISOString() : undefined,
+      reference: reference || null,
+    }).select('id, category, description, amount, payment_method, incurred_at').single()
+    if (error) {
+      setAdminError(error.message)
+    } else {
+      setExpenses((current) => [data, ...current])
+      formElement.reset()
+    }
+    setExpenseBusy(false)
+  }
+
+  const createSupplier = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
+    const name = String(form.get('supplierName') || '').trim()
+    const phone = String(form.get('supplierPhone') || '').trim()
+    if (!name || name.length > 160 || phone.length > 40) {
+      setAdminError('Periksa nama dan nomor telepon pemasok.')
+      return
+    }
+    setInventoryBusy(true)
+    setAdminError('')
+    const { data, error } = await supabase.from('suppliers')
+      .insert({ name, phone: phone || null })
+      .select('id, name, phone')
+      .single()
+    if (error) {
+      setAdminError(error.message)
+    } else {
+      setSuppliers((current) => [...current, data].sort((a, b) => a.name.localeCompare(b.name)))
+      formElement.reset()
+    }
+    setInventoryBusy(false)
+  }
+
+  const createInventoryItem = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
+    const sku = String(form.get('inventorySku') || '').trim()
+    const name = String(form.get('inventoryName') || '').trim()
+    const category = String(form.get('inventoryCategory') || '').trim()
+    const unit = String(form.get('inventoryUnit') || '').trim()
+    const reorderPoint = Number(form.get('reorderPoint') || 0)
+    const costPrice = Number(form.get('costPrice') || 0)
+    const salePrice = Number(form.get('salePrice') || 0)
+    const supplierId = String(form.get('inventorySupplier') || '')
+    if (!sku || sku.length > 80 || !name || name.length > 180 ||
+      !category || category.length > 100 || !unit || unit.length > 32 ||
+      !Number.isFinite(reorderPoint) || reorderPoint < 0 ||
+      !Number.isSafeInteger(costPrice) || costPrice < 0 ||
+      !Number.isSafeInteger(salePrice) || salePrice < 0) {
+      setAdminError('Periksa SKU, nama, kategori, satuan, batas minimum stok, dan harga.')
+      return
+    }
+    setInventoryBusy(true)
+    setAdminError('')
+    const { data, error } = await supabase.from('inventory_items')
+      .insert({
+        sku,
+        name,
+        category,
+        unit,
+        reorder_point: reorderPoint,
+        cost_price: costPrice,
+        sale_price: salePrice,
+        supplier_id: supplierId || null,
+      })
+      .select('id, sku, name, category, unit, stock_on_hand, reorder_point, cost_price, sale_price, supplier_id, is_active')
+      .single()
+    if (error) {
+      setAdminError(error.message)
+    } else {
+      setInventoryItems((current) => [...current, data].sort((a, b) => a.name.localeCompare(b.name)))
+      formElement.reset()
+    }
+    setInventoryBusy(false)
+  }
+
+  const recordInventoryMovement = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
+    const itemId = String(form.get('inventoryItemId') || '')
+    const movementType = String(form.get('movementType') || '')
+    const quantity = Number(form.get('movementQuantity'))
+    const reason = String(form.get('movementReason') || '').trim()
+    const reference = String(form.get('movementReference') || '').trim()
+    if (!itemId || !Number.isFinite(quantity) || quantity === 0 || !reason || reason.length > 300 ||
+      (movementType !== 'adjustment' && quantity < 0) ||
+      !['receipt', 'consumption', 'adjustment', 'return'].includes(movementType)) {
+      setAdminError('Pilih barang dan jenis pergerakan, lalu isi jumlah serta alasan yang valid.')
+      return
+    }
+    const quantityDelta = movementType === 'consumption'
+      ? -Math.abs(quantity)
+      : movementType === 'adjustment'
+        ? quantity
+        : Math.abs(quantity)
+    setInventoryBusy(true)
+    setAdminError('')
+    const { error } = await supabase.rpc('record_inventory_movement', {
+      p_inventory_item_id: itemId,
+      p_movement_type: movementType,
+      p_quantity_delta: quantityDelta,
+      p_reason: reason,
+      p_reference: reference || null,
+    })
+    if (error) {
+      setAdminError(error.message)
+    } else {
+      const [itemsResult, movementsResult] = await Promise.all([
+        supabase
+          .from('inventory_items')
+          .select('id, sku, name, category, unit, stock_on_hand, reorder_point, cost_price, sale_price, supplier_id, is_active')
+          .order('name'),
+        supabase
+          .from('inventory_movements')
+          .select('id, inventory_item_id, movement_type, quantity_delta, stock_before, stock_after, reason, reference, created_at')
+          .order('created_at', { ascending: false })
+          .limit(50),
+      ])
+      if (itemsResult.error || movementsResult.error) {
+        setAdminError(itemsResult.error?.message || movementsResult.error?.message || 'Stok tercatat, tetapi daftar inventaris gagal dimuat ulang.')
+      } else {
+        setInventoryItems(itemsResult.data || [])
+        setInventoryMovements(movementsResult.data || [])
+      }
+      formElement.reset()
+    }
+    setInventoryBusy(false)
+  }
+
+  const paidForInvoice = (invoice: AdminInvoice) => {
+    const payments = invoicePayments.filter((payment) => payment.invoice_id === invoice.id)
+    if (!payments.some((payment) => payment.status === 'paid') && invoice.payment_status === 'Dibayar') {
+      return Number(invoice.amount)
+    }
+    return Number(invoice.deposit_amount) + payments.reduce(
+      (sum, payment) => sum + (payment.status === 'paid' ? Number(payment.amount) : 0),
+      0,
+    )
+  }
+
+  const selectedPreview = adminInvoices.find((invoice) => invoice.id === previewInvoiceId)
+  const selectedPreviewBooking = selectedPreview
+    ? adminBookings.find((booking) => booking.id === selectedPreview.booking_id)
+    : undefined
+  const selectedPreviewItems = selectedPreview
+    ? invoiceItems.filter((item) => item.invoice_id === selectedPreview.id)
+    : []
+  const selectedPreviewPayments = selectedPreview
+    ? invoicePayments.filter((payment) => payment.invoice_id === selectedPreview.id && payment.status === 'paid')
+    : []
+  const monthlyRevenue = adminInvoices.reduce((sum, invoice) => {
+    const thisMonth = invoicePayments.filter((payment) =>
+      payment.invoice_id === invoice.id &&
+      payment.status === 'paid' &&
+      new Date(payment.created_at).getMonth() === new Date().getMonth() &&
+      new Date(payment.created_at).getFullYear() === new Date().getFullYear(),
+    ).reduce((paymentSum, payment) => paymentSum + Number(payment.amount), 0)
+    const hasPaidLedgerPayment = invoicePayments.some((payment) =>
+      payment.invoice_id === invoice.id && payment.status === 'paid',
+    )
+    const legacyPaid = !hasPaidLedgerPayment && invoice.payment_status === 'Dibayar' &&
+      new Date(invoice.created_at).getMonth() === new Date().getMonth() &&
+      new Date(invoice.created_at).getFullYear() === new Date().getFullYear()
+      ? Number(invoice.amount)
+      : !hasPaidLedgerPayment && new Date(invoice.created_at).getMonth() === new Date().getMonth() &&
+        new Date(invoice.created_at).getFullYear() === new Date().getFullYear()
+        ? Number(invoice.deposit_amount)
+        : 0
+    return sum + thisMonth + legacyPaid
+  }, 0)
+  const monthlyExpenses = expenses.reduce((sum, expense) => {
+    const date = new Date(expense.incurred_at)
+    return sum + (date.getMonth() === new Date().getMonth() && date.getFullYear() === new Date().getFullYear()
+      ? Number(expense.amount)
+      : 0)
+  }, 0)
+  const dailyReportTotals = dailyReport.reduce((totals, row) => ({
+    income: totals.income + row.income_total,
+    expenses: totals.expenses + row.expense_total,
+    net: totals.net + row.net_total,
+    incomeCount: totals.incomeCount + row.income_count,
+    expenseCount: totals.expenseCount + row.expense_count,
+  }), { income: 0, expenses: 0, net: 0, incomeCount: 0, expenseCount: 0 })
+  const inReportRange = (value: string) => {
+    const date = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(value))
+    return date >= dailyReportRange.start && date <= dailyReportRange.end
+  }
+  const paidReportPayments = invoicePayments.filter((payment) =>
+    payment.status === 'paid' && inReportRange(payment.created_at),
+  )
+  const reportPayments = [
+    ...paidReportPayments.map((payment) => ({
+      id: payment.id,
+      date: payment.created_at,
+      invoice: adminInvoices.find((invoice) => invoice.id === payment.invoice_id),
+      amount: Number(payment.amount),
+      method: paymentMethods.find(([value]) => value === payment.payment_method)?.[1] ?? payment.payment_method,
+    })),
+    ...adminInvoices.filter((invoice) =>
+      !invoicePayments.some((payment) => payment.invoice_id === invoice.id && payment.status === 'paid') &&
+      inReportRange(invoice.created_at) &&
+      (invoice.payment_status === 'Dibayar' ? Number(invoice.amount) : Number(invoice.deposit_amount)) > 0,
+    ).map((invoice) => ({
+      id: `legacy-${invoice.id}`,
+      date: invoice.created_at,
+      invoice,
+      amount: invoice.payment_status === 'Dibayar' ? Number(invoice.amount) : Number(invoice.deposit_amount),
+      method: 'Pembayaran historis',
+    })),
+  ].sort((left, right) => left.date.localeCompare(right.date))
+  const reportExpenses = expenses
+    .filter((expense) => inReportRange(expense.incurred_at))
+    .sort((left, right) => left.incurred_at.localeCompare(right.incurred_at))
+  const reportExpenseCategories = reportExpenses.reduce<Record<string, number>>((totals, expense) => {
+    totals[expense.category] = (totals[expense.category] ?? 0) + Number(expense.amount)
+    return totals
+  }, {})
+  const reportStockPurchases = inventoryMovements
+    .filter((movement) => movement.movement_type === 'receipt' && inReportRange(movement.created_at))
+    .map((movement) => {
+      const item = inventoryItems.find((candidate) => candidate.id === movement.inventory_item_id)
+      return {
+        ...movement,
+        itemName: item?.name ?? 'Barang inventaris',
+        estimatedCost: Math.abs(Number(movement.quantity_delta)) * Number(item?.cost_price ?? 0),
+      }
+    })
+  const printFinancialReport = () => {
+    setFinancePrint(true)
+    document.body.classList.add('print-financial-report')
+    window.requestAnimationFrame(() => window.print())
+  }
+  const archiveCompletedHistory = async () => {
+    if (staffRole !== 'super_admin' || archiveBusy) return
+    if (!window.confirm('Arsipkan riwayat selesai? Booking, pembayaran final, bukti ditinjau, penawaran ditutup, pengeluaran, dan mutasi stok akan disembunyikan tetapi tetap dapat dipulihkan.')) return
+    setArchiveBusy(true)
+    setArchiveNotice('')
+    setAdminError('')
+    try {
+      const { error } = await supabase.rpc('archive_completed_history')
+      if (error) throw error
+      setArchiveNotice('Riwayat selesai berhasil diarsipkan dan dapat dipulihkan.')
+      setAdminRefreshToken((current) => current + 1)
+    } catch (error) {
+      setAdminError(error instanceof Error ? error.message : 'Riwayat selesai gagal diarsipkan.')
+    } finally {
+      setArchiveBusy(false)
+    }
+  }
+  const restoreArchivedHistory = async () => {
+    if (staffRole !== 'super_admin' || archiveBusy) return
+    if (!window.confirm('Pulihkan semua riwayat yang sebelumnya diarsipkan?')) return
+    setArchiveBusy(true)
+    setArchiveNotice('')
+    setAdminError('')
+    try {
+      const { error } = await supabase.rpc('restore_archived_history')
+      if (error) throw error
+      setArchiveNotice('Semua arsip riwayat berhasil dipulihkan.')
+      setAdminRefreshToken((current) => current + 1)
+    } catch (error) {
+      setAdminError(error instanceof Error ? error.message : 'Riwayat arsip gagal dipulihkan.')
+    } finally {
+      setArchiveBusy(false)
+    }
+  }
+  useEffect(() => {
+    const finishPrint = () => {
+      document.body.classList.remove('print-financial-report')
+      setFinancePrint(false)
+    }
+    window.addEventListener('afterprint', finishPrint)
+    return () => {
+      window.removeEventListener('afterprint', finishPrint)
+      document.body.classList.remove('print-financial-report')
+    }
+  }, [])
+  const draftTotal = invoiceLines.reduce((sum, item) => {
+    const quantity = Number(item.quantity)
+    const unitPrice = Number(item.unit_price)
+    if (!Number.isFinite(quantity) || !Number.isFinite(unitPrice)) return sum
+    const lineTotal = Math.round(quantity * unitPrice * 100) / 100
+    return sum + (item.item_type === 'discount' ? -lineTotal : lineTotal)
+  }, 0)
+  const canManageInvoices = staffRole !== 'mekanik' && staffRole !== 'mechanic'
+  const canVoidPayments = ['super_admin', 'owner', 'manager', 'admin'].includes(staffRole ?? '')
+  const visiblePayments = invoicePayments.filter((payment) => payment.status !== 'voided')
+  const canManageInventory = ['super_admin', 'owner', 'manager', 'admin'].includes(staffRole ?? '')
+  const lowStockCount = inventoryItems.filter((item) =>
+    item.is_active && Number(item.stock_on_hand) <= Number(item.reorder_point),
+  ).length
+  const inventoryCostValue = inventoryItems.reduce((sum, item) =>
+    sum + Number(item.stock_on_hand) * Number(item.cost_price),
+  0)
+  const todayCount = adminBookings.filter((booking) =>
+    booking.date === new Date().toISOString().split('T')[0],
+  ).length
+  const activeCount = adminBookings.filter((booking) =>
+    ['Kendaraan masuk', 'Sedang diperbaiki', 'Dikerjakan', 'Menunggu sparepart'].includes(booking.status),
+  ).length
+  const isLoading = authLoading || Boolean(session && checkedAccessToken !== session.access_token)
+
+  return localizeUiNode((
+    <div className={`admin-shell theme-${theme}`}>
+      {!isLoading && session && staffRole && (
+        <aside className="admin-sidebar">
+          <a className="brand admin-brand" href="/" aria-label="HM MOTOR beranda">
+            <span className="brand-mark"><img src="/favicon.svg" alt="" /></span>
+            <span className="brand-lockup"><span className="brand-name"><strong>HM</strong><b>MOTOR</b></span><small>AUTOMOTIVE CARE</small></span>
+          </a>
+          <nav className="admin-nav" aria-label={language === 'en' ? 'Admin navigation' : 'Navigasi admin'}>
+            <button className="active" onClick={() => { setAdminError(''); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><CircleGauge size={18} /> {t('Overview')}</button>
+            <button onClick={() => { setAdminError(''); document.querySelector('.admin-table-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}><CalendarDays size={18} /> {t('Booking')}</button>
+            {staffRole === 'super_admin' && (
+              <button onClick={() => { setAdminError(''); document.getElementById('ai-agent-settings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
+                <Bot size={18} /> AI Agent
+              </button>
+            )}
+          </nav>
+          <a className="admin-back" href="/"><ArrowRight size={16} /> {t('Website')}</a>
+        </aside>
+      )}
+
+      <main className="admin-main">
+        {isLoading ? (
+          <div className="admin-loading" role="status">Memuat dashboard...</div>
+        ) : !session ? (
+          <section className="admin-login">
+            <div className="admin-login-card">
+              <span className="brand-mark"><img src="/favicon.svg" alt="HM MOTOR" /></span>
+              <select
+                className="admin-language-select"
+                aria-label={t('Pilih bahasa')}
+                value={language}
+                onChange={(event) => setLanguage(event.target.value === 'en' ? 'en' : 'id')}
+              >
+                <option value="id">ID</option>
+                <option value="en">EN</option>
+              </select>
+              <div className="section-label">Admin portal</div>
+              <h1>Masuk ke HM MOTOR</h1>
+              <p>Gunakan akun staf yang sudah diberi akses admin.</p>
+              <form onSubmit={adminLogin}>
+                <label>Email<input type="email" autoComplete="username" value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} required placeholder="admin@hmmotor.com" /></label>
+                <label>Password<input type="password" autoComplete="current-password" value={adminPassword} onChange={(event) => setAdminPassword(event.target.value)} required placeholder="Password akun" /></label>
+                {adminError && <div className="admin-error" role="alert">{adminError}</div>}
+                {archiveNotice && <div className="account-notice" role="status">{archiveNotice}</div>}
+                <button className="primary-button" type="submit" disabled={loginBusy}>
+                  {loginBusy ? 'Memeriksa akun...' : 'Masuk Dashboard'} <ArrowRight size={17} />
+                </button>
+              </form>
+              <a className="text-button" href="/">Kembali ke website pelanggan</a>
+            </div>
+          </section>
+        ) : !staffRole ? (
+          <section className="admin-login">
+            <div className="admin-login-card">
+              <span className="brand-mark"><img src="/favicon.svg" alt="HM MOTOR" /></span>
+              <div className="section-label">{t('Akses admin')}</div>
+              <h1>{t('Akun staf diperlukan')}</h1>
+              <p>{adminError || t('Akun ini tidak memiliki akses ke dashboard admin.')}</p>
+              <button className="primary-button" onClick={() => { void adminLogout() }}>{t('Keluar')} <ArrowRight size={17} /></button>
+              <a className="text-button" href="/">{t('Kembali ke website pelanggan')}</a>
+            </div>
+          </section>
+        ) : (
+          <>
+            <header className="admin-header">
+              <div><span>{t('Dashboard')} · {staffRole.replace('_', ' ')}</span><h1>{t('Booking bengkel')}</h1></div>
+              <button
+                className="admin-theme-toggle"
+                type="button"
+                aria-label={t('Segarkan data')}
+                onClick={() => setAdminRefreshToken((current) => current + 1)}
+              >
+                <RefreshCw size={18} />
+                <span>{t('Segarkan')}</span>
+              </button>
+              {staffRole === 'super_admin' && (
+                <button
+                  className="admin-theme-toggle"
+                  type="button"
+                  disabled={archiveBusy}
+                  onClick={() => { void archiveCompletedHistory() }}
+                >
+                  <Trash2 size={18} />
+                  <span>{archiveBusy ? t('Mengarsipkan...') : t('Arsipkan riwayat')}</span>
+                </button>
+              )}
+              {staffRole === 'super_admin' && (
+                <button
+                  className="admin-theme-toggle"
+                  type="button"
+                  disabled={archiveBusy}
+                  onClick={() => { void restoreArchivedHistory() }}
+                >
+                  <RefreshCw size={18} />
+                  <span>{t('Pulihkan arsip')}</span>
+                </button>
+              )}
+              <select
+                className="admin-language-select"
+                aria-label={t('Pilih bahasa')}
+                value={language}
+                onChange={(event) => setLanguage(event.target.value === 'en' ? 'en' : 'id')}
+              >
+                <option value="id">ID</option>
+                <option value="en">EN</option>
+              </select>
+              <button
+                className="admin-theme-toggle"
+                type="button"
+                aria-label={t(theme === 'dark' ? 'Beralih ke mode terang' : 'Beralih ke mode gelap')}
+                aria-pressed={theme === 'light'}
+                onClick={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
+              >
+                {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+                <span>{t(theme === 'dark' ? 'Mode terang' : 'Mode gelap')}</span>
+              </button>
+              <button className="admin-logout" onClick={() => { void adminLogout() }}>{t('Keluar')}</button>
+            </header>
+
+            {adminError && <div className="admin-error" role="alert">{adminError}</div>}
+
+            <section className="admin-table-card admin-profile-card">
+              <div className="admin-profile-avatar">
+                {pendingAdminAvatarUrl
+                  ? <img src={pendingAdminAvatarUrl} alt="Pratinjau avatar staf" />
+                  : adminAvatarUrl
+                  ? <img src={adminAvatarUrl} alt="Avatar staf" />
+                  : <span>{adminDisplayName.trim().charAt(0).toUpperCase() || 'S'}</span>}
+              </div>
+              <form onSubmit={saveAdminProfile}>
+                <strong>{t('Profil staf')}</strong>
+                <input
+                  aria-label={t('Nama tampilan staf')}
+                  value={adminDisplayName}
+                  onChange={(event) => setAdminDisplayName(event.target.value)}
+                  maxLength={120}
+                  placeholder={language === 'en' ? 'Display name' : 'Nama tampilan'}
+                  required
+                />
+                <label className="admin-avatar-upload">
+                  {adminProfileBusy ? (language === 'en' ? 'Uploading...' : 'Mengunggah...') : (language === 'en' ? 'Choose avatar' : 'Pilih avatar')}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onClick={startAdminFilePicker} onChange={uploadAdminAvatar} disabled={adminProfileBusy} />
+                </label>
+                {(adminAvatarPath || pendingAdminAvatarUrl) && (
+                  <button type="button" className="secondary-button" onClick={() => { void removeAdminAvatar() }} disabled={adminProfileBusy}>
+                    {language === 'en' ? 'Remove avatar' : 'Hapus avatar'}
+                  </button>
+                )}
+                <button type="submit" disabled={adminProfileBusy}>{adminProfileBusy ? (language === 'en' ? 'Saving...' : 'Menyimpan...') : (language === 'en' ? 'Save profile' : 'Simpan profil')}</button>
+                {adminProfileNotice && <small role="status">{adminProfileNotice}</small>}
+              </form>
+            </section>
+
+            <section className="admin-stats">
+              <article><span>{t('Total booking')}</span><strong>{adminBookings.length}</strong></article>
+              <article><span>{t('Booking hari ini')}</span><strong>{todayCount}</strong></article>
+              <article><span>{t('Sedang aktif')}</span><strong>{activeCount}</strong></article>
+              <article><span>{t('Menunggu konfirmasi')}</span><strong>{adminBookings.filter((booking) => booking.status === 'Menunggu konfirmasi').length}</strong></article>
+            </section>
+
+            <section className="admin-stats finance-stats">
+              <article><span>Pemasukan tercatat bulan ini</span><strong>{money(monthlyRevenue)}</strong></article>
+              <article><span>Pengeluaran bulan ini</span><strong>{money(monthlyExpenses)}</strong></article>
+              <article><span>Arus kas bersih bulan ini</span><strong>{money(monthlyRevenue - monthlyExpenses)}</strong></article>
+              <article><span>Piutang invoice</span><strong>{money(adminInvoices.reduce((sum, invoice) => sum + Math.max(0, Number(invoice.amount) - paidForInvoice(invoice)), 0))}</strong></article>
+            </section>
+
+            {isFinanceStaffRole(staffRole) && (
+              <section className="admin-table-card daily-report-card">
+                <div className="admin-table-heading daily-report-heading">
+                  <div>
+                    <h2><CalendarDays size={18} /> {t('Laporan pendapatan harian')}</h2>
+                    <p>{t('Pembayaran yang sudah terverifikasi dan pengeluaran berdasarkan waktu WIB.')}</p>
+                  </div>
+                  <span>{t('Maks. 366 hari')}</span>
+                </div>
+                <div className="daily-report-content">
+                  <form className="daily-report-filters" onSubmit={showDailyReport}>
+                    <label>Dari tanggal
+                      <input
+                        type="date"
+                        required
+                        value={dailyRange.start}
+                        onChange={(event) => setDailyRange((current) => ({ ...current, start: event.target.value }))}
+                      />
+                    </label>
+                    <label>Sampai tanggal
+                      <input
+                        type="date"
+                        required
+                        value={dailyRange.end}
+                        onChange={(event) => setDailyRange((current) => ({ ...current, end: event.target.value }))}
+                      />
+                    </label>
+                    <button className="secondary-button" type="submit" disabled={dailyReportLoading}>
+                      {dailyReportLoading ? 'Memuat...' : 'Tampilkan laporan'}
+                    </button>
+                  </form>
+                  {dailyReportError && <p className="daily-report-error" role="alert">{dailyReportError}</p>}
+                  <div className="daily-report-totals">
+                    <article><span>Total pemasukan</span><strong>{money(dailyReportTotals.income)}</strong></article>
+                    <article><span>Total pengeluaran</span><strong>{money(dailyReportTotals.expenses)}</strong></article>
+                    <article><span>Arus kas bersih</span><strong>{money(dailyReportTotals.net)}</strong></article>
+                    <article><span>Jumlah transaksi</span><strong>{dailyReportTotals.incomeCount + dailyReportTotals.expenseCount}</strong></article>
+                  </div>
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={printFinancialReport}
+                    disabled={dailyReportLoading || Boolean(dailyReportError)}
+                  >
+                    <Printer size={16} /> Cetak / Unduh laporan PDF
+                  </button>
+                  {dailyReportLoading ? (
+                    <div className="daily-report-message" role="status">Memuat laporan keuangan...</div>
+                  ) : dailyReport.length === 0 && !dailyReportError ? (
+                    <div className="daily-report-message">Tidak ada transaksi pada rentang tanggal ini.</div>
+                  ) : dailyReport.length > 0 && (
+                    <div className="admin-table-wrap">
+                      <table className="admin-table daily-report-table">
+                        <thead>
+                          <tr><th>Tanggal</th><th>Pemasukan</th><th>Transaksi</th><th>Pengeluaran</th><th>Transaksi</th><th>Bersih</th></tr>
+                        </thead>
+                        <tbody>{dailyReport.map((row) => (
+                          <tr key={row.report_date}>
+                            <td>{formatReportDate(row.report_date, locale)}</td>
+                            <td>{money(row.income_total)}</td>
+                            <td>{row.income_count}</td>
+                            <td>{money(row.expense_total)}</td>
+                            <td>{row.expense_count}</td>
+                            <td><strong>{money(row.net_total)}</strong></td>
+                          </tr>
+                        ))}</tbody>
+                      </table>
+                    </div>
+                  )}
+                  {financePrint && (
+                    <section className="finance-print-view" aria-label="Laporan keuangan untuk dicetak">
+                      <h1>HM MOTOR · LAPORAN KEUANGAN</h1>
+                      <p>Periode {formatReportDate(dailyReportRange.start, locale)} – {formatReportDate(dailyReportRange.end, locale)} · Zona waktu Asia/Jakarta</p>
+                      <div className="finance-print-summary">
+                        <div><span>Pemasukan tercatat</span><strong>{money(dailyReportTotals.income)}</strong></div>
+                        <div><span>Pengeluaran tercatat</span><strong>{money(dailyReportTotals.expenses)}</strong></div>
+                        <div><span>Arus kas bersih</span><strong>{money(dailyReportTotals.net)}</strong></div>
+                      </div>
+                      <h2>Rincian pemasukan</h2>
+                      <table>
+                        <thead><tr><th>Tanggal</th><th>Invoice</th><th>Metode</th><th>Nominal</th></tr></thead>
+                        <tbody>{reportPayments.map((payment) => (
+                          <tr key={payment.id}>
+                            <td>{new Date(payment.date).toLocaleString(locale, { timeZone: 'Asia/Jakarta' })}</td>
+                            <td>{payment.invoice?.invoice_number ?? payment.invoice?.description ?? 'Pembayaran historis'}</td>
+                            <td>{payment.method}</td>
+                            <td>{money(payment.amount)}</td>
+                          </tr>
+                        ))}</tbody>
+                      </table>
+                      <h2>Rincian pengeluaran, gaji, dan belanja</h2>
+                      <table>
+                        <thead><tr><th>Tanggal</th><th>Kategori</th><th>Uraian</th><th>Metode</th><th>Nominal</th></tr></thead>
+                        <tbody>{reportExpenses.map((expense) => (
+                          <tr key={expense.id}>
+                            <td>{new Date(expense.incurred_at).toLocaleString(locale, { timeZone: 'Asia/Jakarta' })}</td>
+                            <td>{expense.category}</td>
+                            <td>{expense.description}</td>
+                            <td>{paymentMethods.find(([value]) => value === expense.payment_method)?.[1] ?? expense.payment_method}</td>
+                            <td>{money(Number(expense.amount))}</td>
+                          </tr>
+                        ))}</tbody>
+                      </table>
+                      <h2>Rekap kategori pengeluaran</h2>
+                      <table>
+                        <thead><tr><th>Kategori (termasuk gaji/belanja yang dicatat)</th><th>Nominal</th></tr></thead>
+                        <tbody>{Object.entries(reportExpenseCategories).map(([category, amount]) => (
+                          <tr key={category}><td>{category}</td><td>{money(amount)}</td></tr>
+                        ))}</tbody>
+                      </table>
+                      {reportStockPurchases.length > 0 && (
+                        <>
+                          <h2>Barang masuk inventaris (nilai modal estimasi)</h2>
+                          <table>
+                            <thead><tr><th>Tanggal</th><th>Barang</th><th>Jumlah</th><th>Referensi</th><th>Nilai estimasi</th></tr></thead>
+                            <tbody>{reportStockPurchases.map((purchase) => (
+                              <tr key={purchase.id}>
+                                <td>{new Date(purchase.created_at).toLocaleString(locale, { timeZone: 'Asia/Jakarta' })}</td>
+                                <td>{purchase.itemName}</td>
+                                <td>{Math.abs(Number(purchase.quantity_delta))}</td>
+                                <td>{purchase.reference || purchase.reason}</td>
+                                <td>{money(purchase.estimatedCost)}</td>
+                              </tr>
+                            ))}</tbody>
+                          </table>
+                          <p>Nilai barang masuk adalah estimasi berdasarkan harga modal inventaris saat ini; tidak dijumlahkan lagi ke pengeluaran kas untuk mencegah hitung ganda.</p>
+                        </>
+                      )}
+                      <p className="finance-print-note">Laporan merangkum pembayaran terverifikasi dan pengeluaran yang dicatat pada periode terpilih. Catat gaji karyawan dan belanja operasional melalui kategori pengeluaran yang sesuai.</p>
+                    </section>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {staffRole === 'super_admin' && (
+              <section
+                id="ai-agent-settings"
+                className="admin-table-card ai-agent-settings"
+                onMouseLeave={() => setAiAgentError('')}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setAiAgentError('')
+                }}
+              >
+                <div className="admin-table-heading">
+                  <h2><Bot size={18} /> AI agent dan Telegram</h2>
+                  <span>Khusus super admin</span>
+                </div>
+                <form className="admin-invoice-form" onSubmit={(event) => { void saveAiAgentSettings(event) }}>
+                  <p className="payment-method-note">
+                    Konfigurasi tersimpan di Supabase Vault. Secret yang pernah dibagikan harus dirotasi; masukkan token baru di sini. Nilai yang tersimpan tidak pernah dikirim kembali ke aplikasi.
+                  </p>
+                  <div className="ai-agent-settings-grid">
+                    <label className="ai-agent-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={aiAgentSettings.enabled}
+                        onChange={(event) => setAiAgentSettings((current) => ({ ...current, enabled: event.target.checked }))}
+                      />
+                      Aktifkan AI untuk chat customer dan perencana Telegram
+                    </label>
+                    <label>Model AI
+                      <input
+                        value={aiAgentSettings.model}
+                        onChange={(event) => setAiAgentSettings((current) => ({ ...current, model: event.target.value }))}
+                        maxLength={120}
+                        required
+                      />
+                    </label>
+                    <label>Endpoint OpenAI-compatible (HTTPS)
+                      <input
+                        type="url"
+                        value={aiAgentSettings.endpoint}
+                        onChange={(event) => setAiAgentSettings((current) => ({ ...current, endpoint: event.target.value }))}
+                        maxLength={2_000}
+                        required
+                      />
+                    </label>
+                    <label>Suhu jawaban customer (0–1)
+                      <input
+                        type="number"
+                        min="0"
+                        max="1"
+                        step="0.1"
+                        value={aiAgentSettings.temperature}
+                        onChange={(event) => setAiAgentSettings((current) => ({ ...current, temperature: Number(event.target.value) }))}
+                        required
+                      />
+                    </label>
+                    <label className="ai-agent-full-width">Instruksi customer service
+                      <textarea
+                        value={aiAgentSettings.systemPrompt}
+                        onChange={(event) => setAiAgentSettings((current) => ({ ...current, systemPrompt: event.target.value }))}
+                        minLength={1}
+                        maxLength={8_000}
+                        rows={5}
+                        required
+                      />
+                    </label>
+                    <label className="ai-agent-full-width">API key provider
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        value={aiAgentSecrets.providerApiKey}
+                        onChange={(event) => {
+                          setAiAgentSecrets((current) => ({ ...current, providerApiKey: event.target.value }))
+                          setAiAgentClearSecrets((current) => current.filter((name) => name !== 'providerApiKey'))
+                        }}
+                        maxLength={8_192}
+                        placeholder={aiAgentSecretsConfigured.providerApiKey ? 'Sudah tersimpan — isi hanya untuk mengganti' : 'Belum dikonfigurasi'}
+                      />
+                      <small>{aiAgentSecretsConfigured.providerApiKey ? 'API key tersimpan; nilainya tidak ditampilkan.' : 'API key belum tersimpan.'}</small>
+                    </label>
+                    <label className="ai-agent-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={aiAgentSettings.telegramEnabled}
+                        onChange={(event) => setAiAgentSettings((current) => ({ ...current, telegramEnabled: event.target.checked }))}
+                      />
+                      Aktifkan bot Telegram
+                    </label>
+                    <label>Token bot Telegram
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        value={aiAgentSecrets.telegramBotToken}
+                        onChange={(event) => {
+                          setAiAgentSecrets((current) => ({ ...current, telegramBotToken: event.target.value }))
+                          setAiAgentClearSecrets((current) => current.filter((name) => name !== 'telegramBotToken'))
+                        }}
+                        maxLength={8_192}
+                        placeholder={aiAgentSecretsConfigured.telegramBotToken ? 'Sudah tersimpan — isi hanya untuk mengganti' : 'Belum dikonfigurasi'}
+                      />
+                      <small>{aiAgentSecretsConfigured.telegramBotToken ? 'Token tersimpan; nilainya tidak ditampilkan.' : 'Token bot belum tersimpan.'}</small>
+                    </label>
+                    <label>Secret webhook Telegram
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        value={aiAgentSecrets.telegramWebhookSecret}
+                        onChange={(event) => {
+                          setAiAgentSecrets((current) => ({ ...current, telegramWebhookSecret: event.target.value }))
+                          setAiAgentClearSecrets((current) => current.filter((name) => name !== 'telegramWebhookSecret'))
+                        }}
+                        maxLength={256}
+                        placeholder={aiAgentSecretsConfigured.telegramWebhookSecret ? 'Sudah tersimpan — isi hanya untuk mengganti' : 'Gunakan huruf, angka, _ atau -'}
+                      />
+                      <small>{aiAgentSecretsConfigured.telegramWebhookSecret ? 'Secret tersimpan; nilainya tidak ditampilkan.' : 'Secret webhook belum tersimpan.'}</small>
+                    </label>
+                    <label className="ai-agent-full-width">Pemetaan Telegram ID ke UUID staf
+                      <textarea
+                        value={aiAgentBindingsDraft}
+                        onChange={(event) => setAiAgentBindingsDraft(event.target.value)}
+                        rows={4}
+                        spellCheck={false}
+                        placeholder={'{"123456789":"uuid-akun-staf"}'}
+                        required
+                      />
+                      <small>Gunakan JSON object. Setiap UUID harus milik akun dengan role staf aktif.</small>
+                    </label>
+                  </div>
+                  <fieldset className="ai-agent-clear-secrets">
+                    <legend>Hapus secret tersimpan</legend>
+                    {secretNamesForAdmin.map(({ name, label }) => (
+                      <label key={name}>
+                        <input
+                          type="checkbox"
+                          checked={aiAgentClearSecrets.includes(name)}
+                          disabled={!aiAgentSecretsConfigured[name]}
+                          onChange={(event) => setAiAgentClearSecrets((current) =>
+                            event.target.checked
+                              ? [...new Set([...current, name])]
+                              : current.filter((item) => item !== name),
+                          )}
+                        />
+                        Hapus {label}
+                      </label>
+                    ))}
+                  </fieldset>
+                  {aiAgentError && (
+                    <p className="daily-report-error" role="alert">
+                      {aiAgentError}
+                      <button type="button" className="text-button" onClick={() => setAiAgentError('')}>Tutup peringatan</button>
+                    </p>
+                  )}
+                  {aiAgentNotice && <p className="ai-agent-notice" role="status">{aiAgentNotice}</p>}
+                  <div className="ai-agent-actions">
+                    <button className="primary-button" type="submit" disabled={aiAgentBusy}>
+                      {aiAgentBusy ? 'Menyimpan...' : 'Simpan pengaturan AI'}
+                    </button>
+                    <button className="secondary-button" type="button" onClick={() => { void testAiProvider() }} disabled={aiAgentTestBusy || !aiAgentSettings.enabled || !aiAgentSecretsConfigured.providerApiKey}>
+                      {aiAgentTestBusy ? 'Menguji provider...' : 'Uji koneksi AI'}
+                    </button>
+                    <button className="secondary-button" type="button" onClick={() => { void configureTelegramWebhook() }} disabled={aiAgentWebhookBusy || !aiAgentSettings.telegramEnabled || !aiAgentSecretsConfigured.telegramBotToken || !aiAgentSecretsConfigured.telegramWebhookSecret}>
+                      {aiAgentWebhookBusy ? 'Mengatur webhook...' : 'Hubungkan webhook Telegram'}
+                    </button>
+                  </div>
+                  <p className="payment-method-note">Tindakan operasional melalui Telegram tetap memerlukan persetujuan tombol dan validasi role staf.</p>
+                </form>
+              </section>
+            )}
+
+            {staffRole === 'super_admin' && (
+              <section className="admin-table-card">
+                <div className="admin-table-heading"><h2>Kelola akun staf</h2><span>Khusus super admin</span></div>
+                <form className="admin-invoice-form" onSubmit={(event) => { void inviteStaff(event) }}>
+                  <div className="admin-invoice-amounts">
+                    <label>Email staf
+                      <input
+                        type="email"
+                        autoComplete="email"
+                        value={staffEmail}
+                        onChange={(event) => setStaffEmail(event.target.value)}
+                        maxLength={254}
+                        required
+                        placeholder="nama@contoh.com"
+                      />
+                    </label>
+                    <label>Role
+                      <select value={staffRoleToAssign} onChange={(event) => setStaffRoleToAssign(event.target.value)}>
+                        <option value="admin">Admin</option>
+                        <option value="manager">Manager</option>
+                        <option value="cashier">Kasir</option>
+                        <option value="mechanic">Mekanik</option>
+                      </select>
+                    </label>
+                  </div>
+                  <p className="payment-method-note">Undangan dikirim melalui Supabase Auth. Password dibuat oleh staf melalui email, tidak disimpan di kode atau dashboard.</p>
+                  {staffError && <p className="admin-error" role="alert">{staffError}</p>}
+                  {staffNotice && <p className="account-notice" role="status">{staffNotice}</p>}
+                  <button className="primary-button" type="submit" disabled={staffBusy || !staffEmail.trim()}>
+                    {staffBusy ? 'Mengirim undangan...' : 'Undang staf'} <ArrowRight size={17} />
+                  </button>
+                </form>
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead><tr><th>Email</th><th>Role</th></tr></thead>
+                    <tbody>{staffDirectory.map((staff) => (
+                      <tr key={staff.user_id}><td>{staff.email || 'Email tidak tersedia'}</td><td>{staff.role}</td></tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+
+            {canManageInventory && (
+              <section className="admin-table-card">
+                <div className="admin-table-heading"><h2>Kontak CS dan pembayaran customer</h2><span>Nomor CS tersimpan terpisah dari pengaturan pembayaran</span></div>
+                <form className="admin-invoice-form" onSubmit={(event) => { void savePaymentSettings(event) }}>
+                <label>Nomor WhatsApp CS
+                    <input
+                      type="tel"
+                    inputMode="tel"
+                    maxLength={20}
+                      value={paymentSettings.customer_service_whatsapp}
+                      onChange={(event) => setPaymentSettings((current) => ({
+                        ...current,
+                      customer_service_whatsapp: event.target.value,
+                      }))}
+                    placeholder="0812 3456 7890 atau +62 812 3456 7890"
+                      required
+                    />
+                  <small>Nomor ini dipakai tombol WhatsApp di aplikasi customer. Format 08 atau +62 diterima.</small>
+                  </label>
+                <button className="secondary-button" type="button" onClick={() => { void saveCustomerServiceWhatsapp() }} disabled={customerServiceBusy || paymentSettingsBusy}>
+                  {customerServiceBusy ? 'Menyimpan nomor CS...' : 'Simpan Nomor CS'}
+                </button>
+                  <fieldset className="admin-payment-methods">
+                    <legend>Metode yang dipublikasikan ke aplikasi customer</legend>
+                    {[
+                      ['bank_transfer', 'Transfer bank'],
+                      ['qris', 'QRIS'],
+                      ['midtrans', 'Pembayaran online Midtrans'],
+                    ].map(([method, label]) => (
+                      <label key={method}>
+                        <input
+                          type="checkbox"
+                          checked={paymentSettings.enabled_methods.includes(method)}
+                          onChange={(event) => setPaymentSettings((current) => ({
+                            ...current,
+                            enabled_methods: event.target.checked
+                              ? [...new Set([...current.enabled_methods, method])]
+                              : current.enabled_methods.filter((enabled) => enabled !== method),
+                          }))}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                    <small>Midtrans memerlukan konfigurasi server key di Supabase Edge Function Secrets.</small>
+                  </fieldset>
+                  <div className="admin-invoice-amounts">
+                    <label>Nama bank
+                      <input maxLength={100} value={paymentSettings.bank_name} onChange={(event) => setPaymentSettings((current) => ({ ...current, bank_name: event.target.value }))} placeholder="Contoh: BCA" />
+                    </label>
+                    <label>Nomor rekening
+                      <input maxLength={80} inputMode="numeric" value={paymentSettings.bank_account_number} onChange={(event) => setPaymentSettings((current) => ({ ...current, bank_account_number: event.target.value }))} placeholder="Nomor rekening" />
+                    </label>
+                    <label>Nama pemilik rekening
+                      <input maxLength={160} value={paymentSettings.bank_account_name} onChange={(event) => setPaymentSettings((current) => ({ ...current, bank_account_name: event.target.value }))} placeholder="Nama sesuai rekening" />
+                    </label>
+                  </div>
+                  <label>Gambar QRIS (PNG, JPG, atau WebP · maksimal 5 MB)
+                    <input type="file" accept="image/png,image/jpeg,image/webp" onClick={startAdminFilePicker} onChange={(event) => { releaseAdminFilePicker(); void uploadPaymentQris(event) }} disabled={qrisUploadBusy || paymentSettingsBusy} />
+                  </label>
+                  <p className="payment-method-note">QRIS akan tersimpan dan langsung tampil untuk customer setelah unggah berhasil.</p>
+                  <label>Petunjuk pembayaran
+                    <textarea maxLength={500} rows={3} value={paymentSettings.instructions} onChange={(event) => setPaymentSettings((current) => ({ ...current, instructions: event.target.value }))} placeholder="Contoh: Cantumkan nomor tagihan pada berita transfer." />
+                  </label>
+                  {paymentSettings.qris_image_url && (
+                    <div className="admin-payment-qris-file">
+                      <img className="admin-payment-qris-preview" src={paymentSettings.qris_image_url} alt="Pratinjau QRIS customer" />
+                      <PaymentFileActions
+                        fileName="QRIS pembayaran"
+                        contentType="image/jpeg"
+                        language="id"
+                        resolveUrl={() => paymentSettings.qris_image_url}
+                      />
+                    </div>
+                  )}
+                  {paymentSettingsError && <p className="admin-error" role="alert">{paymentSettingsError}</p>}
+                  {paymentSettingsNotice && <p className="account-notice" role="status">{paymentSettingsNotice}</p>}
+                  <button className="primary-button" type="submit" disabled={paymentSettingsBusy || qrisUploadBusy}>
+                    {paymentSettingsBusy ? 'Menyimpan...' : 'Simpan pengaturan pembayaran'} <ArrowRight size={17} />
+                  </button>
+                </form>
+              </section>
+            )}
+
+            <section className="admin-table-card">
+              <div className="admin-table-heading"><h2><ReceiptText size={18} /> Buat invoice servis</h2><span>Nomor dibuat sistem · rincian dicatat admin</span></div>
+              {!canManageInvoices ? (
+                <div className="admin-empty">Akses penerbitan invoice hanya untuk admin.</div>
+              ) : (
+                <form className="admin-invoice-form" onSubmit={(event) => { void createInvoice(event) }}>
+                  <label>Booking pelanggan
+                    <select name="bookingId" required defaultValue="">
+                      <option value="" disabled>Pilih pelanggan dan booking</option>
+                      {adminBookings.filter((booking) => booking.customer_id).map((booking) => (
+                        <option key={booking.id} value={booking.id}>{booking.name} · {booking.brand} {booking.model} · {booking.id}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>Uraian invoice<input name="description" maxLength={500} required placeholder="Contoh: Servis mesin dan penggantian oli" /></label>
+                  <div className="invoice-lines-heading">
+                    <strong>Rincian jasa dan suku cadang</strong>
+                    <button className="secondary-button" type="button" onClick={() => setInvoiceLines((current) => [...current, newInvoiceLine()])}>
+                      <Plus size={16} /> Tambah baris
+                    </button>
+                  </div>
+                  <div className="invoice-lines">
+                    {invoiceLines.map((item, index) => (
+                      <div className="invoice-line-row" key={index}>
+                        <label>Jenis
+                          <select
+                            value={item.item_type}
+                            onChange={(event) => setInvoiceLines((current) => current.map((line, lineIndex) =>
+                              lineIndex === index ? { ...line, item_type: event.target.value as InvoiceLineDraft['item_type'] } : line,
+                            ))}
+                          >
+                            <option value="service">Jasa servis</option>
+                            <option value="part">Suku cadang</option>
+                            <option value="labor">Tenaga kerja</option>
+                            <option value="fee">Biaya lain</option>
+                            <option value="tax">Pajak</option>
+                            <option value="discount">Diskon</option>
+                          </select>
+                        </label>
+                        <label>Uraian
+                          <input
+                            maxLength={250}
+                            required
+                            value={item.description}
+                            onChange={(event) => setInvoiceLines((current) => current.map((line, lineIndex) =>
+                              lineIndex === index ? { ...line, description: event.target.value } : line,
+                            ))}
+                            placeholder="Contoh: Ganti oli mesin"
+                          />
+                        </label>
+                        <label>Jumlah
+                          <input
+                            type="number"
+                            min="0.001"
+                            step="0.001"
+                            required
+                            value={item.quantity}
+                            onChange={(event) => setInvoiceLines((current) => current.map((line, lineIndex) =>
+                              lineIndex === index ? { ...line, quantity: event.target.value } : line,
+                            ))}
+                          />
+                        </label>
+                        <label>Harga satuan (Rp)
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            required
+                            value={item.unit_price}
+                            onChange={(event) => setInvoiceLines((current) => current.map((line, lineIndex) =>
+                              lineIndex === index ? { ...line, unit_price: event.target.value } : line,
+                            ))}
+                          />
+                        </label>
+                        <button
+                          className="icon-button"
+                          type="button"
+                          aria-label={`Hapus rincian ${index + 1}`}
+                          disabled={invoiceLines.length === 1}
+                          onClick={() => setInvoiceLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="admin-invoice-amounts">
+                    <div className="invoice-total-preview"><span>Total invoice</span><strong>{money(Math.max(0, draftTotal))}</strong></div>
+                    <label>Sudah diterima (Rp)<input name="initialPayment" type="number" min="0" step="1" defaultValue="0" required /></label>
+                    <label>Metode pembayaran awal
+                      <select name="paymentMethod" defaultValue="cash">
+                        {paymentMethods.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                      </select>
+                    </label>
+                    <label>Referensi pembayaran<input name="paymentReference" maxLength={160} placeholder="Opsional: nomor bukti transfer" /></label>
+                    <label>Jatuh tempo<input name="dueDate" type="date" /></label>
+                  </div>
+                  <button className="primary-button" type="submit" disabled={invoiceBusy || !adminBookings.some((booking) => booking.customer_id)}>
+                    {invoiceBusy ? 'Menerbitkan invoice...' : 'Terbitkan invoice'} <ArrowRight size={17} />
+                  </button>
+                  {!adminBookings.some((booking) => booking.customer_id) && <p className="admin-empty">Belum ada booking yang terhubung ke akun pelanggan. Invoice bisa diterbitkan untuk booking akun yang sudah terdaftar.</p>}
+                </form>
+              )}
+            </section>
+
+            <section className="admin-table-card">
+              <div className="admin-table-heading"><h2>Invoice diterbitkan</h2><span>{adminInvoices.length} data</span></div>
+              {adminInvoices.length === 0 ? <div className="admin-empty">Belum ada invoice.</div> : (
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead><tr><th>Invoice</th><th>Pelanggan</th><th>Total / Terbayar</th><th>Status</th><th>Jatuh tempo</th><th>Aksi</th></tr></thead>
+                    <tbody>{adminInvoices.map((invoice) => {
+                      const booking = adminBookings.find((item) => item.id === invoice.booking_id)
+                      const paidAmount = paidForInvoice(invoice)
+                      return <tr key={invoice.id}>
+                        <td><strong>{invoice.invoice_number}</strong><small>{invoice.description}</small></td>
+                        <td>{booking?.name ?? 'Pelanggan'}<small>{booking?.id ?? 'Booking tidak tersedia'}</small></td>
+                        <td>{money(Number(invoice.amount))}<small>Terbayar {money(paidAmount)}</small></td>
+                        <td><span className={`invoice-status ${invoice.payment_status === 'Dibayar' ? 'is-paid' : ''}`}>{invoice.payment_status}</span></td>
+                        <td>{invoice.due_at ? new Date(invoice.due_at).toLocaleDateString(locale) : '—'}</td>
+                        <td><button className="secondary-button" type="button" onClick={() => setPreviewInvoiceId(invoice.id)}><Printer size={15} /> Cetak / PDF</button></td>
+                      </tr>
+                    })}</tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {selectedPreview && (
+              <section className="admin-table-card invoice-print-view">
+                <div className="admin-table-heading print-hide">
+                  <h2>Pratinjau {selectedPreview.invoice_number}</h2>
+                  <div className="invoice-preview-actions">
+                    {selectedPreviewBooking?.phone && (
+                      <a
+                        className="secondary-button"
+                        href={`https://wa.me/${selectedPreviewBooking.phone.replace(/\D/g, '').replace(/^0/, '62')}?text=${encodeURIComponent(`Invoice ${selectedPreview.invoice_number} HM MOTOR: total ${money(Number(selectedPreview.amount))}, status ${selectedPreview.payment_status}.`)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Bagikan WhatsApp
+                      </a>
+                    )}
+                    <button className="primary-button" type="button" onClick={() => window.print()}><Printer size={16} /> Cetak / Simpan PDF</button>
+                    <button className="secondary-button" type="button" onClick={() => setPreviewInvoiceId(null)}>Tutup</button>
+                  </div>
+                </div>
+                <div className="invoice-print-content">
+                  <div className="invoice-print-brand"><strong>HM MOTOR</strong><span>INVOICE SERVIS</span></div>
+                  <div className="invoice-print-meta">
+                    <div><span>Nomor invoice</span><strong>{selectedPreview.invoice_number}</strong></div>
+                    <div><span>Tanggal terbit</span><strong>{new Date(selectedPreview.created_at).toLocaleDateString(locale)}</strong></div>
+                    <div><span>Jatuh tempo</span><strong>{selectedPreview.due_at ? new Date(selectedPreview.due_at).toLocaleDateString(locale) : '—'}</strong></div>
+                  </div>
+                  <div className="invoice-print-customer">
+                    <span>Ditagihkan kepada</span>
+                    <strong>{selectedPreviewBooking?.name ?? 'Pelanggan'}</strong>
+                    <span>{selectedPreviewBooking ? `${selectedPreviewBooking.brand} ${selectedPreviewBooking.model} · ${selectedPreviewBooking.plate}` : 'Data booking tidak tersedia'}</span>
+                  </div>
+                  <p>{selectedPreview.description}</p>
+                  <table className="invoice-print-table">
+                    <thead><tr><th>Rincian</th><th>Jumlah</th><th>Harga</th><th>Total</th></tr></thead>
+                    <tbody>{selectedPreviewItems.map((item) => (
+                      <tr key={item.id}>
+                        <td>{item.description}<small>{item.item_type}</small></td>
+                        <td>{Number(item.quantity).toLocaleString(locale)}</td>
+                        <td>{money(Number(item.unit_price))}</td>
+                        <td>{money(Number(item.line_total))}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                  <div className="invoice-print-summary">
+                    <div><span>Total</span><strong>{money(Number(selectedPreview.amount))}</strong></div>
+                    <div><span>Sudah dibayar</span><strong>{money(paidForInvoice(selectedPreview))}</strong></div>
+                    <div><span>Sisa tagihan</span><strong>{money(Math.max(0, Number(selectedPreview.amount) - paidForInvoice(selectedPreview)))}</strong></div>
+                    <div><span>Status</span><strong>{selectedPreview.payment_status}</strong></div>
+                  </div>
+                  <div className="invoice-print-payments">
+                    <strong>Riwayat pembayaran</strong>
+                    {selectedPreviewPayments.length === 0 ? <span>Belum ada pembayaran tercatat.</span> : selectedPreviewPayments.map((payment) => (
+                      <span key={payment.id}>
+                        {new Date(payment.created_at).toLocaleDateString(locale)} · {money(Number(payment.amount))} · {paymentMethods.find(([value]) => value === payment.payment_method)?.[1] ?? payment.payment_method}
+                        {payment.reference ? ` · ${payment.reference}` : ''}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="invoice-print-footer">Terima kasih telah mempercayakan perawatan kendaraan kepada HM MOTOR.</p>
+                </div>
+              </section>
+            )}
+
+            {canManageInvoices && (
+              <section className="admin-table-card">
+                <div className="admin-table-heading"><h2>Catat pembayaran</h2><span>Tunai, transfer, QRIS, dan lainnya</span></div>
+                <form className="admin-invoice-form" onSubmit={(event) => { void recordPayment(event) }}>
+                  <div className="admin-invoice-amounts">
+                    <label>Invoice
+                      <select name="invoiceId" required defaultValue="">
+                        <option value="" disabled>Pilih invoice yang belum lunas</option>
+                        {adminInvoices.filter((invoice) => Number(invoice.amount) > paidForInvoice(invoice)).map((invoice) => (
+                          <option key={invoice.id} value={invoice.id}>{invoice.invoice_number} · sisa {money(Number(invoice.amount) - paidForInvoice(invoice))}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>Nominal diterima (Rp)<input name="paymentAmount" type="number" min="1" step="1" required /></label>
+                    <label>Metode
+                      <select name="recordPaymentMethod" required defaultValue="cash">
+                        {paymentMethods.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                      </select>
+                    </label>
+                    <label>Referensi<input name="paymentReference" maxLength={160} placeholder="Nomor transaksi / catatan" /></label>
+                    <label>Bukti transaksi untuk pelanggan (opsional, maks. 5 MB; JPG/PNG/PDF)
+                      <input
+                        name="paymentReceipt"
+                        type="file"
+                        accept="image/jpeg,image/png,application/pdf"
+                        onClick={startAdminFilePicker}
+                        onChange={releaseAdminFilePicker}
+                      />
+                    </label>
+                  </div>
+                  <button className="primary-button" type="submit" disabled={paymentBusy || !adminInvoices.some((invoice) => Number(invoice.amount) > paidForInvoice(invoice))}>
+                    {paymentBusy ? 'Menyimpan pembayaran...' : 'Simpan pembayaran'}
+                  </button>
+                </form>
+              </section>
+            )}
+
+            <section className="admin-table-card">
+              <div className="admin-table-heading"><h2>Riwayat pembayaran</h2><span>{visiblePayments.length} transaksi</span></div>
+              {visiblePayments.length === 0 ? <div className="admin-empty">Belum ada transaksi pembayaran di buku kas.</div> : (
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead><tr><th>Waktu</th><th>Invoice</th><th>Metode</th><th>Referensi</th><th>Status</th><th>Nominal</th><th>Aksi</th></tr></thead>
+                    <tbody>{visiblePayments.map((payment) => (
+                      <tr key={payment.id}>
+                        <td>{new Date(payment.created_at).toLocaleString(locale)}</td>
+                        <td>{adminInvoices.find((invoice) => invoice.id === payment.invoice_id)?.invoice_number ?? 'Invoice'}</td>
+                        <td>{paymentMethods.find(([value]) => value === payment.payment_method)?.[1] ?? payment.payment_method}</td>
+                        <td>{payment.reference || '—'}</td>
+                        <td>{payment.status}</td>
+                        <td>{money(Number(payment.amount))}</td>
+                        <td>
+                          {payment.receipt_object_path && (
+                            <PaymentFileActions
+                              fileName={payment.receipt_object_path.split('/').pop() || 'payment-receipt'}
+                              contentType={contentTypeFromFileName(payment.receipt_object_path)}
+                              language={language}
+                              resolveUrl={async () => {
+                                const receiptPath = payment.receipt_object_path
+                                if (!receiptPath) throw new Error('Bukti transaksi tidak tersedia.')
+                                const { data, error } = await supabase.storage
+                                  .from('payment-proofs')
+                                  .createSignedUrl(receiptPath, 60)
+                                if (error) throw error
+                                return data.signedUrl
+                              }}
+                            />
+                          )}
+                          {canVoidPayments && payment.provider === null && payment.status === 'pending' ? (
+                            <button
+                              className="secondary-button"
+                              type="button"
+                              disabled={confirmingPaymentId === payment.id}
+                              onClick={() => { void confirmPayment(payment) }}
+                            >
+                              {confirmingPaymentId === payment.id ? 'Memeriksa...' : 'Konfirmasi diterima'}
+                            </button>
+                          ) : canVoidPayments && payment.provider === null && payment.status === 'paid' ? (
+                            <button
+                              className="icon-button"
+                              type="button"
+                              aria-label={`Hapus transaksi ${payment.id}`}
+                              title="Hapus dari riwayat"
+                              disabled={voidingPaymentId === payment.id}
+                              onClick={() => { void voidPayment(payment) }}
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          ) : !payment.receipt_object_path ? '—' : null}
+                        </td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            <section className="admin-table-card">
+              <div className="admin-table-heading">
+                <h2>Bukti pembayaran customer</h2>
+                <span>{paymentProofs.filter((proof) => proof.status === 'pending').length} menunggu verifikasi</span>
+              </div>
+              {paymentProofs.length === 0 ? <div className="admin-empty">Belum ada bukti pembayaran yang dikirim.</div> : (
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead><tr><th>Tanggal transaksi</th><th>Invoice / customer</th><th>Metode</th><th>Status</th><th>Nominal</th><th>Catatan</th><th>Aksi</th></tr></thead>
+                    <tbody>{paymentProofs.map((proof) => {
+                      const invoice = adminInvoices.find((item) => item.id === proof.invoice_id)
+                      const booking = adminBookings.find((item) => item.id === invoice?.booking_id)
+                      return (
+                        <tr key={proof.id}>
+                          <td>{new Date(proof.transaction_at).toLocaleString(locale)}</td>
+                          <td>{invoice?.invoice_number ?? 'Invoice'} · {booking?.name ?? `Pelanggan ${proof.customer_id.slice(0, 8)}`}</td>
+                          <td>{paymentMethods.find(([value]) => value === proof.payment_method)?.[1] ?? proof.payment_method}</td>
+                          <td>{proof.status === 'verified' ? 'Terverifikasi' : proof.status === 'rejected' ? 'Ditolak' : 'Menunggu verifikasi'}</td>
+                          <td>{money(Number(proof.amount))}</td>
+                          <td>{proof.reviewer_note || proof.customer_note || '—'}</td>
+                          <td>
+                            <div className="admin-action-buttons">
+                              <PaymentFileActions
+                                fileName={proof.object_path.split('/').pop() || 'payment-proof'}
+                                contentType={contentTypeFromFileName(proof.object_path)}
+                                language="id"
+                                resolveUrl={async () => {
+                                  const { data, error } = await supabase.storage
+                                    .from('payment-proofs')
+                                    .createSignedUrl(proof.object_path, 60)
+                                  if (error) throw error
+                                  return data.signedUrl
+                                }}
+                              />
+                              {proof.status === 'pending' && (
+                                <>
+                                  <button
+                                    className="secondary-button"
+                                    type="button"
+                                    disabled={proofReviewBusyId === proof.id}
+                                    onClick={() => { void reviewPaymentProof(proof, 'verified') }}
+                                  >
+                                    {proofReviewBusyId === proof.id ? 'Memproses...' : 'Setujui'}
+                                  </button>
+                                  <button
+                                    className="secondary-button"
+                                    type="button"
+                                    disabled={proofReviewBusyId === proof.id}
+                                    onClick={() => { void reviewPaymentProof(proof, 'rejected') }}
+                                  >
+                                    Tolak
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })}</tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {['super_admin', 'owner', 'manager', 'admin'].includes(staffRole) && (
+              <section className="admin-table-card">
+                <div className="admin-table-heading"><h2>Pengeluaran operasional</h2><span>{expenses.length} catatan</span></div>
+                <form className="admin-invoice-form" onSubmit={(event) => { void recordExpense(event) }}>
+                  <div className="admin-invoice-amounts">
+                    <label>Kategori<input name="expenseCategory" maxLength={100} required placeholder="Contoh: Pembelian alat" /></label>
+                    <label>Uraian<input name="expenseDescription" maxLength={500} required placeholder="Catatan pengeluaran" /></label>
+                    <label>Nominal (Rp)<input name="expenseAmount" type="number" min="1" step="1" required /></label>
+                    <label>Metode
+                      <select name="expensePaymentMethod" required defaultValue="cash">
+                        {paymentMethods.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                      </select>
+                    </label>
+                    <label>Tanggal<input name="incurredAt" type="date" /></label>
+                    <label>Referensi<input name="expenseReference" maxLength={160} placeholder="Opsional" /></label>
+                  </div>
+                  <button className="primary-button" type="submit" disabled={expenseBusy}>
+                    {expenseBusy ? 'Menyimpan pengeluaran...' : 'Catat pengeluaran'}
+                  </button>
+                </form>
+                {expenses.length > 0 && (
+                  <div className="admin-table-wrap">
+                    <table className="admin-table">
+                      <thead><tr><th>Tanggal</th><th>Kategori</th><th>Uraian</th><th>Metode</th><th>Nominal</th></tr></thead>
+                      <tbody>{expenses.map((expense) => (
+                        <tr key={expense.id}>
+                          <td>{new Date(expense.incurred_at).toLocaleDateString(locale)}</td>
+                          <td>{expense.category}</td>
+                          <td>{expense.description}</td>
+                          <td>{paymentMethods.find(([value]) => value === expense.payment_method)?.[1] ?? expense.payment_method}</td>
+                          <td>{money(Number(expense.amount))}</td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            )}
+
+            <section className="admin-stats finance-stats">
+              <article><span>Barang aktif</span><strong>{inventoryItems.filter((item) => item.is_active).length}</strong></article>
+              <article><span>Stok minimum / habis</span><strong>{lowStockCount}</strong></article>
+              <article><span>Nilai stok berdasarkan biaya</span><strong>{money(inventoryCostValue)}</strong></article>
+              <article><span>Pemasok aktif</span><strong>{suppliers.length}</strong></article>
+            </section>
+
+            <section className="admin-table-card">
+              <div className="admin-table-heading"><h2>Inventaris dan pergerakan stok</h2><span>{inventoryItems.length} barang</span></div>
+              {canManageInventory && (
+                <>
+                  <form className="admin-invoice-form inventory-form" onSubmit={(event) => { void createInventoryItem(event) }}>
+                    <h3>Tambah barang</h3>
+                    <div className="admin-invoice-amounts">
+                      <label>SKU<input name="inventorySku" maxLength={80} required placeholder="OLI-10W40-01" /></label>
+                      <label>Nama barang<input name="inventoryName" maxLength={180} required placeholder="Oli mesin 10W-40" /></label>
+                      <label>Kategori<input name="inventoryCategory" maxLength={100} required placeholder="Pelumas" /></label>
+                      <label>Satuan<input name="inventoryUnit" maxLength={32} required placeholder="botol" /></label>
+                      <label>Batas minimum<input name="reorderPoint" type="number" min="0" step="0.001" defaultValue="0" required /></label>
+                      <label>Harga pokok (Rp)<input name="costPrice" type="number" min="0" step="1" defaultValue="0" required /></label>
+                      <label>Harga jual (Rp)<input name="salePrice" type="number" min="0" step="1" defaultValue="0" required /></label>
+                      <label>Pemasok
+                        <select name="inventorySupplier" defaultValue="">
+                          <option value="">Belum ditentukan</option>
+                          {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+                        </select>
+                      </label>
+                    </div>
+                    <button className="primary-button" type="submit" disabled={inventoryBusy}>
+                      {inventoryBusy ? 'Menyimpan barang...' : 'Tambah ke katalog'}
+                    </button>
+                  </form>
+
+                  <form className="admin-invoice-form inventory-form" onSubmit={(event) => { void createSupplier(event) }}>
+                    <h3>Tambah pemasok</h3>
+                    <div className="admin-invoice-amounts">
+                      <label>Nama pemasok<input name="supplierName" maxLength={160} required /></label>
+                      <label>Nomor telepon<input name="supplierPhone" maxLength={40} placeholder="Opsional" /></label>
+                    </div>
+                    <button className="secondary-button" type="submit" disabled={inventoryBusy}>
+                      {inventoryBusy ? 'Menyimpan pemasok...' : 'Simpan pemasok'}
+                    </button>
+                  </form>
+
+                  {inventoryItems.length > 0 && (
+                    <form className="admin-invoice-form inventory-form" onSubmit={(event) => { void recordInventoryMovement(event) }}>
+                      <h3>Catat pergerakan stok</h3>
+                      <div className="admin-invoice-amounts">
+                        <label>Barang
+                          <select name="inventoryItemId" required defaultValue="">
+                            <option value="" disabled>Pilih barang aktif</option>
+                            {inventoryItems.filter((item) => item.is_active).map((item) => (
+                              <option key={item.id} value={item.id}>{item.sku} · {item.name} · stok {Number(item.stock_on_hand).toLocaleString(locale)} {item.unit}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>Jenis
+                          <select name="movementType" required defaultValue="receipt">
+                            <option value="receipt">Stok masuk</option>
+                            <option value="consumption">Pemakaian</option>
+                            <option value="return">Retur masuk</option>
+                            <option value="adjustment">Penyesuaian (boleh +/-)</option>
+                          </select>
+                        </label>
+                        <label>Jumlah
+                          <input name="movementQuantity" type="number" step="0.001" required placeholder="Masukkan nilai negatif untuk penyesuaian turun" />
+                        </label>
+                        <label>Alasan<input name="movementReason" maxLength={300} required placeholder="Pembelian, pemakaian, koreksi stok..." /></label>
+                        <label>Referensi<input name="movementReference" maxLength={160} placeholder="Nomor nota / pekerjaan" /></label>
+                      </div>
+                      <button className="primary-button" type="submit" disabled={inventoryBusy}>
+                        {inventoryBusy ? 'Menyimpan pergerakan...' : 'Catat stok'}
+                      </button>
+                    </form>
+                  )}
+                </>
+              )}
+              {inventoryItems.length === 0 ? (
+                <div className="admin-empty">Belum ada barang inventaris.</div>
+              ) : (
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead><tr><th>SKU / Barang</th><th>Kategori</th><th>Stok</th><th>Minimum</th><th>Biaya / jual</th><th>Pemasok</th><th>Kondisi</th></tr></thead>
+                    <tbody>{inventoryItems.map((item) => {
+                      const lowStock = item.is_active && Number(item.stock_on_hand) <= Number(item.reorder_point)
+                      return <tr key={item.id}>
+                        <td><strong>{item.sku}</strong><small>{item.name}</small></td>
+                        <td>{item.category}</td>
+                        <td>{Number(item.stock_on_hand).toLocaleString(locale)} {item.unit}</td>
+                        <td>{Number(item.reorder_point).toLocaleString(locale)} {item.unit}</td>
+                        <td>{money(Number(item.cost_price))}<small>Jual {money(Number(item.sale_price))}</small></td>
+                        <td>{suppliers.find((supplier) => supplier.id === item.supplier_id)?.name ?? '—'}</td>
+                        <td><span className={`invoice-status ${lowStock ? '' : 'is-paid'}`}>{!item.is_active ? 'Nonaktif' : lowStock ? 'Stok rendah' : 'Tersedia'}</span></td>
+                      </tr>
+                    })}</tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {canManageInventory && (
+              <section className="admin-table-card">
+                <div className="admin-table-heading"><h2>Mutasi stok terakhir</h2><span>{inventoryMovements.length} data</span></div>
+                {inventoryMovements.length === 0 ? <div className="admin-empty">Belum ada pergerakan stok.</div> : (
+                  <div className="admin-table-wrap">
+                    <table className="admin-table">
+                      <thead><tr><th>Waktu</th><th>Barang</th><th>Jenis</th><th>Perubahan</th><th>Saldo setelah</th><th>Alasan / referensi</th></tr></thead>
+                      <tbody>{inventoryMovements.map((movement) => {
+                        const item = inventoryItems.find((inventoryItem) => inventoryItem.id === movement.inventory_item_id)
+                        return <tr key={movement.id}>
+                          <td>{new Date(movement.created_at).toLocaleString(locale)}</td>
+                          <td>{item?.name ?? 'Barang'}</td>
+                          <td>{movement.movement_type}</td>
+                          <td>{Number(movement.quantity_delta) > 0 ? '+' : ''}{Number(movement.quantity_delta).toLocaleString(locale)} {item?.unit ?? ''}</td>
+                          <td>{Number(movement.stock_after).toLocaleString(locale)} {item?.unit ?? ''}</td>
+                          <td>{movement.reason}<small>{movement.reference || '—'}</small></td>
+                        </tr>
+                      })}</tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            )}
+
+            <section className="admin-table-card">
+              <div className="admin-table-heading"><h2>Permintaan booking</h2><span>{adminBookings.length} data</span></div>
+              {adminBookings.length === 0 ? (
+                <div className="admin-empty">Belum ada booking yang diterima.</div>
+              ) : (
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead><tr><th>Nomor</th><th>Pelanggan</th><th>Kendaraan</th><th>Jadwal</th><th>Status</th></tr></thead>
+                    <tbody>
+                      {adminBookings.map((booking) => (
+                        <tr key={booking.id}>
+                          <td><strong>{booking.id}</strong><small>{booking.phone}</small></td>
+                          <td>{booking.name}<small>{booking.service}</small></td>
+                          <td>{booking.brand} {booking.model}<small>{booking.plate}</small></td>
+                          <td>{new Date(booking.date).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}<small>{booking.time}</small></td>
+                          <td>
+                            <select
+                              className="status-select"
+                              aria-label={`Status booking ${booking.id}`}
+                              value={booking.status}
+                              onChange={(event) => { void updateBookingStatus(booking.id, event.target.value) }}
+                            >
+                              {bookingStatuses.map((status) => <option key={status}>{status}</option>)}
+                            </select>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </main>
+    </div>
+  ), language)
+}
+
+export default AdminApp

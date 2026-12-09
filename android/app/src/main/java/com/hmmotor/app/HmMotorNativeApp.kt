@@ -1,0 +1,3528 @@
+package com.hmmotor.app
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.util.Log
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.slideInVertically
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CarRepair
+import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.ElectricalServices
+import androidx.compose.material.icons.filled.OilBarrel
+import androidx.compose.material.icons.filled.SettingsSuggest
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.TireRepair
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.drawscope.withTransform
+import coil.compose.AsyncImage
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.exceptions.HttpRequestException
+import io.github.jan.supabase.exceptions.RestException
+import io.github.jan.supabase.postgrest.exception.PostgrestRestException
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.realtime.realtime
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
+import com.hmmotor.app.designsystem.BrandRed
+import com.hmmotor.app.designsystem.DeepRed
+import com.hmmotor.app.designsystem.HmEmptyState
+import com.hmmotor.app.designsystem.HmMotorTheme
+import com.hmmotor.app.designsystem.HmMotionEnabled
+import com.hmmotor.app.designsystem.HmStatusBadge
+import com.hmmotor.app.designsystem.Ink
+import com.hmmotor.app.designsystem.Muted
+import com.hmmotor.app.designsystem.Page
+import com.hmmotor.app.designsystem.PaleRed
+import com.hmmotor.app.designsystem.Panel
+import com.hmmotor.app.designsystem.PanelSoft
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import java.util.Locale
+
+private enum class CustomerTab(val title: String) {
+    HOME("Beranda"),
+    BOOKING("Booking"),
+    HISTORY("Riwayat"),
+    CHAT("Chat"),
+    ACCOUNT("Akun")
+}
+
+private fun CustomerTab.icon() = when (this) {
+    CustomerTab.HOME -> Icons.Filled.Home
+    CustomerTab.BOOKING -> Icons.Filled.CheckCircle
+    CustomerTab.HISTORY -> Icons.Filled.History
+    CustomerTab.CHAT -> Icons.Filled.ChatBubbleOutline
+    CustomerTab.ACCOUNT -> Icons.Filled.Person
+}
+
+@Composable
+private fun CustomerNavigationRail(selectedTab: CustomerTab, onSelect: (CustomerTab) -> Unit) {
+    NavigationRail(containerColor = Panel) {
+        CustomerTab.entries.forEach { destination ->
+            NavigationRailItem(
+                selected = selectedTab == destination,
+                onClick = { onSelect(destination) },
+                icon = {
+                    Icon(
+                        destination.icon(),
+                        contentDescription = localizedUiText(destination.title)
+                    )
+                },
+                label = { Text(localizedUiText(destination.title)) },
+                alwaysShowLabel = true
+            )
+        }
+    }
+}
+
+private data class ServiceOption(val title: String, val note: String, val icon: ImageVector)
+
+private val serviceOptions = listOf(
+    ServiceOption("Servis Mesin", "Diagnosa dan perbaikan mesin", Icons.Filled.CarRepair),
+    ServiceOption("Ganti Oli", "Perawatan berkala", Icons.Filled.OilBarrel),
+    ServiceOption("Rem & Transmisi", "Pengereman dan perpindahan gigi", Icons.Filled.SettingsSuggest),
+    ServiceOption("Tune Up", "Penyetelan performa", Icons.Filled.Speed),
+    ServiceOption("Kelistrikan", "Aki dan sistem listrik", Icons.Filled.ElectricalServices),
+    ServiceOption("Kaki-kaki", "Suspensi dan roda", Icons.Filled.TireRepair)
+)
+private val carWheelCenters = listOf(101f, 258f)
+
+private val vehicleTypes = listOf("Mobil", "Mobil Niaga", "Truk", "Bus", "Armada Perusahaan")
+private val bookingSlots = listOf("08:00", "09:30", "11:00", "13:00", "14:30", "16:00")
+internal val bookingStatuses = listOf(
+    "Menunggu konfirmasi",
+    "Dikonfirmasi",
+    "Dijadwalkan",
+    "Kendaraan masuk",
+    "Sedang diperbaiki",
+    "Dikerjakan",
+    "Menunggu sparepart",
+    "Selesai",
+    "Siap Diambil",
+    "Dibatalkan"
+)
+
+private val bookingDraftSaver = listSaver<BookingDraft, String>(
+    save = { draft ->
+        listOf(
+            draft.name,
+            draft.phone,
+            draft.vehicleType,
+            draft.brand,
+            draft.model,
+            draft.plate,
+            draft.year.orEmpty(),
+            draft.service,
+            draft.complaint,
+            draft.date,
+            draft.time,
+            draft.status,
+            draft.customerId.orEmpty()
+        )
+    },
+    restore = { saved ->
+        BookingDraft(
+            name = saved[0],
+            phone = saved[1],
+            vehicleType = saved[2],
+            brand = saved[3],
+            model = saved[4],
+            plate = saved[5],
+            year = saved[6].ifBlank { null },
+            service = saved[7],
+            complaint = saved[8],
+            date = saved[9],
+            time = saved[10],
+            status = saved[11],
+            customerId = saved[12].ifBlank { null }
+        )
+    }
+)
+
+private val selectedServicesSaver = listSaver<Set<String>, String>(
+    save = { it.toList() },
+    restore = { it.toSet() }
+)
+
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+fun HmMotorNativeApp(activity: Activity) {
+    val context = LocalContext.current
+    val themePreferences = remember(context) {
+        context.getSharedPreferences("hm_motor_preferences", Context.MODE_PRIVATE)
+    }
+    var isDarkTheme by rememberSaveable {
+        mutableStateOf(themePreferences.getBoolean("dark_theme", true))
+    }
+    var language by rememberSaveable {
+        mutableStateOf(AppLanguage.fromCode(themePreferences.getString("customer_language", "id")))
+    }
+    val scope = rememberCoroutineScope()
+    val authStatus by SupabaseBackend.client.auth.sessionStatus.collectAsState()
+    val session = (authStatus as? SessionStatus.Authenticated)?.session
+    val customerId = session?.user?.id
+    val email = session?.user?.email.orEmpty()
+
+    var tab by rememberSaveable {
+        mutableStateOf(
+            CustomerTab.entries.firstOrNull {
+                it.name == themePreferences.getString("customer_tab", CustomerTab.HOME.name)
+            } ?: CustomerTab.HOME
+        )
+    }
+    var draft by rememberSaveable(stateSaver = bookingDraftSaver) {
+        mutableStateOf(BookingDraft(date = todayIsoDate()))
+    }
+    var selectedServices by rememberSaveable(stateSaver = selectedServicesSaver) {
+        mutableStateOf(emptySet())
+    }
+    var bookingStep by rememberSaveable { mutableStateOf(0) }
+    var submittedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var bookingBusy by remember { mutableStateOf(false) }
+    var bookingError by remember { mutableStateOf("") }
+    var statusCode by rememberSaveable { mutableStateOf("") }
+    var statusPhone by rememberSaveable { mutableStateOf("") }
+    var statusPlate by rememberSaveable { mutableStateOf("") }
+    var statusResult by remember { mutableStateOf<BookingStatusResult?>(null) }
+    var statusError by remember { mutableStateOf("") }
+    var statusBusy by remember { mutableStateOf(false) }
+    var chatMessages by remember { mutableStateOf<List<ChatTurn>>(emptyList()) }
+    var chatInput by rememberSaveable { mutableStateOf("") }
+    var chatBusy by remember { mutableStateOf(false) }
+    var chatNotice by remember { mutableStateOf("") }
+    var bookings by remember { mutableStateOf<List<BookingRecord>>(emptyList()) }
+    var invoices by remember { mutableStateOf<List<InvoiceRecord>>(emptyList()) }
+    var invoiceItems by remember { mutableStateOf<List<InvoiceItemRecord>>(emptyList()) }
+    var invoicePayments by remember { mutableStateOf<List<InvoicePaymentRecord>>(emptyList()) }
+    var paymentProofs by remember { mutableStateOf<List<PaymentProofRecord>>(emptyList()) }
+    var archivedHistory by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var billingProposals by remember { mutableStateOf<List<BillingProposalRecord>>(emptyList()) }
+    var paymentSettings by remember { mutableStateOf(PaymentSettingsRecord()) }
+    var paymentSettingsError by remember { mutableStateOf("") }
+    var accountError by remember { mutableStateOf("") }
+    var accountNotice by remember { mutableStateOf("") }
+    var accountBusy by remember { mutableStateOf(false) }
+    var accountMode by rememberSaveable { mutableStateOf(false) }
+    var accountEmail by rememberSaveable { mutableStateOf("") }
+    var accountPassword by remember { mutableStateOf("") }
+    var customerProfile by remember { mutableStateOf<ProfileRecord?>(null) }
+    var customerNameDraft by rememberSaveable { mutableStateOf("") }
+    var customerPhoneDraft by rememberSaveable { mutableStateOf("") }
+    var customerProfileDraftUserId by rememberSaveable { mutableStateOf("") }
+    var customerProfileDirty by rememberSaveable { mutableStateOf(false) }
+    var customerAvatarUrl by remember { mutableStateOf("") }
+    var profileBusy by remember { mutableStateOf(false) }
+    var dataLoading by remember { mutableStateOf(false) }
+    var dataRefreshToken by remember { mutableStateOf(0) }
+    var payingInvoiceId by remember { mutableStateOf("") }
+    var submittingProposalId by remember { mutableStateOf("") }
+
+    fun contactCustomerService(message: String? = null) {
+        openWhatsApp(context, message, paymentSettings.customerServiceWhatsapp)
+    }
+
+    BackHandler(enabled = tab != CustomerTab.HOME) {
+        if (tab == CustomerTab.BOOKING && bookingStep > 0) {
+            bookingStep -= 1
+        } else {
+            submittedId = null
+            bookingError = ""
+            tab = CustomerTab.HOME
+        }
+    }
+
+    LaunchedEffect(customerId, dataRefreshToken) {
+        dataLoading = customerId != null
+        paymentSettingsError = ""
+        val loadedPaymentSettings = runCustomerRequest({ paymentSettingsError = it }) {
+            CustomerData.paymentSettings() ?: PaymentSettingsRecord()
+        }
+        if (loadedPaymentSettings != null) paymentSettings = loadedPaymentSettings
+        if (customerId == null) {
+            bookings = emptyList()
+            invoices = emptyList()
+            invoiceItems = emptyList()
+            invoicePayments = emptyList()
+            paymentProofs = emptyList()
+            archivedHistory = emptySet()
+            billingProposals = emptyList()
+            chatMessages = emptyList()
+            customerProfile = null
+            customerAvatarUrl = ""
+            dataLoading = false
+            return@LaunchedEffect
+        }
+        accountError = ""
+        val loadedBookings = runCustomerRequest({ accountError = it }) {
+            CustomerData.bookingsFor(customerId)
+        }
+        if (loadedBookings != null) bookings = loadedBookings
+        val loadedInvoices = runCustomerRequest({ accountError = it }) {
+            CustomerData.invoicesFor(customerId)
+        }
+        if (loadedInvoices != null) invoices = loadedInvoices
+        val loadedInvoiceItems = runCustomerRequest({ accountError = it }) {
+            CustomerData.invoiceItems()
+        }
+        if (loadedInvoiceItems != null) invoiceItems = loadedInvoiceItems
+        val loadedInvoicePayments = runCustomerRequest({ accountError = it }) {
+            CustomerData.invoicePayments()
+        }
+        if (loadedInvoicePayments != null) invoicePayments = loadedInvoicePayments
+        val loadedPaymentProofs = runCustomerRequest({ accountError = it }) {
+            CustomerData.paymentProofs()
+        }
+        if (loadedPaymentProofs != null) paymentProofs = loadedPaymentProofs
+        val loadedArchivedHistory = runCustomerRequest({ accountError = it }) {
+            CustomerData.archivedHistory()
+        }
+        if (loadedArchivedHistory != null) archivedHistory = loadedArchivedHistory.map { it.key }.toSet()
+        val loadedProposals = runCustomerRequest({ accountError = it }) {
+            CustomerData.billingProposalsFor(customerId)
+        }
+        if (loadedProposals != null) billingProposals = loadedProposals
+        val loadedProfile = runCustomerRequest({ accountError = it }) {
+            ProfileData.customer(customerId)
+        }
+        val profileFromServer = loadedProfile ?: ProfileRecord(customerId, "")
+        if (customerProfileDraftUserId != customerId) {
+            customerProfileDraftUserId = customerId
+            customerNameDraft = profileFromServer.fullName
+            customerPhoneDraft = profileFromServer.phone.orEmpty()
+            customerProfileDirty = false
+        } else if (!customerProfileDirty) {
+            customerNameDraft = profileFromServer.fullName
+            customerPhoneDraft = profileFromServer.phone.orEmpty()
+        }
+        customerProfile = profileFromServer.copy(
+            fullName = if (customerProfileDirty) customerNameDraft else profileFromServer.fullName,
+            phone = if (customerProfileDirty) customerPhoneDraft else profileFromServer.phone
+        )
+        customerAvatarUrl = loadedProfile?.avatarPath?.let { path ->
+            runCustomerRequest({ accountError = it }) { ProfileData.signedAvatarUrl(path) }.orEmpty()
+        }.orEmpty()
+        dataLoading = false
+    }
+
+    LaunchedEffect(customerId) {
+        val activeCustomerId = customerId ?: return@LaunchedEffect
+        val channel = SupabaseBackend.client.channel("customer-payment-sync-$activeCustomerId") {}
+        val paymentChanges = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+            table = "invoice_payments"
+        }
+        val proofChanges = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+            table = "payment_proofs"
+        }
+        val listener = launch {
+            merge(paymentChanges, proofChanges).collect {
+                try {
+                    invoicePayments = CustomerData.invoicePayments()
+                    paymentProofs = CustomerData.paymentProofs()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.e("HmMotorCustomer", "Could not refresh payment files after a realtime update.", error)
+                    accountError = error.toCustomerError()
+                }
+            }
+        }
+        try {
+            channel.subscribe(blockUntilSubscribed = true)
+            awaitCancellation()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.e("HmMotorCustomer", "Payment realtime subscription failed.", error)
+            accountError = error.toCustomerError()
+        } finally {
+            listener.cancel()
+            SupabaseBackend.client.realtime.removeChannel(channel)
+        }
+    }
+
+    fun navigate(next: CustomerTab) {
+        if (next != CustomerTab.BOOKING) {
+            submittedId = null
+            bookingError = ""
+        }
+        tab = next
+    }
+
+    fun submitChat(message: String) {
+        val text = message.trim()
+        if (text.isEmpty() || chatBusy) return
+
+        val conversation = (chatMessages + ChatTurn("user", text)).takeLast(10)
+        chatMessages = conversation
+        chatInput = ""
+        chatNotice = ""
+        if (customerId == null) {
+            chatMessages = (conversation + ChatTurn("assistant", FaqBot.reply(text), "faq")).takeLast(10)
+            return
+        }
+
+        chatBusy = true
+        scope.launch {
+            try {
+                var source = "ai"
+                val reply = try {
+                    CustomerData.askAi(conversation).also { source = it.source }.content
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    Log.w("CustomerChat", "AI request failed; replying from the local FAQ.")
+                    chatNotice = "Layanan AI tidak tersedia; jawaban tetap diberikan dari FAQ HM MOTOR."
+                    source = "faq"
+                    FaqBot.reply(text)
+                }
+                chatMessages = (conversation + ChatTurn("assistant", reply, source)).takeLast(10)
+            } finally {
+                chatBusy = false
+            }
+        }
+    }
+
+    LaunchedEffect(isDarkTheme) {
+        themePreferences.edit().putBoolean("dark_theme", isDarkTheme).apply()
+    }
+
+    LaunchedEffect(language) {
+        UiLanguageState.current = language
+        themePreferences.edit().putString("customer_language", language.code).apply()
+    }
+
+    LaunchedEffect(tab) {
+        themePreferences.edit().putString("customer_tab", tab.name).apply()
+    }
+
+    HmMotorTheme(isDarkTheme, language) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+        val useNavigationRail = maxWidth >= 600.dp
+        val imeVisible = WindowInsets.isImeVisible
+        Scaffold(
+            containerColor = Page,
+            contentWindowInsets = WindowInsets.navigationBars,
+            bottomBar = {
+                if (!useNavigationRail && !imeVisible) NavigationBar(containerColor = Panel) {
+                    CustomerTab.entries.forEach { destination ->
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (HmMotionEnabled && tab == destination) 1.12f else 1f,
+                            animationSpec = if (HmMotionEnabled) {
+                                spring(dampingRatio = .72f, stiffness = 520f)
+                            } else {
+                                snap()
+                            },
+                            label = "navigation-icon-${destination.name}"
+                        )
+                        NavigationBarItem(
+                            selected = tab == destination,
+                            onClick = { navigate(destination) },
+                            icon = {
+                                Icon(
+                                    destination.icon(),
+                                    contentDescription = null,
+                                    modifier = Modifier.graphicsLayer {
+                                        scaleX = iconScale
+                                        scaleY = iconScale
+                                    }
+                                )
+                            },
+                            label = { Text(localizedUiText(destination.title)) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = BrandRed,
+                                selectedTextColor = BrandRed,
+                                indicatorColor = PaleRed
+                            )
+                        )
+                    }
+                }
+            }
+        ) { padding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
+                if (useNavigationRail && !imeVisible) {
+                    CustomerNavigationRail(tab, ::navigate)
+                }
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    if (!imeVisible) {
+                        AppHeader(
+                            onAccountClick = { navigate(CustomerTab.ACCOUNT) },
+                            onRefresh = { dataRefreshToken += 1 },
+                            refreshing = dataLoading
+                        )
+                    }
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth().background(Page)
+                    ) {
+                when (tab) {
+                    CustomerTab.HOME -> HomeScreen(
+                        name = email.substringBefore("@"),
+                        latestBooking = bookings.firstOrNull(),
+                        paymentSettings = paymentSettings,
+                        paymentSettingsError = paymentSettingsError,
+                        payingInvoiceId = payingInvoiceId,
+                        onBook = {
+                            selectedServices = emptySet()
+                            bookingStep = 0
+                            draft = BookingDraft(date = todayIsoDate())
+                            submittedId = null
+                            navigate(CustomerTab.BOOKING)
+                        },
+                        onBookService = { service ->
+                            selectedServices = setOf(service)
+                            bookingStep = 0
+                            draft = BookingDraft(date = todayIsoDate())
+                            submittedId = null
+                            tab = CustomerTab.BOOKING
+                        },
+                        onHistory = { navigate(CustomerTab.HISTORY) },
+                        onContact = { contactCustomerService() }
+                    )
+
+                    CustomerTab.BOOKING -> BookingScreen(
+                        draft = draft,
+                        services = selectedServices,
+                        step = bookingStep,
+                        submittedId = submittedId,
+                        busy = bookingBusy,
+                        error = bookingError,
+                        sessionEmail = email.takeIf { customerId != null },
+                        onDraftChange = { draft = it },
+                        onServicesChange = { selectedServices = it },
+                        onStepChange = { bookingStep = it },
+                        onErrorChange = { bookingError = it },
+                        onBack = {
+                            if (submittedId != null) {
+                                submittedId = null
+                                bookingStep = 0
+                            } else if (bookingStep > 0) {
+                                bookingStep -= 1
+                            } else {
+                                navigate(CustomerTab.HOME)
+                            }
+                        },
+                        onSubmit = {
+                            bookingBusy = true
+                            bookingError = ""
+                            scope.launch {
+                                val id = CustomerData.newBookingId()
+                                val result = runCustomerRequest({ bookingError = it }) {
+                                    CustomerData.createBooking(
+                                        id,
+                                        draft.copy(
+                                            service = selectedServices.joinToString(", "),
+                                            customerId = customerId
+                                        )
+                                    )
+                                }
+                                if (result != null) {
+                                    submittedId = id
+                                    if (customerId != null) {
+                                        val refreshed = runCustomerRequest({ accountError = it }) {
+                                            CustomerData.bookingsFor(customerId)
+                                        }
+                                        if (refreshed != null) bookings = refreshed
+                                    }
+                                }
+                                bookingBusy = false
+                            }
+                        },
+                        onHistory = { navigate(CustomerTab.HISTORY) },
+                        onContact = {
+                            contactCustomerService(submittedId?.let { "Halo HM MOTOR, saya ingin konfirmasi booking $it." })
+                        },
+                        onAccount = { navigate(CustomerTab.ACCOUNT) }
+                    )
+
+                    CustomerTab.HISTORY -> HistoryScreen(
+                        code = statusCode,
+                        phone = statusPhone,
+                        plate = statusPlate,
+                        result = statusResult,
+                        error = statusError,
+                        busy = statusBusy,
+                        bookings = bookings.filterNot { "booking:${it.id}" in archivedHistory },
+                        signedIn = customerId != null,
+                        onCodeChange = { statusCode = it.uppercase() },
+                        onPhoneChange = { statusPhone = it },
+                        onPlateChange = { statusPlate = it.uppercase() },
+                        onLookup = {
+                            statusBusy = true
+                            statusError = ""
+                            statusResult = null
+                            val useCode = statusCode.isNotBlank()
+                            if (!useCode && (statusPhone.isBlank() || statusPlate.isBlank())) {
+                                statusError = "Masukkan kode booking atau lengkapi nomor telepon dan plat kendaraan."
+                                statusBusy = false
+                                return@HistoryScreen
+                            }
+                            if (!useCode && customerId == null) {
+                                statusError = "Masuk ke akun pelanggan untuk mencari dengan nomor telepon dan plat, atau gunakan kode booking."
+                                statusBusy = false
+                                return@HistoryScreen
+                            }
+                            scope.launch {
+                                var requestFailed = false
+                                val found = runCustomerRequest({
+                                    statusError = it
+                                    requestFailed = true
+                                }) {
+                                    if (useCode) CustomerData.findBooking(statusCode)
+                                    else CustomerData.findBookingByContact(statusPhone, statusPlate)
+                                }
+                                statusResult = found
+                                if (!requestFailed && found == null) {
+                                    statusError = "Booking tidak ditemukan. Periksa kembali kode atau pasangan nomor telepon dan plat."
+                                }
+                                statusBusy = false
+                            }
+                        },
+                        onAccount = { navigate(CustomerTab.ACCOUNT) },
+                        onBooking = { navigate(CustomerTab.BOOKING) },
+                        accountError = accountError
+                    )
+
+                    CustomerTab.CHAT -> ChatScreen(
+                        customerId = customerId,
+                        signedIn = customerId != null,
+                        messages = chatMessages,
+                        input = chatInput,
+                        busy = chatBusy,
+                        notice = chatNotice,
+                        onInputChange = { chatInput = it },
+                        onSend = { submitChat(chatInput) },
+                        onQuickQuestion = ::submitChat,
+                        onAccount = { navigate(CustomerTab.ACCOUNT) },
+                        onContact = { contactCustomerService() }
+                    )
+
+                    CustomerTab.ACCOUNT -> AccountScreen(
+                        darkTheme = isDarkTheme,
+                        onToggleTheme = { isDarkTheme = !isDarkTheme },
+                        language = language,
+                        onLanguageChange = { language = it },
+                        authLoading = authStatus is SessionStatus.Initializing,
+                        signedInEmail = email.takeIf { customerId != null },
+                        modeSignup = accountMode,
+                        email = accountEmail,
+                        password = accountPassword,
+                        busy = accountBusy,
+                        dataLoading = dataLoading,
+                        bookingCount = bookings.count { "booking:${it.id}" !in archivedHistory },
+                        bookings = bookings,
+                        invoices = invoices,
+                        invoiceItems = invoiceItems,
+                        invoicePayments = invoicePayments,
+                        paymentProofs = paymentProofs,
+                        archivedHistory = archivedHistory,
+                        billingProposals = billingProposals,
+                        paymentSettings = paymentSettings,
+                        paymentSettingsError = paymentSettingsError,
+                        payingInvoiceId = payingInvoiceId,
+                        submittingProposalId = submittingProposalId,
+                        error = accountError,
+                        notice = accountNotice,
+                        profile = customerProfile,
+                        avatarUrl = customerAvatarUrl,
+                        profileBusy = profileBusy,
+                        onEmailChange = { accountEmail = it },
+                        onPasswordChange = { accountPassword = it },
+                        onProfileChange = { name, phone ->
+                            if (customerId != null) {
+                                customerNameDraft = name
+                                customerPhoneDraft = phone
+                                customerProfileDraftUserId = customerId
+                                customerProfileDirty = true
+                                customerProfile = customerProfile?.copy(fullName = name, phone = phone)
+                                    ?: ProfileRecord(customerId, name, phone)
+                            }
+                            accountError = ""
+                            accountNotice = ""
+                        },
+                        onSaveProfile = {
+                            val current = customerProfile
+                            if (customerId != null && current != null && !profileBusy) {
+                                profileBusy = true
+                                accountError = ""
+                                accountNotice = ""
+                                scope.launch {
+                                    try {
+                                        val updated = current.copy(fullName = customerNameDraft.trim())
+                                        ProfileData.saveCustomer(updated)
+                                        customerProfile = updated
+                                        customerNameDraft = updated.fullName
+                                        customerPhoneDraft = updated.phone.orEmpty()
+                                        customerProfileDirty = false
+                                        accountNotice = "Profil berhasil disimpan."
+                                    } catch (failure: CancellationException) {
+                                        throw failure
+                                    } catch (failure: Exception) {
+                                        Log.e("HmMotorProfile", "Could not save customer profile.", failure)
+                                        accountError = failure.toCustomerError()
+                                    } finally {
+                                        profileBusy = false
+                                    }
+                                }
+                            }
+                        },
+                        onUploadAvatar = { uri ->
+                            val current = customerProfile
+                            if (customerId != null && current != null && !profileBusy) {
+                                profileBusy = true
+                                accountError = ""
+                                accountNotice = ""
+                                scope.launch {
+                                    var uploadedPath: String? = null
+                                    var profileSaved = false
+                                    try {
+                                        uploadedPath = ProfileData.uploadAvatar(context, customerId, uri)
+                                        val updated = current.copy(avatarPath = uploadedPath)
+                                        ProfileData.saveCustomer(updated)
+                                        profileSaved = true
+                                        customerProfile = updated
+                                        customerNameDraft = updated.fullName
+                                        customerPhoneDraft = updated.phone.orEmpty()
+                                        customerProfileDraftUserId = updated.userId
+                                        customerProfileDirty = false
+                                        customerAvatarUrl = try {
+                                            ProfileData.signedAvatarUrl(uploadedPath)
+                                        } catch (failure: CancellationException) {
+                                            throw failure
+                                        } catch (failure: Exception) {
+                                            Log.e("HmMotorProfile", "Avatar saved but its preview URL could not be loaded.", failure)
+                                            accountError = "Foto profil tersimpan, tetapi pratinjau belum dapat dimuat."
+                                            ""
+                                        }
+                                        if (customerAvatarUrl.isNotBlank()) {
+                                            accountNotice = "Foto profil berhasil diperbarui."
+                                        }
+                                        current.avatarPath?.let { oldPath ->
+                                            runCatching { ProfileData.deleteAvatar(oldPath) }
+                                                .onFailure { Log.w("HmMotorProfile", "Could not remove previous customer avatar.", it) }
+                                        }
+                                    } catch (failure: CancellationException) {
+                                        throw failure
+                                    } catch (failure: Exception) {
+                                        if (!profileSaved) uploadedPath?.let { path ->
+                                            runCatching { ProfileData.deleteAvatar(path) }
+                                                .onFailure { Log.w("HmMotorProfile", "Could not remove an unused customer avatar.", it) }
+                                        }
+                                        Log.e("HmMotorProfile", "Could not update customer avatar.", failure)
+                                        accountError = failure.toCustomerError()
+                                    } finally {
+                                        profileBusy = false
+                                    }
+                                }
+                            }
+                        },
+                        onRemoveAvatar = {
+                            val current = customerProfile
+                            if (customerId != null && current?.avatarPath != null && !profileBusy) {
+                                profileBusy = true
+                                accountError = ""
+                                accountNotice = ""
+                                scope.launch {
+                                    try {
+                                        val updated = current.copy(avatarPath = null)
+                                        ProfileData.saveCustomer(updated)
+                                        customerProfile = updated
+                                        customerAvatarUrl = ""
+                                        customerNameDraft = updated.fullName
+                                        customerPhoneDraft = updated.phone.orEmpty()
+                                        customerProfileDraftUserId = updated.userId
+                                        customerProfileDirty = false
+                                        try {
+                                            ProfileData.deleteAvatar(current.avatarPath)
+                                            accountNotice = "Foto profil berhasil dihapus."
+                                        } catch (failure: CancellationException) {
+                                            throw failure
+                                        } catch (failure: Exception) {
+                                            Log.w("HmMotorProfile", "Avatar reference cleared but the old file could not be removed.", failure)
+                                            accountError = "Foto profil dihapus dari akun, tetapi file lama belum dapat dihapus."
+                                        }
+                                    } catch (failure: CancellationException) {
+                                        throw failure
+                                    } catch (failure: Exception) {
+                                        Log.e("HmMotorProfile", "Could not remove customer avatar.", failure)
+                                        accountError = failure.toCustomerError()
+                                    } finally {
+                                        profileBusy = false
+                                    }
+                                }
+                            }
+                        },
+                        onToggleMode = {
+                            accountMode = !accountMode
+                            accountError = ""
+                            accountNotice = ""
+                        },
+                        onEmailSubmit = {
+                            accountBusy = true
+                            accountError = ""
+                            accountNotice = ""
+                            scope.launch {
+                                val result = if (accountMode) {
+                                    runCustomerRequest({ accountError = it }) {
+                                        SupabaseBackend.client.auth.signUpWith(Email) {
+                                            this.email = accountEmail.trim()
+                                            this.password = accountPassword
+                                        }
+                                    }
+                                } else {
+                                    runCustomerRequest({ accountError = it }) {
+                                        SupabaseBackend.client.auth.signInWith(Email) {
+                                            this.email = accountEmail.trim()
+                                            this.password = accountPassword
+                                        }
+                                    }
+                                }
+                                if (result != null) {
+                                    if (accountMode) {
+                                        accountNotice = "Akun dibuat. Cek email untuk verifikasi sebelum masuk."
+                                    } else {
+                                        accountPassword = ""
+                                    }
+                                }
+                                accountBusy = false
+                            }
+                        },
+                        onPasswordReset = { resetEmail ->
+                            accountBusy = true
+                            accountError = ""
+                            accountNotice = ""
+                            scope.launch {
+                                val result = runCustomerRequest({ accountError = it }) {
+                                    SupabaseBackend.client.auth.resetPasswordForEmail(
+                                        email = resetEmail.trim()
+                                    )
+                                }
+                                if (result != null) {
+                                    accountNotice = "Jika email terdaftar, tautan pemulihan akan dikirim."
+                                }
+                                accountBusy = false
+                            }
+                        },
+                        onPasswordUpdate = { newPassword ->
+                            accountBusy = true
+                            accountError = ""
+                            accountNotice = ""
+                            scope.launch {
+                                val result = runCustomerRequest({ accountError = it }) {
+                                    SupabaseBackend.client.auth.updateUser {
+                                        password = newPassword
+                                    }
+                                }
+                                if (result != null) {
+                                    accountNotice = "Password berhasil diperbarui."
+                                }
+                                accountBusy = false
+                            }
+                        },
+                        onGoogle = {
+                            accountBusy = true
+                            accountError = ""
+                            scope.launch {
+                                try {
+                                    val result = runCustomerRequest({ accountError = it }) {
+                                        GoogleSignIn.signIn(activity)
+                                    }
+                                    if (result != null) accountPassword = ""
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (error: Exception) {
+                                    Log.e("HmMotorAuth", "Native Google sign-in failed.", error)
+                                    accountError = "Login Google gagal. Periksa koneksi, akun Google, dan konfigurasi OAuth Android."
+                                } finally {
+                                    accountBusy = false
+                                }
+                            }
+                        },
+                        onSignOut = {
+                            accountBusy = true
+                            accountError = ""
+                            scope.launch {
+                                val result = runCustomerRequest({ accountError = it }) {
+                                    SupabaseBackend.client.auth.signOut()
+                                }
+                                if (result != null) {
+                                    accountNotice = ""
+                                    navigate(CustomerTab.HOME)
+                                }
+                                accountBusy = false
+                            }
+                        },
+                        onHistory = { navigate(CustomerTab.HISTORY) },
+                        onPay = { invoice, amount, method ->
+                            accountError = ""
+                            accountNotice = ""
+                            payingInvoiceId = invoice.id
+                            scope.launch {
+                                try {
+                                    if (method == "midtrans") {
+                                        val redirectUrl = CustomerData.createPaymentCheckout(invoice.id)
+                                        invoicePayments = CustomerData.invoicePayments()
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(redirectUrl)))
+                                        accountNotice = "Checkout pembayaran dibuka. Status akan berubah setelah pembayaran terverifikasi."
+                                    } else {
+                                        CustomerData.submitManualPayment(invoice.id, amount, method)
+                                        invoicePayments = CustomerData.invoicePayments()
+                                        accountNotice = "Pembayaran dicatat dan menunggu verifikasi admin. Tagihan belum dinyatakan lunas."
+                                    }
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (error: ActivityNotFoundException) {
+                                    Log.e("HmMotorPayment", "No browser available for payment checkout.", error)
+                                    accountError = "Tidak ada browser yang dapat membuka halaman pembayaran."
+                                } catch (error: Exception) {
+                                    Log.e("HmMotorPayment", "Customer payment request failed.", error)
+                                    accountError = error.toCustomerError()
+                                } finally {
+                                    payingInvoiceId = ""
+                                }
+                            }
+                        },
+                        onSubmitProof = { invoice, amount, method, uri, transactionDate, note ->
+                            accountError = ""
+                            accountNotice = ""
+                            payingInvoiceId = invoice.id
+                            scope.launch {
+                                try {
+                                    val signedInCustomerId = customerId
+                                        ?: throw IllegalStateException("Masuk ke akun pelanggan untuk mengirim bukti pembayaran.")
+                                    CustomerData.submitPaymentProof(
+                                        context,
+                                        signedInCustomerId,
+                                        invoice.id,
+                                        amount,
+                                        method,
+                                        uri,
+                                        transactionDate,
+                                        note
+                                    )
+                                    paymentProofs = CustomerData.paymentProofs()
+                                    accountNotice = "Bukti pembayaran terkirim dan menunggu verifikasi admin. Tagihan belum lunas."
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (error: Exception) {
+                                    Log.e("HmMotorPayment", "Could not submit payment proof.", error)
+                                    accountError = error.toCustomerError()
+                                } finally {
+                                    payingInvoiceId = ""
+                                }
+                            }
+                        },
+                        onRespondToProposal = { proposal, decision ->
+                            accountError = ""
+                            accountNotice = ""
+                            submittingProposalId = proposal.id
+                            scope.launch {
+                                try {
+                                    CustomerData.respondToBillingProposal(proposal.id, decision)
+                                    billingProposals = CustomerData.billingProposalsFor(requireNotNull(customerId))
+                                    accountNotice = if (decision == "accepted") {
+                                        "Penawaran disetujui. Anda dapat membayar dan mengirim bukti di bawahnya."
+                                    } else {
+                                        "Penawaran ditolak. Hubungi admin melalui chat jika perlu dibahas."
+                                    }
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (error: Exception) {
+                                    Log.e("HmMotorBilling", "Could not respond to billing proposal.", error)
+                                    accountError = error.toCustomerError()
+                                } finally {
+                                    submittingProposalId = ""
+                                }
+                            }
+                        },
+                        onConfirmProposalUnpaid = { proposal ->
+                            accountError = ""
+                            accountNotice = ""
+                            submittingProposalId = proposal.id
+                            scope.launch {
+                                try {
+                                    CustomerData.confirmBillingProposalUnpaid(proposal.id)
+                                    billingProposals = CustomerData.billingProposalsFor(requireNotNull(customerId))
+                                    accountNotice = "Status belum dibayar sudah dikonfirmasi ke admin."
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (error: Exception) {
+                                    Log.e("HmMotorBilling", "Could not confirm unpaid billing proposal.", error)
+                                    accountError = error.toCustomerError()
+                                } finally {
+                                    submittingProposalId = ""
+                                }
+                            }
+                        },
+                        onSubmitProposalProof = { proposal, uri, transactionDate, note ->
+                            accountError = ""
+                            accountNotice = ""
+                            submittingProposalId = proposal.id
+                            scope.launch {
+                                try {
+                                    val signedInCustomerId = customerId
+                                        ?: throw IllegalStateException("Masuk ke akun pelanggan untuk mengirim bukti pembayaran.")
+                                    CustomerData.submitBillingProposalProof(
+                                        context,
+                                        signedInCustomerId,
+                                        proposal.id,
+                                        proposal.amount,
+                                        uri,
+                                        transactionDate,
+                                        note
+                                    )
+                                    billingProposals = CustomerData.billingProposalsFor(signedInCustomerId)
+                                    accountNotice = "Bukti pembayaran terkirim dan menunggu konfirmasi admin."
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (error: Exception) {
+                                    Log.e("HmMotorBilling", "Could not submit billing proposal proof.", error)
+                                    accountError = error.toCustomerError()
+                                } finally {
+                                    submittingProposalId = ""
+                                }
+                            }
+                        },
+                        onContact = { contactCustomerService() }
+                    )
+                }
+            }
+                }
+            }
+        }
+        }
+    }
+}
+
+@Composable
+private fun AppHeader(
+    onAccountClick: () -> Unit,
+    onRefresh: () -> Unit,
+    refreshing: Boolean
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Panel)
+            .padding(horizontal = 20.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(BrandRed),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.Build, contentDescription = null, tint = Color.White, modifier = Modifier.size(23.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                "HM MOTOR",
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.Black),
+                color = Ink
+            )
+            Text("AUTOMOTIVE CARE", fontSize = 9.sp, letterSpacing = 1.4.sp, color = Muted)
+        }
+        IconButton(onClick = onRefresh, enabled = !refreshing) {
+            if (refreshing) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                Icon(Icons.Filled.Refresh, contentDescription = "Segarkan data", tint = BrandRed)
+            }
+        }
+        TextButton(onClick = onAccountClick) {
+            Icon(Icons.Filled.Person, contentDescription = null, tint = BrandRed)
+            Spacer(Modifier.width(4.dp))
+            Text("Akun", color = BrandRed)
+        }
+    }
+}
+
+@Composable
+private fun HomeScreen(
+    name: String,
+    latestBooking: BookingRecord?,
+    paymentSettings: PaymentSettingsRecord,
+    paymentSettingsError: String,
+    payingInvoiceId: String,
+    onBook: () -> Unit,
+    onBookService: (String) -> Unit,
+    onHistory: () -> Unit,
+    onContact: () -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        item {
+            Column {
+                Text("BENGKEL ANDALAN ANDA", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                Text(
+                    if (name.isBlank()) "Selamat datang" else "Halo, $name",
+                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp, fontWeight = FontWeight.Bold),
+                    color = Ink
+                )
+                Text("Siap buat kendaraanmu kembali prima?", color = Muted)
+            }
+        }
+        item {
+            AnimatedVisibility(
+                visible = true,
+                enter = if (HmMotionEnabled) {
+                    fadeIn(tween(420)) + slideInVertically(tween(420)) { it / 10 }
+                } else {
+                    EnterTransition.None
+                }
+            ) {
+                Card(
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Panel),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(330.dp)
+                            .background(Brush.linearGradient(listOf(Color(0xFF2B1518), Color(0xFF17171D), Color(0xFF24191A))))
+                    ) {
+                        CarHeroIllustration(
+                            Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .height(200.dp)
+                        )
+                        Row(
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 15.dp, end = 15.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xCC111217))
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            PulsingStatusDot()
+                            Spacer(Modifier.width(6.dp))
+                            Text("SIAP MELAYANI", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
+                        }
+                        Column(
+                            Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("BENGKEL KEBUMEN", color = Color(0xFFFF8077), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                            Text(
+                                "Rawat kendaraan.\nJalan lebih tenang.",
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontSize = 25.sp,
+                                    lineHeight = 29.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = Color.White
+                            )
+                            Text("Pilih layanan dan jadwal servis favoritmu.", color = Color(0xFFE0DFE2), fontSize = 12.sp)
+                            Button(
+                                onClick = onBook,
+                                colors = ButtonDefaults.buttonColors(containerColor = BrandRed, contentColor = Color.White),
+                                shape = RoundedCornerShape(13.dp)
+                            ) {
+                                Text("Booking servis", fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(7.dp))
+                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            SectionHeading("Layanan populer", "PILIH KEBUTUHAN")
+        }
+        itemsIndexed(serviceOptions.chunked(2)) { index, row ->
+            AnimatedVisibility(
+                visible = true,
+                enter = if (HmMotionEnabled) {
+                    fadeIn(tween(260, delayMillis = index * 55)) +
+                        slideInVertically(tween(260, delayMillis = index * 55)) { it / 12 }
+                } else {
+                    EnterTransition.None
+                }
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    row.forEach { service ->
+                        val interactionSource = remember(service.title) { MutableInteractionSource() }
+                        val pressed by interactionSource.collectIsPressedAsState()
+                        val cardScale by animateFloatAsState(
+                            targetValue = if (HmMotionEnabled && pressed) .96f else 1f,
+                            animationSpec = if (HmMotionEnabled) {
+                                spring(dampingRatio = .68f, stiffness = 650f)
+                            } else {
+                                snap()
+                            },
+                            label = "service-card-scale-${service.title}"
+                        )
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (HmMotionEnabled && pressed) 1.12f else 1f,
+                            animationSpec = if (HmMotionEnabled) {
+                                spring(dampingRatio = .65f, stiffness = 700f)
+                            } else {
+                                snap()
+                            },
+                            label = "service-icon-scale-${service.title}"
+                        )
+                        Card(
+                            modifier = Modifier
+                                .weight(1f)
+                                .graphicsLayer {
+                                    scaleX = cardScale
+                                    scaleY = cardScale
+                                }
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = null,
+                                    onClick = { onBookService(service.title) }
+                                ),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel)
+                        ) {
+                            Column(
+                                Modifier.padding(15.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    service.icon,
+                                    contentDescription = null,
+                                    tint = Color(0xFFFF8077),
+                                    modifier = Modifier.size(24.dp).graphicsLayer {
+                                        scaleX = iconScale
+                                        scaleY = iconScale
+                                    }
+                                )
+                                Text(service.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(service.note, fontSize = 12.sp, color = Muted)
+                            }
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(13.dp)
+                ) {
+                    Box(
+                        Modifier
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(17.dp))
+                            .background(PaleRed),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.CarRepair, contentDescription = null, tint = Color(0xFFFF8077), modifier = Modifier.size(32.dp))
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Pengecekan mesin", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+                        Text("Diagnosa yang tepat, servis lebih terarah.", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text("Pilih Servis Mesin saat booking.", color = Muted, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    Modifier.padding(15.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = BrandRed)
+                    Column {
+                        Text("Transparan dari awal.", fontWeight = FontWeight.Bold)
+                        Text("Setiap pengerjaan dikonfirmasi sebelum dimulai.", color = Muted, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        item { PaymentMethodsCard(paymentSettings, paymentSettingsError) }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionHeading("Booking servis", "UPDATE TERBARU", Modifier.weight(1f))
+                TextButton(onClick = onHistory) { Text("Lihat semua", color = BrandRed) }
+            }
+        }
+        item {
+            if (latestBooking == null) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onBook),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Panel)
+                ) {
+                    Row(
+                        Modifier.padding(17.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = BrandRed)
+                        Column(Modifier.weight(1f)) {
+                            Text("Belum ada jadwal servis", fontWeight = FontWeight.Bold)
+                            Text("Atur booking pertamamu sekarang", color = Muted, fontSize = 12.sp)
+                        }
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = BrandRed)
+                    }
+                }
+            } else {
+                BookingCard(latestBooking)
+            }
+        }
+        item {
+            TextButton(onClick = onContact, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.Person, contentDescription = null, tint = BrandRed)
+                Spacer(Modifier.width(8.dp))
+                Text("Butuh bantuan? Chat HM MOTOR", color = BrandRed)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CarHeroIllustration(modifier: Modifier = Modifier) {
+    val motionEnabled = HmMotionEnabled
+    val transition = if (motionEnabled) rememberInfiniteTransition(label = "hero-car-motion") else null
+    val bobState = if (transition != null) {
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 5f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1700, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "hero-car-float"
+        )
+    } else remember { mutableStateOf(0f) }
+    val wheelRotationState = if (transition != null) {
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(4600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "hero-wheel-rotation"
+        )
+    } else remember { mutableStateOf(0f) }
+    val glowState = if (transition != null) {
+        transition.animateFloat(
+            initialValue = .24f,
+            targetValue = .62f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1300, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "hero-car-glow"
+        )
+    } else remember { mutableStateOf(.4f) }
+    val bob by bobState
+    val wheelRotation by wheelRotationState
+    val glow by glowState
+
+    Canvas(modifier.graphicsLayer { translationY = bob }) {
+        val unitScale = min(size.width / 340f, size.height / 190f)
+        val left = (size.width - 340f * unitScale) / 2f
+        val top = (size.height - 190f * unitScale) / 2f
+        withTransform({
+            translate(left, top)
+            scale(unitScale, unitScale, pivot = Offset.Zero)
+        }) {
+            drawCircle(
+                color = Color(0x22F05248).copy(alpha = glow),
+                radius = 72f,
+                center = Offset(194f, 104f)
+            )
+            drawArc(
+                color = Color(0x66FF8278),
+                startAngle = wheelRotation * .45f,
+                sweepAngle = 110f,
+                useCenter = false,
+                topLeft = Offset(254f, 20f),
+                size = Size(76f, 76f),
+                style = Stroke(width = 1.6f)
+            )
+            drawCircle(Color(0xFF5C3033), 3.5f, Offset(292f, 58f))
+            drawLine(
+                color = Color(0x446F747F),
+                start = Offset(24f, 163f),
+                end = Offset(318f, 163f),
+                strokeWidth = 1.4f
+            )
+            drawRoundRect(
+                color = Color(0x1AFF5148),
+                topLeft = Offset(55f, 150f),
+                size = Size(245f, 9f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f)
+            )
+
+            val body = Path().apply {
+                moveTo(34f, 128f)
+                cubicTo(37f, 109f, 48f, 100f, 72f, 96f)
+                lineTo(111f, 89f)
+                lineTo(137f, 60f)
+                cubicTo(145f, 51f, 156f, 47f, 170f, 47f)
+                lineTo(207f, 47f)
+                cubicTo(225f, 50f, 240f, 64f, 254f, 81f)
+                lineTo(276f, 92f)
+                cubicTo(295f, 97f, 305f, 109f, 308f, 127f)
+                lineTo(304f, 139f)
+                lineTo(38f, 139f)
+                close()
+            }
+            drawPath(
+                body,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFFFF6B60), Color(0xFFD8232A), Color(0xFF741D25)),
+                    start = Offset(90f, 50f),
+                    end = Offset(245f, 150f)
+                )
+            )
+            drawPath(body, color = Color(0xFFFFB2A9), style = Stroke(width = 1.2f))
+
+            val rearWindow = Path().apply {
+                moveTo(121f, 84f)
+                lineTo(143f, 60f)
+                cubicTo(149f, 55f, 156f, 53f, 166f, 53f)
+                lineTo(174f, 53f)
+                lineTo(174f, 84f)
+                close()
+            }
+            val frontWindow = Path().apply {
+                moveTo(181f, 53f)
+                lineTo(205f, 53f)
+                cubicTo(220f, 57f, 230f, 69f, 241f, 84f)
+                lineTo(181f, 84f)
+                close()
+            }
+            drawPath(rearWindow, color = Color(0xFF19232C))
+            drawPath(frontWindow, color = Color(0xFF19232C))
+            drawLine(Color(0xFF63717B), Offset(151f, 57f), Offset(161f, 55f), 1.4f)
+            drawLine(Color(0xFF687780), Offset(194f, 59f), Offset(206f, 61f), 1.2f)
+            drawLine(Color(0xFF8F252B), Offset(178f, 88f), Offset(178f, 126f), 1.2f)
+            drawRoundRect(
+                color = Color(0xFFFFD18B),
+                topLeft = Offset(296f, 108f),
+                size = Size(7f, 11f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f)
+            )
+            drawRoundRect(
+                color = Color(0xFFFFA09A),
+                topLeft = Offset(37f, 108f),
+                size = Size(7f, 12f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f)
+            )
+
+            carWheelCenters.forEach { wheelX ->
+                val center = Offset(wheelX, 133f)
+                drawCircle(Color(0xFF090B0F), 29f, center)
+                drawCircle(Color(0xFF5B6068), 21f, center, style = Stroke(width = 2f))
+                drawCircle(Color(0xFF20252B), 16f, center)
+                repeat(6) { spoke ->
+                    val radians = Math.toRadians((wheelRotation + spoke * 60f).toDouble())
+                    val cosine = cos(radians).toFloat()
+                    val sine = sin(radians).toFloat()
+                    drawLine(
+                        Color(0xFFB8BDC3),
+                        Offset(center.x + cosine * 5f, center.y + sine * 5f),
+                        Offset(center.x + cosine * 13f, center.y + sine * 13f),
+                        strokeWidth = 2f
+                    )
+                }
+                drawCircle(Color(0xFFD9DDE1), 4f, center)
+                drawCircle(Color(0xFFD8232A), 1.8f, center)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PulsingStatusDot() {
+    val transition = if (HmMotionEnabled) rememberInfiniteTransition(label = "status-dot-pulse") else null
+    val scaleState = if (transition != null) {
+        transition.animateFloat(
+            initialValue = .82f,
+            targetValue = 1.35f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(900, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "status-dot-scale"
+        )
+    } else remember { mutableStateOf(1f) }
+    val scale by scaleState
+    Box(
+        Modifier
+            .size(7.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .background(Color(0xFF73D89A))
+    )
+}
+
+@Composable
+private fun BookingScreen(
+    draft: BookingDraft,
+    services: Set<String>,
+    step: Int,
+    submittedId: String?,
+    busy: Boolean,
+    error: String,
+    sessionEmail: String?,
+    onDraftChange: (BookingDraft) -> Unit,
+    onServicesChange: (Set<String>) -> Unit,
+    onStepChange: (Int) -> Unit,
+    onErrorChange: (String) -> Unit,
+    onBack: () -> Unit,
+    onSubmit: () -> Unit,
+    onHistory: () -> Unit,
+    onContact: () -> Unit,
+    onAccount: () -> Unit
+) {
+    val formScrollState = rememberScrollState()
+    val continueInteractionSource = remember { MutableInteractionSource() }
+    LaunchedEffect(step, submittedId) {
+        formScrollState.animateScrollTo(0)
+    }
+
+    if (submittedId != null) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(formScrollState)
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = BrandRed, modifier = Modifier.size(56.dp))
+            Spacer(Modifier.height(16.dp))
+            Text("BOOKING TERCATAT", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("Siap, kami tunggu!", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text("Gunakan kode ini untuk melihat status booking.", color = Muted)
+            Spacer(Modifier.height(15.dp))
+            Surface(shape = RoundedCornerShape(14.dp), color = PaleRed) {
+                Text(submittedId, modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp), color = DeepRed, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("${formatDate(draft.date)} · ${draft.time} WIB", color = Muted)
+            Spacer(Modifier.height(18.dp))
+            Button(onClick = onContact, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                Icon(Icons.Filled.Person, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Konfirmasi via WhatsApp")
+            }
+            OutlinedButton(onClick = onHistory, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                Text("Lihat status booking")
+            }
+        }
+        return
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+            .verticalScroll(formScrollState)
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)) {
+                Text("Kembali")
+            }
+            Column {
+                Text("BOOKING SERVIS", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Atur kunjunganmu", fontWeight = FontWeight.Bold, fontSize = 23.sp)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+            repeat(4) { index ->
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(5.dp)
+                        .clip(CircleShape)
+                        .background(
+                            animateColorAsState(
+                                targetValue = if (step >= index) BrandRed else PanelSoft,
+                                animationSpec = if (HmMotionEnabled) tween(220) else snap(),
+                                label = "booking-step-$index"
+                            ).value
+                        )
+                )
+            }
+        }
+        Column {
+            Text("LANGKAH ${step + 1} DARI 4", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(listOf("Pilih layanan", "Data kendaraan", "Jadwal & kontak", "Ringkasan")[step], fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        when (step) {
+            0 -> {
+                Text("Apa yang perlu diservis?", fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                Text("Pilih satu atau beberapa layanan.", color = Muted)
+                serviceOptions.forEach { service ->
+                    val selected = service.title in services
+                    val cardColor by animateColorAsState(
+                        targetValue = if (selected) PaleRed else Panel,
+                        animationSpec = if (HmMotionEnabled) tween(180) else snap(),
+                        label = "service-selection-${service.title}"
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (HmMotionEnabled && selected) 1.12f else 1f,
+                        animationSpec = if (HmMotionEnabled) {
+                            spring(dampingRatio = .65f, stiffness = 700f)
+                        } else {
+                            snap()
+                        },
+                        label = "booking-service-icon-${service.title}"
+                    )
+                    val interactionSource = remember(service.title) { MutableInteractionSource() }
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pressScale(interactionSource, .975f)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                onClick = {
+                                    onServicesChange(if (selected) services - service.title else services + service.title)
+                                    onErrorChange("")
+                                }
+                            ),
+                        shape = RoundedCornerShape(15.dp),
+                        colors = CardDefaults.cardColors(containerColor = cardColor)
+                    ) {
+                        Row(
+                            Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                service.icon,
+                                contentDescription = null,
+                                tint = BrandRed,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                }
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(service.title, fontWeight = FontWeight.Bold)
+                                Text(service.note, color = Muted, fontSize = 12.sp)
+                            }
+                            if (selected) Icon(Icons.Filled.Check, contentDescription = localizedUiText("Dipilih"), tint = BrandRed)
+                        }
+                    }
+                }
+            }
+
+            1 -> {
+                Text("Ceritakan kendaraanmu.", fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                Text("Supaya kami bisa menyiapkan teknisi yang tepat.", color = Muted)
+                VehicleTypePicker(value = draft.vehicleType, onChange = { onDraftChange(draft.copy(vehicleType = it)) })
+                OutlinedTextField(
+                    value = draft.brand,
+                    onValueChange = { onDraftChange(draft.copy(brand = it)) },
+                    label = { Text("Merek") },
+                    placeholder = { Text("Toyota") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = draft.model,
+                    onValueChange = { onDraftChange(draft.copy(model = it)) },
+                    label = { Text("Model") },
+                    placeholder = { Text("Innova") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = draft.plate,
+                    onValueChange = { onDraftChange(draft.copy(plate = it)) },
+                    label = { Text("Nomor polisi") },
+                    placeholder = { Text("B 1234 XX") },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = draft.year.orEmpty(),
+                    onValueChange = { onDraftChange(draft.copy(year = it.filter(Char::isDigit).take(4).ifBlank { null })) },
+                    label = { Text("Tahun (opsional)") },
+                    placeholder = { Text("2022") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            2 -> {
+                Text("Pilih waktu yang nyaman.", fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                Text("Kami akan menghubungi untuk konfirmasi.", color = Muted)
+                Text(
+                    "Jam yang sudah lewat tidak dapat dipilih. Ketersediaan slot dikonfirmasi saat booking dikirim.",
+                    color = Muted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = draft.name,
+                    onValueChange = { onDraftChange(draft.copy(name = it)) },
+                    label = { Text("Nama lengkap") },
+                    placeholder = { Text("Nama kamu") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = draft.phone,
+                    onValueChange = { onDraftChange(draft.copy(phone = it)) },
+                    label = { Text("Nomor WhatsApp") },
+                    placeholder = { Text("08xx xxxx xxxx") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                DateChooser(date = draft.date, onDateChange = { onDraftChange(draft.copy(date = it)) })
+                Text("Pilih jam", fontWeight = FontWeight.SemiBold)
+                val slotDate = runCatching { LocalDate.parse(draft.date) }.getOrNull()
+                val currentDateTime = LocalDateTime.now(ZoneId.of("Asia/Jakarta"))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    bookingSlots.chunked(3).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            row.forEach { slot ->
+                                val selected = draft.time == slot
+                                val slotTime = LocalTime.parse(slot)
+                                val slotInFuture = slotDate?.let {
+                                    isBookingSlotInFuture(it, slotTime, currentDateTime)
+                                } == true
+                                val interactionSource = remember(slot) { MutableInteractionSource() }
+                                OutlinedButton(
+                                    onClick = {
+                                        val stillInFuture = slotDate?.let {
+                                            isBookingSlotInFuture(
+                                                it,
+                                                slotTime,
+                                                LocalDateTime.now(ZoneId.of("Asia/Jakarta"))
+                                            )
+                                        } == true
+                                        if (stillInFuture) {
+                                            onDraftChange(draft.copy(time = slot))
+                                        } else {
+                                            onErrorChange("Waktu booking sudah lewat. Pilih tanggal atau jam yang akan datang.")
+                                        }
+                                    },
+                                    enabled = slotInFuture,
+                                    interactionSource = interactionSource,
+                                    modifier = Modifier.weight(1f).pressScale(interactionSource, .95f),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = if (selected) BrandRed else Ink
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 9.dp)
+                                ) {
+                                    Text(slot, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                                }
+                            }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = draft.complaint,
+                    onValueChange = { onDraftChange(draft.copy(complaint = it)) },
+                    label = { Text("Keluhan kendaraan") },
+                    placeholder = { Text("Ceritakan keluhan yang dirasakan...") },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (sessionEmail != null) {
+                    Text("✓ Booking akan tersimpan di akun $sessionEmail", color = Muted, fontSize = 12.sp)
+                } else {
+                    TextButton(onClick = onAccount) {
+                        Icon(Icons.Filled.Person, contentDescription = null)
+                        Spacer(Modifier.width(5.dp))
+                        Text("Masuk agar booking tersimpan di akunmu", color = BrandRed)
+                    }
+                }
+            }
+
+            else -> {
+                Text("Periksa detail booking", fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                Text("Pastikan informasi di bawah sudah benar sebelum dikirim.", color = Muted)
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Panel)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        BookingSummaryRow("Layanan", services.joinToString(", "))
+                        HorizontalDivider()
+                        BookingSummaryRow(
+                            "Kendaraan",
+                            listOf(draft.vehicleType, draft.brand, draft.model)
+                                .filter(String::isNotBlank)
+                                .joinToString(" ")
+                        )
+                        BookingSummaryRow("Nomor polisi", draft.plate)
+                        HorizontalDivider()
+                        BookingSummaryRow("Tanggal", formatDate(draft.date))
+                        BookingSummaryRow("Jam", "${draft.time} WIB")
+                        BookingSummaryRow("Nama", draft.name)
+                        BookingSummaryRow("WhatsApp", draft.phone)
+                        HorizontalDivider()
+                        BookingSummaryRow("Keluhan", draft.complaint)
+                        if (sessionEmail != null) {
+                            BookingSummaryRow("Akun", sessionEmail)
+                        }
+                    }
+                }
+                TextButton(onClick = { onStepChange(0) }, modifier = Modifier.align(Alignment.End)) {
+                    Text("Ubah layanan")
+                }
+            }
+        }
+        }
+
+        if (error.isNotBlank()) ErrorMessage(error)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${services.size} layanan dipilih", color = Muted, modifier = Modifier.weight(1f))
+            Button(
+                onClick = {
+                    when (step) {
+                        0 -> if (services.isEmpty()) {
+                            onErrorChange("Pilih setidaknya satu layanan untuk lanjut.")
+                        } else {
+                            onErrorChange("")
+                            onStepChange(1)
+                        }
+                        1 -> if (draft.vehicleType.isNotBlank() && draft.brand.isNotBlank() &&
+                            draft.model.isNotBlank() && draft.plate.isNotBlank()
+                        ) {
+                            onErrorChange("")
+                            onStepChange(2)
+                        } else {
+                            onErrorChange("Lengkapi jenis, merek, model, dan nomor polisi kendaraan.")
+                        }
+                        2 -> if (draft.name.isNotBlank() && draft.phone.isNotBlank() &&
+                            draft.complaint.isNotBlank() && draft.date.isNotBlank() && draft.time.isNotBlank()
+                        ) {
+                            val slotDate = runCatching { LocalDate.parse(draft.date) }.getOrNull()
+                            val slotTime = runCatching { LocalTime.parse(draft.time) }.getOrNull()
+                            if (slotDate == null || slotTime == null ||
+                                !isBookingSlotInFuture(
+                                    slotDate,
+                                    slotTime,
+                                    LocalDateTime.now(ZoneId.of("Asia/Jakarta"))
+                                )
+                            ) {
+                                onErrorChange("Waktu booking sudah lewat. Pilih tanggal atau jam yang akan datang.")
+                            } else if (!isValidBookingPhone(draft.phone)) {
+                                onErrorChange("Masukkan nomor WhatsApp yang valid (8-15 digit).")
+                            } else {
+                                onErrorChange("")
+                                onStepChange(3)
+                            }
+                        } else {
+                            onErrorChange("Lengkapi nama, WhatsApp, keluhan, tanggal, dan jam servis.")
+                        }
+                        else -> onSubmit()
+                    }
+                },
+                interactionSource = continueInteractionSource,
+                enabled = !busy,
+                shape = RoundedCornerShape(13.dp),
+                modifier = Modifier.pressScale(continueInteractionSource, .96f)
+            ) {
+                Text(if (busy) "Menyimpan..." else if (step == 3) "Kirim booking" else "Lanjut")
+                Spacer(Modifier.width(6.dp))
+                if (busy) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                else Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookingSummaryRow(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, color = Muted, fontSize = 12.sp)
+        Text(value, color = Ink, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun VehicleTypePicker(value: String, onChange: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(value.ifBlank { "Pilih jenis kendaraan" }, modifier = Modifier.weight(1f), color = if (value.isBlank()) Muted else Ink)
+            Icon(Icons.Filled.Build, contentDescription = null, tint = BrandRed)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            vehicleTypes.forEach { vehicle ->
+                DropdownMenuItem(
+                    text = { Text(vehicle) },
+                    onClick = {
+                        onChange(vehicle)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DateChooser(date: String, onDateChange: (String) -> Unit) {
+    var showCalendar by remember { mutableStateOf(false) }
+    OutlinedButton(
+        onClick = { showCalendar = true },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = BrandRed)
+        Spacer(Modifier.width(8.dp))
+        Text(formatDate(date), color = Ink)
+    }
+    if (showCalendar) {
+        val today = LocalDate.now(ZoneId.of("Asia/Jakarta"))
+        HmMotorCalendarDialog(
+            initialDate = runCatching { LocalDate.parse(date) }.getOrElse { today },
+            minDate = today,
+            maxDate = today.plusDays(13),
+            onDateSelected = {
+                onDateChange(it.toString())
+                showCalendar = false
+            },
+            onDismiss = { showCalendar = false }
+        )
+    }
+}
+
+@Composable
+private fun ChatScreen(
+    customerId: String?,
+    signedIn: Boolean,
+    messages: List<ChatTurn>,
+    input: String,
+    busy: Boolean,
+    notice: String,
+    onInputChange: (String) -> Unit,
+    onSend: () -> Unit,
+    onQuickQuestion: (String) -> Unit,
+    onAccount: () -> Unit,
+    onContact: () -> Unit
+) {
+    var showingSupportChat by remember { mutableStateOf(false) }
+    if (showingSupportChat) {
+        CustomerSupportChat(
+            customerId = customerId,
+            onBack = { showingSupportChat = false },
+            onAccount = onAccount
+        )
+        return
+    }
+
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column {
+            Text("ASISTEN HM MOTOR", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("Ada yang bisa dibantu?", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text("Tanyakan servis, booking, atau cara menggunakan aplikasi.", color = Muted, fontSize = 13.sp)
+        }
+        OutlinedButton(
+            onClick = { showingSupportChat = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Chat langsung dengan admin")
+        }
+
+        if (!signedIn) {
+            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Column(
+                    Modifier.fillMaxWidth().padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("FAQ siap menjawab tanpa login", fontWeight = FontWeight.Bold)
+                    Text("Masuk untuk chat langsung dengan admin. WhatsApp juga tetap tersedia.", color = Muted, fontSize = 13.sp)
+                    Button(onClick = onAccount, modifier = Modifier.fillMaxWidth()) { Text("Masuk / buat akun") }
+                    OutlinedButton(onClick = onContact, modifier = Modifier.fillMaxWidth()) { Text("Hubungi admin") }
+                }
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (messages.isEmpty()) {
+                item {
+                    ChatBubble(
+                        text = "Halo! Saya asisten HM MOTOR. Saya bisa membantu pertanyaan umum. Untuk harga, ketersediaan jadwal, atau status kendaraan yang spesifik, saya akan arahkan ke admin.",
+                        fromCustomer = false
+                    )
+                }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            "Servis apa saja yang tersedia?",
+                            "Bagaimana cara membuat booking?",
+                            "Metode pembayaran apa yang tersedia?"
+                        ).forEach { question ->
+                            OutlinedButton(
+                                onClick = { onQuickQuestion(question) },
+                                enabled = !busy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(question, modifier = Modifier.fillMaxWidth()) }
+                        }
+                    }
+                }
+            }
+            itemsIndexed(messages) { _, message ->
+                ChatBubble(
+                    text = message.content,
+                    fromCustomer = message.role == "user",
+                    fromFaq = message.source == "faq"
+                )
+            }
+            if (busy) {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Text("Asisten sedang menyiapkan jawaban...", color = Muted, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+
+        if (notice.isNotBlank()) {
+            Text(notice, color = Muted, fontSize = 12.sp)
+        }
+
+        Row(
+            Modifier.fillMaxWidth().imePadding(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = input,
+                onValueChange = onInputChange,
+                modifier = Modifier.weight(1f),
+                label = { Text("Tulis pesan") },
+                maxLines = 3,
+                enabled = !busy
+            )
+            Button(
+                onClick = onSend,
+                enabled = !busy && input.isNotBlank(),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 15.dp)
+            ) {
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                else Text("Kirim")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatBubble(text: String, fromCustomer: Boolean, fromFaq: Boolean = false) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (fromCustomer) Arrangement.End else Arrangement.Start
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(.88f),
+            shape = RoundedCornerShape(
+                topStart = 16.dp,
+                topEnd = 16.dp,
+                bottomStart = if (fromCustomer) 16.dp else 4.dp,
+                bottomEnd = if (fromCustomer) 4.dp else 16.dp
+            ),
+            color = if (fromCustomer) PaleRed else Panel
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (fromFaq && !fromCustomer) {
+                    Text("FAQ HM MOTOR", color = BrandRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(text, color = Ink, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryScreen(
+    code: String,
+    phone: String,
+    plate: String,
+    result: BookingStatusResult?,
+    error: String,
+    busy: Boolean,
+    bookings: List<BookingRecord>,
+    signedIn: Boolean,
+    onCodeChange: (String) -> Unit,
+    onPhoneChange: (String) -> Unit,
+    onPlateChange: (String) -> Unit,
+    onLookup: () -> Unit,
+    onAccount: () -> Unit,
+    onBooking: () -> Unit,
+    accountError: String
+) {
+    val context = LocalContext.current
+    var historyQuery by rememberSaveable { mutableStateOf("") }
+    var historyFilter by rememberSaveable { mutableStateOf(CustomerBookingFilter.ALL) }
+    val visibleBookings = remember(bookings, historyQuery, historyFilter) {
+        filterCustomerBookings(bookings, historyQuery, historyFilter)
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().imePadding(),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("PERJALANAN SERVIS", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Status booking", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        item {
+            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Cari booking kamu", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("Gunakan kode booking atau lengkapi nomor telepon dan plat kendaraan.", color = Muted, fontSize = 13.sp)
+                    OutlinedTextField(
+                        value = code,
+                        onValueChange = onCodeChange,
+                        label = { Text("Kode booking (opsional)") },
+                        placeholder = { Text("HM-2026-A1B2C3D4E5F60718") },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = onPhoneChange,
+                        label = { Text("Nomor telepon saat booking") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = plate,
+                        onValueChange = onPlateChange,
+                        label = { Text("Plat kendaraan") },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = onLookup,
+                        enabled = !busy && (code.isNotBlank() || (phone.isNotBlank() && plate.isNotBlank())),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                        else Text("Cek status")
+                    }
+                    if (error.isNotBlank()) ErrorMessage(error)
+                    if (result != null) {
+                        HorizontalDivider()
+                        Text("${result.id} · ${result.brand} ${result.model}", color = Muted, fontSize = 12.sp)
+                        Text(result.status, color = BrandRed, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("${formatDate(result.bookingDate)} · ${result.bookingTime} WIB", color = Muted, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("AKUN SAYA", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Riwayat servis", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+                if (signedIn) {
+                    Surface(shape = CircleShape, color = PaleRed) {
+                        Text("${bookings.size}", modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp), color = BrandRed, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        if (signedIn && bookings.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = historyQuery,
+                        onValueChange = { historyQuery = it },
+                        label = { Text("Cari booking") },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CustomerBookingFilter.entries.forEach { filter ->
+                            FilterChip(
+                                selected = historyFilter == filter,
+                                onClick = { historyFilter = filter },
+                                label = { Text(filter.label) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (!signedIn) {
+            item {
+                EmptyStateCard(
+                    title = "Simpan riwayatmu.",
+                    detail = "Masuk ke akun pelanggan untuk melihat booking dan statusnya di satu tempat.",
+                    action = "Masuk akun",
+                    onAction = onAccount
+                )
+            }
+        } else if (bookings.isEmpty()) {
+            item {
+                EmptyStateCard(
+                    title = "Belum ada riwayat servis",
+                    detail = "Booking pertamamu akan muncul di halaman ini.",
+                    action = "Buat booking",
+                    onAction = onBooking
+                )
+            }
+        } else {
+            if (visibleBookings.isEmpty()) {
+                item {
+                    EmptyStateCard(
+                        title = "Tidak ada booking yang cocok",
+                        detail = "Ubah kata pencarian atau pilih filter lain.",
+                        action = "Hapus pencarian",
+                        onAction = {
+                            historyQuery = ""
+                            historyFilter = CustomerBookingFilter.ALL
+                        }
+                    )
+                }
+            } else {
+                items(visibleBookings, key = BookingRecord::id) { booking -> BookingCard(booking) }
+            }
+        }
+        if (accountError.isNotBlank()) item { ErrorMessage(accountError) }
+        item {
+            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Build, contentDescription = null, tint = BrandRed)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("HM MOTOR · Kebumen", fontWeight = FontWeight.Bold)
+                        Text("Butuh bantuan? Kami siap membantu.", color = Muted, fontSize = 12.sp)
+                    }
+                    TextButton(onClick = { openMaps(context) }) { Text("Peta", color = BrandRed) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountScreen(
+    darkTheme: Boolean,
+    onToggleTheme: () -> Unit,
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
+    authLoading: Boolean,
+    signedInEmail: String?,
+    modeSignup: Boolean,
+    email: String,
+    password: String,
+    busy: Boolean,
+    dataLoading: Boolean,
+    bookingCount: Int,
+    bookings: List<BookingRecord>,
+    invoices: List<InvoiceRecord>,
+    invoiceItems: List<InvoiceItemRecord>,
+    invoicePayments: List<InvoicePaymentRecord>,
+    paymentProofs: List<PaymentProofRecord>,
+    archivedHistory: Set<String>,
+    billingProposals: List<BillingProposalRecord>,
+    paymentSettings: PaymentSettingsRecord,
+    paymentSettingsError: String,
+    payingInvoiceId: String,
+    submittingProposalId: String,
+    error: String,
+    notice: String,
+    profile: ProfileRecord?,
+    avatarUrl: String,
+    profileBusy: Boolean,
+    onEmailChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onProfileChange: (String, String) -> Unit,
+    onSaveProfile: () -> Unit,
+    onUploadAvatar: (Uri) -> Unit,
+    onRemoveAvatar: () -> Unit,
+    onToggleMode: () -> Unit,
+    onEmailSubmit: () -> Unit,
+    onPasswordReset: (String) -> Unit,
+    onPasswordUpdate: (String) -> Unit,
+    onGoogle: () -> Unit,
+    onSignOut: () -> Unit,
+    onHistory: () -> Unit,
+    onPay: (InvoiceRecord, Double, String) -> Unit,
+    onSubmitProof: (InvoiceRecord, Double, String, Uri, String, String) -> Unit,
+    onRespondToProposal: (BillingProposalRecord, String) -> Unit,
+    onConfirmProposalUnpaid: (BillingProposalRecord) -> Unit,
+    onSubmitProposalProof: (BillingProposalRecord, Uri, String, String) -> Unit,
+    onContact: () -> Unit
+) {
+    val context = LocalContext.current
+    val visibleBillingProposals = billingProposals.filterNot {
+        "billing_proposal:${it.id}" in archivedHistory
+    }
+    var accountSection by rememberSaveable { mutableStateOf("profile") }
+    var pendingAvatarUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var resetPasswordMode by rememberSaveable { mutableStateOf(false) }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmNewPassword by remember { mutableStateOf("") }
+    val passwordValidationError = validatePasswordReset(newPassword, confirmNewPassword)
+        .takeIf { newPassword.isNotBlank() || confirmNewPassword.isNotBlank() }
+    LaunchedEffect(signedInEmail) {
+        if (signedInEmail != null) {
+            resetPasswordMode = false
+            newPassword = ""
+            confirmNewPassword = ""
+        }
+    }
+    val googleInteractionSource = remember { MutableInteractionSource() }
+    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            retainDocumentPermission(context, uri)
+            pendingAvatarUri = uri.toString()
+        }
+    }
+    LaunchedEffect(profile?.avatarPath) {
+        if (pendingAvatarUri != null) pendingAvatarUri = null
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().imePadding(),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("AKUN PELANGGAN", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Akun saya", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        if (signedInEmail != null) {
+            item {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                ) {
+                    listOf(
+                        "profile" to "Profil",
+                        "payments" to "Pembayaran",
+                        "settings" to "Pengaturan"
+                    ).forEach { (section, label) ->
+                        FilterChip(
+                            selected = accountSection == section,
+                            onClick = { accountSection = section },
+                            label = { Text(localizedUiText(label)) }
+                        )
+                    }
+                }
+            }
+        }
+        if (signedInEmail == null || accountSection == "settings") item {
+            Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Tampilan aplikasi", fontWeight = FontWeight.SemiBold)
+                        Text(if (darkTheme) "Mode gelap" else "Mode terang", color = Muted, fontSize = 12.sp)
+                    }
+                    OutlinedButton(onClick = onToggleTheme) {
+                        Text(if (darkTheme) "Gunakan terang" else "Gunakan gelap")
+                    }
+                }
+            }
+        }
+        if (signedInEmail == null || accountSection == "settings") item {
+            Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Bahasa aplikasi", fontWeight = FontWeight.SemiBold)
+                    AppLanguagePicker(language, onLanguageChange)
+                }
+            }
+        }
+        if (signedInEmail != null && accountSection == "settings") item {
+            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Ubah password", fontWeight = FontWeight.Bold)
+                    Text(
+                        "Gunakan setidaknya 8 karakter. Tautan pemulihan email juga akan membuka akun ini.",
+                        color = Muted,
+                        fontSize = 13.sp
+                    )
+                    OutlinedTextField(
+                        value = newPassword,
+                        onValueChange = { newPassword = it.take(128) },
+                        label = { Text("Password baru") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        singleLine = true,
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = confirmNewPassword,
+                        onValueChange = { confirmNewPassword = it.take(128) },
+                        label = { Text("Konfirmasi password baru") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        singleLine = true,
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (passwordValidationError != null) ErrorMessage(passwordValidationError)
+                    Button(
+                        onClick = {
+                            if (validatePasswordReset(newPassword, confirmNewPassword) == null) {
+                                onPasswordUpdate(newPassword)
+                            }
+                        },
+                        enabled = !busy && passwordValidationError == null &&
+                            newPassword.isNotBlank() && confirmNewPassword.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                        else Text("Simpan password baru")
+                    }
+                }
+            }
+        }
+        if (authLoading) {
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator()
+                    Spacer(Modifier.width(12.dp))
+                    Text("Memeriksa akun...")
+                }
+            }
+        } else if (signedInEmail != null) {
+            if (accountSection == "profile") item {
+                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(
+                            Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(PaleRed),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (pendingAvatarUri != null || avatarUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = pendingAvatarUri?.let { Uri.parse(it) } ?: avatarUrl,
+                                    contentDescription = localizedUiText("Avatar profil"),
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Icon(Icons.Filled.Person, contentDescription = null, tint = BrandRed)
+                            }
+                        }
+                        Text("MASUK SEBAGAI", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text(profile?.fullName?.takeIf(String::isNotBlank) ?: signedInEmail, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        OutlinedTextField(
+                            value = profile?.fullName.orEmpty(),
+                            onValueChange = { onProfileChange(it.take(120), profile?.phone.orEmpty()) },
+                            label = { Text("Nama lengkap") },
+                            singleLine = true,
+                            enabled = !profileBusy,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = profile?.phone.orEmpty(),
+                            onValueChange = { onProfileChange(profile?.fullName.orEmpty(), it.take(30)) },
+                            label = { Text("Nomor telepon") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            singleLine = true,
+                            enabled = !profileBusy,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedButton(
+                            onClick = { avatarPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
+                            enabled = !profileBusy && profile != null,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(localizedUiText(if (pendingAvatarUri == null) "Pilih avatar" else "Ganti avatar"))
+                        }
+                        if (pendingAvatarUri != null) {
+                            Text(
+                                localizedUiText("Pratinjau foto baru"),
+                                color = Muted,
+                                fontSize = 12.sp
+                            )
+                            Button(
+                                onClick = { onUploadAvatar(Uri.parse(pendingAvatarUri!!)) },
+                                enabled = !profileBusy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                if (profileBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                                else Text(localizedUiText("Simpan foto profil"))
+                            }
+                            TextButton(
+                                onClick = { pendingAvatarUri = null },
+                                enabled = !profileBusy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(localizedUiText("Batalkan pilihan foto"))
+                            }
+                        } else if (profile?.avatarPath != null) {
+                            TextButton(
+                                onClick = onRemoveAvatar,
+                                enabled = !profileBusy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(localizedUiText("Hapus foto profil"))
+                            }
+                        }
+                        Button(onClick = onSaveProfile, enabled = !profileBusy && !profile?.fullName.isNullOrBlank(), modifier = Modifier.fillMaxWidth()) {
+                            Text(if (profileBusy) "Menyimpan..." else "Simpan profil")
+                        }
+                        Text("Booking setelah login akan otomatis tersimpan di akun ini.", color = Muted)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = BrandRed)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Booking tersimpan", modifier = Modifier.weight(1f))
+                            if (dataLoading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            else Text("$bookingCount", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(onClick = onHistory, modifier = Modifier.fillMaxWidth()) {
+                            Text("Lihat riwayat booking")
+                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                        }
+                        TextButton(onClick = onSignOut, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = BrandRed)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Keluar dari akun", color = BrandRed)
+                        }
+                    }
+                }
+            }
+            if (accountSection == "payments") {
+            item {
+                SectionHeading("Tagihan & invoice", "PEMBAYARAN")
+            }
+            item { PaymentMethodsCard(paymentSettings, paymentSettingsError) }
+            item { SectionHeading("Penawaran tagihan", "MENUNGGU PERSETUJUAN") }
+            if (visibleBillingProposals.isEmpty()) {
+                item {
+                    Text(
+                        "Penawaran servis yang dikirim admin akan muncul di sini untuk ditinjau sebelum invoice resmi dibuat.",
+                        color = Muted,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
+                }
+            } else {
+                items(visibleBillingProposals, key = { "billing-proposal-${it.id}" }) { proposal ->
+                    BillingProposalCard(
+                        proposal = proposal,
+                        booking = bookings.find { it.id == proposal.bookingId },
+                        busy = submittingProposalId == proposal.id,
+                        onRespond = { decision -> onRespondToProposal(proposal, decision) },
+                        onConfirmUnpaid = { onConfirmProposalUnpaid(proposal) },
+                        onSubmitProof = { uri, date, note -> onSubmitProposalProof(proposal, uri, date, note) }
+                    )
+                }
+            }
+            if (invoices.isEmpty()) {
+                item {
+                    Text(
+                        "Invoice resmi yang diterbitkan admin akan muncul di sini untuk dibayar atau dicetak.",
+                        color = Muted,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                }
+            } else {
+                items(invoices, key = InvoiceRecord::id) { invoice ->
+                    InvoiceCard(
+                        invoice = invoice,
+                        booking = bookings.find { it.id == invoice.bookingId },
+                        invoiceItems = invoiceItems.filter { it.invoiceId == invoice.id },
+                        invoicePayments = invoicePayments.filter { it.invoiceId == invoice.id },
+                        paymentProofs = paymentProofs.filter { it.invoiceId == invoice.id },
+                        archivedHistory = archivedHistory,
+                        paymentSettings = paymentSettings,
+                        busy = payingInvoiceId == invoice.id,
+                        onPay = onPay,
+                        onSubmitProof = onSubmitProof
+                    )
+                }
+            }
+            }
+        } else {
+            item {
+                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(Icons.Filled.Person, contentDescription = null, tint = BrandRed, modifier = Modifier.size(30.dp))
+                        Text(if (modeSignup) "Buat akun pelanggan" else "Selamat datang kembali", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        Text(
+                            if (modeSignup) "Pantau booking servis dan statusnya kapan saja."
+                            else "Masuk untuk melihat riwayat booking servis kamu.",
+                            color = Muted
+                        )
+                        OutlinedTextField(
+                            value = email,
+                            onValueChange = onEmailChange,
+                            label = { Text("Email") },
+                            placeholder = { Text("nama@email.com") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (!resetPasswordMode) {
+                            OutlinedTextField(
+                                value = password,
+                                onValueChange = onPasswordChange,
+                                label = { Text("Password") },
+                                placeholder = { Text("Minimal 8 karakter") },
+                                visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        if (error.isNotBlank()) ErrorMessage(error)
+                        if (notice.isNotBlank()) NoticeMessage(notice)
+                        Button(
+                            onClick = {
+                                if (resetPasswordMode) onPasswordReset(email) else onEmailSubmit()
+                            },
+                            enabled = !busy && email.isNotBlank() &&
+                                (resetPasswordMode || password.length >= 8),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                            else Text(
+                                when {
+                                    resetPasswordMode -> "Kirim tautan pemulihan"
+                                    modeSignup -> "Buat akun"
+                                    else -> "Masuk"
+                                }
+                            )
+                        }
+                        if (!modeSignup && !resetPasswordMode) {
+                            OutlinedButton(
+                                onClick = onGoogle,
+                                enabled = !busy,
+                                interactionSource = googleInteractionSource,
+                                modifier = Modifier.fillMaxWidth().pressScale(googleInteractionSource, .96f)
+                            ) {
+                                Text("G", color = BrandRed, fontWeight = FontWeight.Black)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Lanjutkan dengan Google")
+                            }
+                        }
+                        if (!modeSignup) {
+                            TextButton(
+                                onClick = { resetPasswordMode = !resetPasswordMode },
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                            ) {
+                                Text(
+                                    if (resetPasswordMode) "Kembali ke masuk" else "Lupa password?",
+                                    color = BrandRed
+                                )
+                            }
+                        }
+                        if (!resetPasswordMode) {
+                            TextButton(
+                                onClick = {
+                                    resetPasswordMode = false
+                                    onToggleMode()
+                                },
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                            ) {
+                                Text(
+                                    if (modeSignup) "Sudah punya akun? Masuk" else "Belum punya akun? Daftar",
+                                    color = BrandRed
+                                )
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("Data pelanggan terlindungi.", color = Muted, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+        if (error.isNotBlank() && signedInEmail != null) item { ErrorMessage(error) }
+        if (notice.isNotBlank() && signedInEmail != null) item { NoticeMessage(notice) }
+        item {
+            OutlinedButton(onClick = onContact, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.Person, contentDescription = null, tint = BrandRed)
+                Spacer(Modifier.width(7.dp))
+                Text("Perlu bantuan? Hubungi HM MOTOR", color = BrandRed)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaymentMethodsCard(settings: PaymentSettingsRecord, error: String) {
+    val published = settings.enabledMethods.toSet()
+    val context = LocalContext.current
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            Modifier.padding(15.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = BrandRed)
+                Spacer(Modifier.width(8.dp))
+                Text("Metode pembayaran", fontWeight = FontWeight.Bold)
+            }
+            if (error.isNotBlank()) {
+                Text(error, color = DeepRed, fontSize = 12.sp)
+            } else {
+                if ("bank_transfer" in published && settings.bankAccountNumber.isNotBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(settings.bankName, color = Ink, fontWeight = FontWeight.SemiBold)
+                        Text(settings.bankAccountNumber, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Atas nama ${settings.bankAccountName}", color = Muted, fontSize = 12.sp)
+                    }
+                } else if ("bank_transfer" in published) {
+                    Text("Informasi rekening belum dilengkapi admin.", color = Muted, fontSize = 12.sp)
+                }
+                if ("qris" in published && settings.qrisImageUrl.isNotBlank()) {
+                    Text("QRIS", color = BrandRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    AsyncImage(
+                        model = settings.qrisImageUrl,
+                        contentDescription = localizedUiText("QRIS pembayaran HM MOTOR"),
+                        modifier = Modifier.width(240.dp).clip(RoundedCornerShape(10.dp))
+                    )
+                    StoredFileActions(
+                        fileName = "QRIS pembayaran",
+                        contentType = "image/jpeg",
+                        onOpen = { settings.qrisImageUrl },
+                        onDownload = { destination ->
+                            writePublicDocument(context, settings.qrisImageUrl, destination)
+                        }
+                    )
+                } else if ("qris" in published) {
+                    Text("QRIS belum diunggah admin.", color = Muted, fontSize = 12.sp)
+                }
+                if ("midtrans" in published) {
+                    Text("Pembayaran online melalui Midtrans tersedia saat memilih metode pada tagihan.", color = Muted, fontSize = 12.sp)
+                }
+                if (published.isEmpty()) {
+                    Text("Informasi pembayaran belum tersedia. Silakan hubungi HM MOTOR.", color = Muted, fontSize = 12.sp)
+                }
+                if (settings.instructions.isNotBlank()) {
+                    Text(settings.instructions, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+                Text(
+                    "Pembayaran diverifikasi admin. Invoice resmi tersedia setelah tagihan lunas.",
+                    color = Muted,
+                    fontSize = 11.sp,
+                    lineHeight = 17.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BillingProposalCard(
+    proposal: BillingProposalRecord,
+    booking: BookingRecord?,
+    busy: Boolean,
+    onRespond: (String) -> Unit,
+    onConfirmUnpaid: () -> Unit,
+    onSubmitProof: (Uri, String, String) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var attachmentError by rememberSaveable(proposal.id) { mutableStateOf("") }
+    var selectedProofUri by rememberSaveable(proposal.id) { mutableStateOf<Uri?>(null) }
+    val proofPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            retainDocumentPermission(context, uri)
+            attachmentError = ""
+            selectedProofUri = uri
+        }
+    }
+    var showProofForm by rememberSaveable(proposal.id) { mutableStateOf(false) }
+    var transactionDate by rememberSaveable(proposal.id) { mutableStateOf(LocalDate.now(ZoneId.of("Asia/Jakarta")).toString()) }
+    var showDatePicker by remember(proposal.id) { mutableStateOf(false) }
+    var customerNote by rememberSaveable(proposal.id) { mutableStateOf("") }
+    val statusText = when (proposal.status) {
+        "sent" -> "Menunggu keputusan Anda"
+        "accepted" -> "Disetujui"
+        "declined" -> "Ditolak"
+        "invoiced" -> "Invoice resmi diterbitkan"
+        else -> proposal.status
+    }
+    val paymentStatusText = when {
+        proposal.paymentStatus == "pending" -> "Bukti menunggu verifikasi admin"
+        proposal.paymentStatus == "verified" -> "Pembayaran terverifikasi admin"
+        proposal.adminPaymentStatus == "paid" -> "Admin konfirmasi sudah dibayar"
+        proposal.adminPaymentStatus == "unpaid" -> "Admin konfirmasi belum dibayar"
+        proposal.paymentStatus == "rejected" -> "Bukti perlu dikirim ulang"
+        proposal.customerPaymentStatus == "unpaid" -> "Anda mengonfirmasi belum membayar"
+        proposal.customerPaymentStatus == "paid" -> "Anda mengonfirmasi sudah membayar"
+        else -> "Belum ada konfirmasi pembayaran"
+    }
+    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("PENAWARAN SERVIS", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(proposal.description, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(statusText, color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            booking?.let {
+                Text("${it.brand} ${it.model} · ${it.plate}", color = Muted, fontSize = 12.sp)
+            }
+            proposal.items.forEach { item ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${item.description} · ${item.quantity} × ${formatRupiah(item.unitPrice)}",
+                        modifier = Modifier.weight(1f),
+                        color = Muted,
+                        fontSize = 12.sp
+                    )
+                    Text(formatRupiah(item.quantity * item.unitPrice), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Total penawaran", modifier = Modifier.weight(1f), color = Muted)
+                Text(formatRupiah(proposal.amount), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+            proposal.dueAt?.let { Text("Batas penawaran: ${formatDate(it.take(10))}", color = Muted, fontSize = 12.sp) }
+            Text(
+                "Metode: ${if (proposal.paymentMethod == "qris") "QRIS" else "Transfer bank"} · $paymentStatusText",
+                color = if (proposal.paymentStatus == "verified") Color(0xFF66C58A) else Muted,
+                fontSize = 12.sp
+            )
+            proposal.proofObjectPath?.let { path ->
+                StoredFileActions(
+                    fileName = path.substringAfterLast('/'),
+                    contentType = documentMimeType(path),
+                    onOpen = { CustomerData.signedPaymentProofUrl(path) },
+                    onDownload = { destination ->
+                        writeStorageDocument(context, "payment-proofs", path, destination)
+                    }
+                )
+            }
+            if (proposal.paymentInstructions.isNotBlank()) {
+                Text(proposal.paymentInstructions, color = Muted, fontSize = 12.sp)
+            }
+            if (proposal.paymentMethod == "qris" && proposal.qrisImageUrl.isNotBlank()) {
+                AsyncImage(
+                    model = proposal.qrisImageUrl,
+                    contentDescription = localizedUiText("Gambar QRIS pembayaran"),
+                    modifier = Modifier.fillMaxWidth().height(180.dp).background(PanelSoft, RoundedCornerShape(12.dp)),
+                    contentScale = ContentScale.Fit
+                )
+                StoredFileActions(
+                    fileName = "QRIS pembayaran",
+                    contentType = "image/jpeg",
+                    onOpen = { proposal.qrisImageUrl },
+                    onDownload = { destination ->
+                        writePublicDocument(context, proposal.qrisImageUrl, destination)
+                    }
+                )
+            }
+            proposal.attachments.forEach { attachment ->
+                Text(attachment.fileName, color = Muted, fontSize = 12.sp)
+                StoredFileActions(
+                    fileName = attachment.fileName,
+                    contentType = attachment.contentType,
+                    onOpen = { CustomerData.signedBillingProposalAttachmentUrl(attachment.path) },
+                    onDownload = { destination ->
+                        writeStorageDocument(context, "billing-attachments", attachment.path, destination)
+                    }
+                )
+            }
+            if (attachmentError.isNotBlank()) {
+                Text(attachmentError, color = DeepRed, fontSize = 12.sp)
+            }
+            proposal.reviewerNote?.takeIf(String::isNotBlank)?.let {
+                Text("Catatan admin: $it", color = DeepRed, fontSize = 12.sp)
+            }
+            when (proposal.status) {
+                "sent" -> {
+                    Text("Periksa rincian dan metode pembayaran sebelum menyetujui.", color = Muted, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { onRespond("declined") },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Tolak") }
+                        Button(
+                            onClick = { onRespond("accepted") },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Setujui penawaran") }
+                    }
+                }
+                "accepted" -> {
+                    if (proposal.adminPaymentStatus != "unconfirmed") {
+                        Text("Status pembayaran sudah dikonfirmasi admin: $paymentStatusText.", color = Muted, fontSize = 12.sp)
+                    } else if (proposal.paymentStatus == "pending") {
+                        Text(
+                            "Bukti sebesar ${formatRupiah(proposal.paymentAmount)} sudah dikirim. Admin akan memeriksa sebelum invoice diterbitkan.",
+                            color = Muted,
+                            fontSize = 12.sp
+                        )
+                    } else if (proposal.paymentStatus == "verified") {
+                        Text("Pembayaran telah diverifikasi. Invoice resmi akan diterbitkan admin.", color = Muted, fontSize = 12.sp)
+                    } else {
+                        if (proposal.customerPaymentStatus != "unpaid") {
+                            OutlinedButton(onClick = onConfirmUnpaid, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                Text("Konfirmasi belum dibayar")
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { showProofForm = !showProofForm },
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (showProofForm) "Tutup kirim bukti" else "Konfirmasi sudah dibayar · kirim bukti")
+                        }
+                        if (showProofForm) {
+                            Text("Unggah bukti transfer agar admin dapat memverifikasi pembayaran.", color = Muted, fontSize = 12.sp)
+                            OutlinedButton(onClick = { showDatePicker = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                Text("Tanggal transaksi: ${formatDate(transactionDate)}")
+                            }
+                            if (showDatePicker) {
+                                HmMotorCalendarDialog(
+                                    initialDate = LocalDate.parse(transactionDate),
+                                    maxDate = LocalDate.now(ZoneId.of("Asia/Jakarta")),
+                                    onDateSelected = {
+                                        transactionDate = it.toString()
+                                        showDatePicker = false
+                                    },
+                                    onDismiss = { showDatePicker = false }
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { proofPicker.launch(arrayOf("*/*")) },
+                                enabled = !busy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (selectedProofUri == null) "Pilih file bukti JPG/PNG/PDF (maks. 5 MB)" else "File bukti dipilih")
+                            }
+                            if (attachmentError.isNotBlank()) {
+                                Text(attachmentError, color = DeepRed, fontSize = 12.sp)
+                            }
+                            OutlinedTextField(
+                                value = customerNote,
+                                onValueChange = { customerNote = it.take(500) },
+                                label = { Text("Catatan pembayaran (opsional)") },
+                                modifier = Modifier.fillMaxWidth(),
+                                maxLines = 2
+                            )
+                            Button(
+                                onClick = {
+                                    selectedProofUri?.let { onSubmitProof(it, transactionDate, customerNote) }
+                                },
+                                enabled = !busy && selectedProofUri != null,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                                else Text("Kirim bukti ke admin")
+                            }
+                        }
+                    }
+                }
+                "invoiced" -> Text(
+                    "Invoice resmi${proposal.invoiceId?.let { " · $it" }.orEmpty()} dapat dibuka pada bagian invoice di bawah.",
+                    color = Muted,
+                    fontSize = 12.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InvoiceCard(
+    invoice: InvoiceRecord,
+    booking: BookingRecord?,
+    invoiceItems: List<InvoiceItemRecord>,
+    invoicePayments: List<InvoicePaymentRecord>,
+    paymentProofs: List<PaymentProofRecord>,
+    archivedHistory: Set<String>,
+    paymentSettings: PaymentSettingsRecord,
+    busy: Boolean,
+    onPay: (InvoiceRecord, Double, String) -> Unit,
+    onSubmitProof: (InvoiceRecord, Double, String, Uri, String, String) -> Unit
+) {
+    val context = LocalContext.current
+    var selectedProofUri by rememberSaveable(invoice.id) { mutableStateOf<Uri?>(null) }
+    var transactionDate by rememberSaveable(invoice.id) { mutableStateOf(LocalDate.now().toString()) }
+    var showTransactionDatePicker by remember(invoice.id) { mutableStateOf(false) }
+    var customerNote by rememberSaveable(invoice.id) { mutableStateOf("") }
+    var proofSelectionError by rememberSaveable(invoice.id) { mutableStateOf("") }
+    val proofPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            retainDocumentPermission(context, uri)
+            proofSelectionError = ""
+            selectedProofUri = uri
+        }
+    }
+    val paymentMethods = buildList {
+        if ("bank_transfer" in paymentSettings.enabledMethods) add("bank_transfer" to "Transfer bank")
+        if ("qris" in paymentSettings.enabledMethods) add("qris" to "QRIS")
+        if ("midtrans" in paymentSettings.enabledMethods) add("midtrans" to "Midtrans (online)")
+    }
+    val visiblePayments = invoicePayments.filterNot { "invoice_payment:${it.id}" in archivedHistory }
+    val visibleProofs = paymentProofs.filterNot { "payment_proof:${it.id}" in archivedHistory }
+    val paymentProofsWithoutLedgerEntry = visibleProofs.filterNot {
+        isPaymentProofLinkedToLedger(it, visiblePayments)
+    }
+    val paymentProofsByReference = visibleProofs.associateBy { "payment-proof:${it.id}" }
+    var selectedMethod by remember(invoice.id, paymentSettings.enabledMethods) {
+        mutableStateOf(paymentMethods.firstOrNull()?.first.orEmpty())
+    }
+    var methodMenuExpanded by remember(invoice.id) { mutableStateOf(false) }
+    val paidAmount = if (invoicePayments.isEmpty() && invoice.paymentStatus == "Dibayar") {
+        invoice.amount
+    } else {
+        invoice.depositAmount + invoicePayments.filter { it.status == "paid" }.sumOf(InvoicePaymentRecord::amount)
+    }
+    val pendingProofAmount = paymentProofs.filter { it.status == "pending" }.sumOf(PaymentProofRecord::amount)
+    val remainder = (invoice.amount - paidAmount - pendingProofAmount).coerceAtLeast(0.0)
+    val manualPaymentPending = invoicePayments.any { it.status == "pending" && it.provider == null }
+    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (invoice.paymentStatus == "Dibayar") invoice.invoiceNumber else "Tagihan servis",
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (invoice.description.isNotBlank()) Text(invoice.description, color = Muted, fontSize = 12.sp)
+                    Text("Total ${formatRupiah(invoice.amount)} · Terbayar ${formatRupiah(paidAmount)}", color = Muted, fontSize = 12.sp)
+                    Text("Sisa tagihan ${formatRupiah(remainder)}", color = Muted, fontSize = 13.sp)
+                }
+                Surface(
+                    shape = RoundedCornerShape(30.dp),
+                    color = if (invoice.paymentStatus == "Dibayar") Color(0xFFE7F6EC) else PaleRed
+                ) {
+                    Text(
+                        invoice.paymentStatus,
+                        color = if (invoice.paymentStatus == "Dibayar") Color(0xFF267A43) else DeepRed,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+            invoice.dueAt?.let { Text("Jatuh tempo ${formatDate(it.take(10))}", color = Muted, fontSize = 12.sp) }
+            if (invoice.paymentStatus == "Dibayar" && invoiceItems.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Rincian invoice", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    invoiceItems.forEach { item ->
+                        Text(
+                            "${item.description} · ${item.quantity} × ${formatRupiah(item.unitPrice)} = ${formatRupiah(item.lineTotal)}",
+                            color = Muted,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+            if (invoice.paymentStatus == "Dibayar") {
+                OutlinedButton(
+                    onClick = { printInvoicePdf(context, invoice, booking, invoiceItems, paidAmount) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Filled.Print, contentDescription = null, tint = BrandRed)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Cetak / Simpan PDF")
+                }
+            }
+            if (visiblePayments.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Riwayat pembayaran", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    visiblePayments.forEach { payment ->
+                        val linkedProof = payment.reference?.let(paymentProofsByReference::get)
+                        val paymentDate = linkedProof?.transactionAt ?: payment.createdAt
+                        Text(
+                            "${formatDate(paymentDate.take(10))} · ${formatRupiah(payment.amount)} · ${payment.paymentMethod} · ${payment.status}",
+                            color = Muted,
+                            fontSize = 11.sp
+                        )
+                        (payment.receiptObjectPath ?: linkedProof?.objectPath)?.let { path ->
+                            StoredFileActions(
+                                fileName = path.substringAfterLast('/'),
+                                contentType = documentMimeType(path),
+                                onOpen = { CustomerData.signedPaymentProofUrl(path) },
+                                onDownload = { destination ->
+                                    writeStorageDocument(context, "payment-proofs", path, destination)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            if (paymentProofsWithoutLedgerEntry.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Riwayat bukti pembayaran", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    paymentProofsWithoutLedgerEntry.forEach { proof ->
+                        Text(
+                            "${formatDate(proof.transactionAt.take(10))} · ${formatRupiah(proof.amount)} · ${proof.paymentMethod} · ${proof.status}",
+                            color = Muted,
+                            fontSize = 11.sp
+                        )
+                        StoredFileActions(
+                            fileName = proof.objectPath.substringAfterLast('/'),
+                            contentType = documentMimeType(proof.objectPath),
+                            onOpen = { CustomerData.signedPaymentProofUrl(proof.objectPath) },
+                            onDownload = { destination ->
+                                writeStorageDocument(context, "payment-proofs", proof.objectPath, destination)
+                            }
+                        )
+                        proof.reviewerNote?.takeIf(String::isNotBlank)?.let {
+                            Text("Catatan admin: $it", color = Muted, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+            if (manualPaymentPending) {
+                Text("Pembayaran menunggu verifikasi admin. Tagihan belum lunas.", color = Muted, fontSize = 12.sp)
+            }
+            if (pendingProofAmount > 0) {
+                Text(
+                    "Bukti menunggu verifikasi: ${formatRupiah(pendingProofAmount)}. Nominal ini sudah dicadangkan dari sisa tagihan.",
+                    color = Muted,
+                    fontSize = 12.sp
+                )
+            }
+            if (remainder > 0 && !manualPaymentPending && paymentMethods.isNotEmpty()) {
+                Box {
+                    OutlinedButton(
+                        onClick = { methodMenuExpanded = true },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(paymentMethods.firstOrNull { it.first == selectedMethod }?.second ?: "Pilih metode pembayaran")
+                    }
+                    DropdownMenu(
+                        expanded = methodMenuExpanded,
+                        onDismissRequest = { methodMenuExpanded = false }
+                    ) {
+                        paymentMethods.forEach { (method, label) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                onClick = {
+                                    selectedMethod = method
+                                    methodMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+                if (selectedMethod != "midtrans") {
+                    OutlinedButton(
+                        onClick = {
+                            showTransactionDatePicker = true
+                        },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Tanggal transaksi: ${formatDate(transactionDate)}")
+                    }
+                    if (showTransactionDatePicker) {
+                        HmMotorCalendarDialog(
+                            initialDate = LocalDate.parse(transactionDate),
+                            maxDate = LocalDate.now(),
+                            onDateSelected = {
+                                transactionDate = it.toString()
+                                showTransactionDatePicker = false
+                            },
+                            onDismiss = { showTransactionDatePicker = false }
+                        )
+                    }
+                    OutlinedTextField(
+                        value = customerNote,
+                        onValueChange = { customerNote = it.take(500) },
+                        label = { Text("Catatan transaksi (opsional)") },
+                        maxLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            proofPicker.launch(arrayOf("*/*"))
+                        },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (selectedProofUri == null) "Pilih file bukti JPG/PNG/PDF (maks. 5 MB)" else "File bukti dipilih")
+                    }
+                    if (proofSelectionError.isNotBlank()) {
+                        Text(proofSelectionError, color = DeepRed, fontSize = 12.sp)
+                    }
+                }
+                Button(
+                    onClick = {
+                        if (selectedMethod == "midtrans") {
+                            onPay(invoice, remainder, selectedMethod)
+                        } else {
+                            selectedProofUri?.let { uri ->
+                                onSubmitProof(invoice, remainder, selectedMethod, uri, transactionDate, customerNote)
+                            }
+                        }
+                    },
+                    enabled = !busy && selectedMethod.isNotBlank() &&
+                        (selectedMethod == "midtrans" || selectedProofUri != null),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = null)
+                        Spacer(Modifier.width(7.dp))
+                        Text(if (selectedMethod == "midtrans") "Bayar dengan Midtrans" else "Kirim bukti pembayaran")
+                    }
+                }
+            } else if (remainder > 0 && paymentMethods.isEmpty()) {
+                Text("Admin belum mempublikasikan metode pembayaran.", color = Muted, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookingCard(booking: BookingRecord) {
+    val statusIndex = bookingStatuses.indexOf(booking.status)
+    val progress = if (statusIndex < 0) .12f else ((statusIndex + 1) / bookingStatuses.size.toFloat()).coerceIn(.12f, 1f)
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = if (HmMotionEnabled) tween(420) else snap(),
+        label = "booking-progress-${booking.id}"
+    )
+    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Build, contentDescription = null, tint = BrandRed)
+                Spacer(Modifier.width(8.dp))
+                HmStatusBadge(booking.status)
+            }
+            Text("${booking.brand} ${booking.model}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("${booking.plate} · ${booking.service}", color = Muted, fontSize = 13.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(formatDate(booking.date), color = Muted, fontSize = 12.sp)
+                Text(booking.time.take(5), color = Muted, fontSize = 12.sp)
+                Text(booking.id, color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(PanelSoft)
+            ) {
+                Box(Modifier.fillMaxWidth(animatedProgress).height(4.dp).background(BrandRed))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeading(title: String, eyebrow: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(eyebrow, color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        )
+    }
+}
+
+@Composable
+private fun EmptyStateCard(title: String, detail: String, action: String, onAction: () -> Unit) {
+    HmEmptyState(
+        title = title,
+        detail = detail,
+        action = action,
+        onAction = onAction,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun ErrorMessage(text: String) {
+    Text(text, color = Color(0xFFFF9B8E), fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
+}
+
+@Composable
+private fun NoticeMessage(text: String) {
+    Text(text, color = Color(0xFF9CE0B3), fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
+}
+
+@Composable
+private fun Modifier.pressScale(
+    interactionSource: MutableInteractionSource,
+    pressedScale: Float = .97f
+): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (HmMotionEnabled && pressed) pressedScale else 1f,
+        animationSpec = if (HmMotionEnabled) {
+            spring(dampingRatio = .68f, stiffness = 650f)
+        } else {
+            snap()
+        },
+        label = "touch-feedback"
+    )
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+private suspend fun <T> runCustomerRequest(
+    onError: (String) -> Unit,
+    request: suspend () -> T
+): T? = try {
+    request()
+} catch (error: CancellationException) {
+    throw error
+} catch (error: PostgrestRestException) {
+    onError(error.toCustomerError())
+    null
+} catch (error: RestException) {
+    onError(error.toCustomerError())
+    null
+} catch (error: HttpRequestException) {
+    onError(error.toCustomerError())
+    null
+} catch (error: HttpRequestTimeoutException) {
+    onError(error.toCustomerError())
+    null
+} catch (error: SerializationException) {
+    onError(error.toCustomerError())
+    null
+} catch (error: IllegalArgumentException) {
+    onError(error.toCustomerError())
+    null
+}
+
+private fun todayIsoDate(): String = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+
+internal fun formatDate(value: String): String = try {
+    LocalDate.parse(value.take(10)).format(
+        DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag(UiLanguageState.current.code))
+    )
+} catch (_: DateTimeParseException) {
+    value
+}
+
+internal fun formatRupiah(amount: Double): String =
+    "Rp ${String.format(Locale.forLanguageTag(UiLanguageState.current.code), "%,.0f", amount)}"
+
+private fun openWhatsApp(
+    context: android.content.Context,
+    message: String?,
+    phoneNumber: String = "6281249082558"
+) {
+    val text = message.orEmpty()
+    val normalizedPhone = phoneNumber.filter(Char::isDigit).ifBlank { "6281249082558" }
+    val uri = Uri.parse("https://wa.me/$normalizedPhone" + if (text.isBlank()) "" else "?text=${Uri.encode(text)}")
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+    } catch (_: ActivityNotFoundException) {
+        android.widget.Toast.makeText(context, "Browser tidak ditemukan untuk membuka WhatsApp.", android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun openMaps(context: android.content.Context) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/?q=HM+MOTOR+Kebumen")))
+    } catch (_: ActivityNotFoundException) {
+        android.widget.Toast.makeText(context, "Browser tidak ditemukan untuk membuka peta.", android.widget.Toast.LENGTH_SHORT).show()
+    }
+}

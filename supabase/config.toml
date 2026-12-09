@@ -1,0 +1,58 @@
+[auth]
+site_url = "https://hm-motor-kebumen-app-3hh.pages.dev"
+additional_redirect_urls = [
+  "https://hm-motor-kebumen-app.pages.dev",
+  "https://hm-motor-kebumen-app.pages.dev/",
+  "https://hm-motor-kebumen-app.pages.dev/app.html",
+  "https://hm-motor-kebumen-app-3hh.pages.dev",
+  "https://hm-motor-kebumen-app-3hh.pages.dev/",
+  "https://hm-motor-kebumen-app-3hh.pages.dev/app.html",
+  "https://hm-motor-kebumen-app-3hh.pages.dev/admin.html",
+  "https://hm-motor-kebumen.netlify.app/",
+  "https://hm-motor-kebumen.netlify.app/app.html",
+  "com.hmmotor.app://auth/callback",
+]
+
+[functions.payment-create]
+verify_jwt = true
+
+[functions.payment-notification]
+verify_jwt = false
+
+[functions.ai-chat]
+enabled = true
+verify_jwt = true
+import_map = "./functions/ai-chat/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/ai-chat/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/ai-chat/*.html" ]
+
+[functions.staff-management]
+enabled = true
+verify_jwt = true
+import_map = "./functions/staff-management/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/staff-management/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/staff-management/*.html" ]
+
+[functions.telegram-ops]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/telegram-ops/index.ts"
+
+[functions.ai-agent-config]
+enabled = true
+verify_jwt = true
+import_map = "./functions/ai-agent-config/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/ai-agent-config/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/ai-agent-config/*.html" ]
