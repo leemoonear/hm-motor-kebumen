@@ -95,7 +95,7 @@ Bangun aplikasi dengan `VITE_SUPABASE_URL` serta `VITE_SUPABASE_PUBLISHABLE_KEY`
 
 ### Build APK Android native
 
-Jalankan dari folder `android/` setelah menyiapkan Java 21, Android SDK, dan `GOOGLE_WEB_CLIENT_ID` di `.env.local`:
+Jalankan dari folder `android/` setelah menyiapkan Java 17, Android SDK, dan `GOOGLE_WEB_CLIENT_ID` di `.env.local`:
 
 ```bash
 ./gradlew :app:assembleCustomerDebug :app:assembleAdminDebug

@@ -10,3 +10,31 @@ export const paymentMethodOptions: { value: PaymentMethod; label: string }[] = [
 
 export const isPaymentMethod = (value: string): value is PaymentMethod =>
   paymentMethodOptions.some((option) => option.value === value)
+
+type PaidInvoice = {
+  id: string
+  amount: number
+  deposit_amount: number
+  payment_status: string
+}
+
+type PaidInvoicePayment = {
+  invoice_id: string
+  amount: number
+  status: string
+}
+
+/** Total paid for an invoice, including its deposit and paid ledger rows. */
+export const calculatePaidForInvoice = (
+  invoice: PaidInvoice,
+  payments: readonly PaidInvoicePayment[],
+): number => {
+  const invoicePayments = payments.filter((payment) => payment.invoice_id === invoice.id)
+  if (!invoicePayments.some((payment) => payment.status === 'paid') && invoice.payment_status === 'Dibayar') {
+    return Number(invoice.amount)
+  }
+  return Number(invoice.deposit_amount) + invoicePayments.reduce(
+    (sum, payment) => sum + (payment.status === 'paid' ? Number(payment.amount) : 0),
+    0,
+  )
+}

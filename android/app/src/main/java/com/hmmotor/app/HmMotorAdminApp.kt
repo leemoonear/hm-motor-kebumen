@@ -445,7 +445,7 @@ fun HmMotorAdminApp() {
                         staffNameDraftUserId = userId.orEmpty()
                         staffNameDirty = true
                         staffProfile = staffProfile?.copy(fullName = name)
-                            ?: userId?.let { ProfileRecord(it, name) }
+                            ?: ProfileRecord(userId, name)
                         staffProfileNotice = ""
                     },
                     onSaveProfile = {

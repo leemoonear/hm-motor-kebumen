@@ -43,6 +43,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
+import { calculatePaidForInvoice } from './lib/payment'
 import { CUSTOMER_SERVICE_WHATSAPP } from './lib/contact'
 import { createBookingId } from './lib/booking'
 import { replyToFaq } from './lib/faq'
@@ -584,16 +585,8 @@ function MobileApp() {
     }
   }
 
-  const paidForInvoice = (invoice: Invoice) => {
-    const payments = invoicePayments.filter((payment) => payment.invoice_id === invoice.id)
-    if (!payments.some((payment) => payment.status === 'paid') && invoice.payment_status === 'Dibayar') {
-      return Number(invoice.amount)
-    }
-    return Number(invoice.deposit_amount) + payments.reduce(
-      (sum, payment) => sum + (payment.status === 'paid' ? Number(payment.amount) : 0),
-      0,
-    )
-  }
+  const paidForInvoice = (invoice: Invoice) =>
+    calculatePaidForInvoice(invoice, invoicePayments)
 
   const customerServiceWhatsapp = paymentSettings.customer_service_whatsapp || CUSTOMER_SERVICE_WHATSAPP
 

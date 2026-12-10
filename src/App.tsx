@@ -5,6 +5,7 @@ import PaymentFileActions from './PaymentFileActions'
 import { supabase } from './lib/supabase'
 import { CUSTOMER_SERVICE_DISPLAY_NUMBER, CUSTOMER_SERVICE_WHATSAPP } from './lib/contact'
 import { createBookingId } from './lib/booking'
+import { calculatePaidForInvoice } from './lib/payment'
 import { createPaymentContactLink, emptyPaymentSettings, type PaymentSettings } from './lib/payment-settings'
 import {
   ArrowRight,
@@ -423,16 +424,8 @@ function App() {
     else setCustomerInvoicePayments(paymentsResult.data || [])
   }
 
-  const paidForInvoice = (invoice: CustomerInvoice) => {
-    const payments = customerInvoicePayments.filter((payment) => payment.invoice_id === invoice.id)
-    if (!payments.some((payment) => payment.status === 'paid') && invoice.payment_status === 'Dibayar') {
-      return Number(invoice.amount)
-    }
-    return Number(invoice.deposit_amount) + payments.reduce(
-      (sum, payment) => sum + (payment.status === 'paid' ? Number(payment.amount) : 0),
-      0,
-    )
-  }
+  const paidForInvoice = (invoice: CustomerInvoice) =>
+    calculatePaidForInvoice(invoice, customerInvoicePayments)
 
   const saveCustomerProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()

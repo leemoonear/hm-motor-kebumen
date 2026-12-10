@@ -10,6 +10,7 @@ import {
   paymentUploadContentType,
 } from './lib/payment-files'
 import { supabase } from './lib/supabase'
+import { calculatePaidForInvoice } from './lib/payment'
 import { emptyPaymentSettings, normalizeWhatsappNumber, type PaymentSettings } from './lib/payment-settings'
 import { readThemePreference, saveThemePreference } from './lib/theme'
 import { localizeUiNode, readLanguagePreference, saveLanguagePreference, translateUi } from './lib/language'
@@ -1658,16 +1659,8 @@ function AdminApp() {
     setInventoryBusy(false)
   }
 
-  const paidForInvoice = (invoice: AdminInvoice) => {
-    const payments = invoicePayments.filter((payment) => payment.invoice_id === invoice.id)
-    if (!payments.some((payment) => payment.status === 'paid') && invoice.payment_status === 'Dibayar') {
-      return Number(invoice.amount)
-    }
-    return Number(invoice.deposit_amount) + payments.reduce(
-      (sum, payment) => sum + (payment.status === 'paid' ? Number(payment.amount) : 0),
-      0,
-    )
-  }
+  const paidForInvoice = (invoice: AdminInvoice) =>
+    calculatePaidForInvoice(invoice, invoicePayments)
 
   const selectedPreview = adminInvoices.find((invoice) => invoice.id === previewInvoiceId)
   const selectedPreviewBooking = selectedPreview
