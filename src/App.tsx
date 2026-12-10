@@ -157,8 +157,22 @@ function App() {
   const [pendingCustomerAvatar, setPendingCustomerAvatar] = useState<File | null>(null)
   const [pendingCustomerAvatarUrl, setPendingCustomerAvatarUrl] = useState('')
   const filePickerActive = useRef(false)
+  const filePickerReleaseTimer = useRef<number | null>(null)
+
+  const startFilePicker = useCallback(() => {
+    if (filePickerReleaseTimer.current !== null) {
+      window.clearTimeout(filePickerReleaseTimer.current)
+      filePickerReleaseTimer.current = null
+    }
+    filePickerActive.current = true
+  }, [])
+
   const releaseFilePickerGuard = useCallback(() => {
-    filePickerActive.current = false
+    if (filePickerReleaseTimer.current !== null) window.clearTimeout(filePickerReleaseTimer.current)
+    filePickerReleaseTimer.current = window.setTimeout(() => {
+      filePickerActive.current = false
+      filePickerReleaseTimer.current = null
+    }, 500)
   }, [])
   const [profileBusy, setProfileBusy] = useState(false)
   const [customerVehicles, setCustomerVehicles] = useState<CustomerVehicle[]>([])
@@ -222,6 +236,14 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [toast])
 
+  useEffect(() => () => {
+    if (filePickerReleaseTimer.current !== null) {
+      window.clearTimeout(filePickerReleaseTimer.current)
+      filePickerReleaseTimer.current = null
+    }
+    filePickerActive.current = false
+  }, [])
+
   useEffect(() => {
     const overlayOpen = bookingOpen || statusOpen || accountOpen || menuOpen
     if (!overlayOpen) return
@@ -282,7 +304,6 @@ function App() {
     window.addEventListener('focus', handleWindowFocus)
     document.addEventListener('visibilitychange', handleVisibilityChange)
     return () => {
-      filePickerActive.current = false
       document.body.style.overflow = previousOverflow
       window.removeEventListener('keydown', handleEscape)
       window.removeEventListener('popstate', handlePopState)
@@ -1135,7 +1156,7 @@ function App() {
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
-                        onClick={() => { filePickerActive.current = true }}
+                        onClick={startFilePicker}
                         onChange={uploadCustomerAvatar}
                         disabled={profileBusy}
                       />

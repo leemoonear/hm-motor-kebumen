@@ -274,8 +274,22 @@ function MobileApp() {
   const [screen, setScreen] = useState<Screen>(getInitialCustomerScreen)
   const [customerRefreshToken, setCustomerRefreshToken] = useState(0)
   const filePickerActive = useRef(false)
+  const filePickerReleaseTimer = useRef<number | null>(null)
+
+  const startFilePicker = useCallback(() => {
+    if (filePickerReleaseTimer.current !== null) {
+      window.clearTimeout(filePickerReleaseTimer.current)
+      filePickerReleaseTimer.current = null
+    }
+    filePickerActive.current = true
+  }, [])
+
   const releaseFilePickerGuard = useCallback(() => {
-    filePickerActive.current = false
+    if (filePickerReleaseTimer.current !== null) window.clearTimeout(filePickerReleaseTimer.current)
+    filePickerReleaseTimer.current = window.setTimeout(() => {
+      filePickerActive.current = false
+      filePickerReleaseTimer.current = null
+    }, 500)
   }, [])
   const [theme, setTheme] = useState(() => readThemePreference('hm-customer-theme'))
   const [language, setLanguage] = useState(() => readLanguagePreference('hm-customer-language'))
@@ -791,6 +805,10 @@ function MobileApp() {
   }, [screen, releaseFilePickerGuard])
 
   useEffect(() => () => {
+    if (filePickerReleaseTimer.current !== null) {
+      window.clearTimeout(filePickerReleaseTimer.current)
+      filePickerReleaseTimer.current = null
+    }
     filePickerActive.current = false
   }, [])
 
@@ -1527,7 +1545,7 @@ function MobileApp() {
                           <input
                             type="file"
                             accept="image/jpeg,image/png,image/webp"
-                            onClick={() => { filePickerActive.current = true }}
+                            onClick={startFilePicker}
                             onChange={selectCustomerAvatar}
                             disabled={profileBusy}
                           />
@@ -1679,7 +1697,7 @@ function MobileApp() {
                                         language={language}
                                         busy={paymentBusyInvoiceId === invoice.id}
                                         hasPendingProof={paymentProofs.some((proof) => proof.invoice_id === invoice.id && proof.status === 'pending')}
-                                        onFilePickerStart={() => { filePickerActive.current = true }}
+                                        onFilePickerStart={startFilePicker}
                                         onFilePickerEnd={releaseFilePickerGuard}
                                         onSubmit={(amount, transactionAt, file, note) =>
                                           submitPaymentProof(invoice.id, amount, selectedMethod, transactionAt, file, note)}
