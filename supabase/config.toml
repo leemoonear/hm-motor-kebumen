@@ -1,15 +1,10 @@
 [auth]
 site_url = "https://hm-motor-kebumen-app-3hh.pages.dev"
 additional_redirect_urls = [
-  "https://hm-motor-kebumen-app.pages.dev",
-  "https://hm-motor-kebumen-app.pages.dev/",
-  "https://hm-motor-kebumen-app.pages.dev/app.html",
   "https://hm-motor-kebumen-app-3hh.pages.dev",
   "https://hm-motor-kebumen-app-3hh.pages.dev/",
   "https://hm-motor-kebumen-app-3hh.pages.dev/app.html",
   "https://hm-motor-kebumen-app-3hh.pages.dev/admin.html",
-  "https://hm-motor-kebumen.netlify.app/",
-  "https://hm-motor-kebumen.netlify.app/app.html",
   "com.hmmotor.app://auth/callback",
 ]
 

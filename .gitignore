@@ -30,9 +30,6 @@ supabase/functions/.env
 !.env.example
 aapt2
 
-# Local Netlify folder
-.netlify
-
 # Generated application artifacts
 *.apk
 *.aab

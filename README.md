@@ -18,7 +18,7 @@ Isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY` dengan URL project d
 2. Pada Authentication → URL Configuration, atur Site URL dan redirect URL sesuai domain lokal/produksi.
 3. Aktifkan provider Google di Dashboard Supabase dan isi OAuth Web Client ID serta Client Secret dari Google Cloud. Buat juga OAuth client bertipe Android dengan package `com.hmmotor.app` dan SHA-1 sertifikat signing aplikasi. Tambahkan Android Client ID dan Web Client ID pada konfigurasi Google provider Supabase. Google Sign-In native memakai Android Credential Manager lalu mengirim ID token langsung ke Supabase; aplikasi tidak membuka browser untuk login.
 4. Isi `GOOGLE_WEB_CLIENT_ID` pada `.env.local` dengan Web Client ID yang sama. Nilai ini adalah client ID publik, bukan secret. Untuk versi debug, ambil SHA-1 melalui `./gradlew :app:signingReport` dari folder `android/`. Saat rilis, daftarkan pula SHA-1 sertifikat release/Play App Signing yang sesuai.
-5. Di Authentication → URL Configuration, tambahkan URL website (`https://<domain-netlify>/`, `https://<domain-netlify>/app.html`) dan callback Android `com.hmmotor.app://auth` ke daftar redirect URLs. URI harus sama persis dengan callback yang dipakai aplikasi; callback ini dipakai oleh alur OAuth berbasis browser/deep link, sedangkan Google sign-in native Compose mengirim ID token langsung ke Supabase.
+5. Di Authentication → URL Configuration, tambahkan URL website (`https://<domain-cloudflare>/`, `https://<domain-cloudflare>/app.html`) dan callback Android `com.hmmotor.app://auth` ke daftar redirect URLs. URI harus sama persis dengan callback yang dipakai aplikasi; callback ini dipakai oleh alur OAuth berbasis browser/deep link, sedangkan Google sign-in native Compose mengirim ID token langsung ke Supabase.
 6. Aktifkan verifikasi email dan atur template/SMTP pada Supabase Auth.
 7. Buat akun awal `super_admin` melalui Supabase Auth, lalu beri role sekali melalui SQL Editor:
 
@@ -79,11 +79,11 @@ npm run preview
 
 ### Cloudflare Pages
 
-Situs produksi: https://hm-motor-kebumen-app.pages.dev
+Situs produksi: https://hm-motor-kebumen-app-3hh.pages.dev
 
-Customer: https://hm-motor-kebumen-app.pages.dev/app
+Customer: https://hm-motor-kebumen-app-3hh.pages.dev/app
 
-Admin: https://hm-motor-kebumen-app.pages.dev/admin
+Admin: https://hm-motor-kebumen-app-3hh.pages.dev/admin
 
 Web dibangun sebagai situs statis ke folder `dist`. Untuk rilis berikutnya:
 
