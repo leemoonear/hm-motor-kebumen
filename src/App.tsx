@@ -7,13 +7,17 @@ import { CUSTOMER_SERVICE_DISPLAY_NUMBER, CUSTOMER_SERVICE_WHATSAPP } from './li
 import { createBookingId } from './lib/booking'
 import { calculatePaidForInvoice } from './lib/payment'
 import { createPaymentContactLink, emptyPaymentSettings, type PaymentSettings } from './lib/payment-settings'
+import { findService, services, type ServicePart } from './lib/services'
 import {
   ArrowRight,
   CalendarDays,
+  Car,
   Check,
   ChevronRight,
   CircleGauge,
   Clock3,
+  Disc3,
+  Droplet,
   Menu,
   MapPin,
   MessageCircle,
@@ -25,6 +29,21 @@ import {
   X,
   Zap,
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+
+const servicePartIcons: Record<ServicePart, LucideIcon> = {
+  piston: Wrench,
+  'spark-plug': CircleGauge,
+  'oil-filter': Droplet,
+  'brake-disc': Disc3,
+  battery: Zap,
+  shock: Car,
+}
+
+function ServiceIcon({ part, size = 22 }: { part: ServicePart; size?: number }) {
+  const Icon = servicePartIcons[part]
+  return <Icon size={size} />
+}
 
 type Booking = {
   id: string
@@ -82,15 +101,6 @@ type CustomerInvoicePayment = {
 
 const formatRupiah = (value: number) => `Rp ${value.toLocaleString('id-ID')}`
 
-const services = [
-  { id: 'servis-mesin', title: 'Servis Mesin', description: 'Diagnosa dan perbaikan mesin untuk performa optimal.' },
-  { id: 'tune-up', title: 'Tune Up', description: 'Penyetelan menyeluruh untuk kendaraan yang responsif.' },
-  { id: 'ganti-oli', title: 'Ganti Oli', description: 'Perawatan berkala dengan oli berkualitas dan tepat.' },
-  { id: 'rem-transmisi', title: 'Rem & Transmisi', description: 'Pemeriksaan sistem pengereman dan perpindahan gigi.' },
-  { id: 'kelistrikan', title: 'Kelistrikan', description: 'Deteksi dan perbaikan kelistrikan kendaraan.' },
-  { id: 'kaki-kaki', title: 'Kaki-kaki', description: 'Perbaikan suspensi, roda, dan stabilitas berkendara.' },
-]
-
 const bookingSlots = ['08:00', '09:30', '11:00', '13:00', '14:30', '16:00']
 const faqs = [
   { question: 'Kendaraan apa saja yang bisa diservis?', answer: 'Kami melayani mobil pribadi, mobil niaga, truk ringan maupun berat, bus, dan kendaraan armada perusahaan.' },
@@ -111,16 +121,24 @@ const bookingDateChoices = Array.from({ length: 14 }, (_, offset) => {
 })
 const currentYear = new Date().getFullYear()
 
-type PublicOverlay = 'booking' | 'status' | 'account'
+type PublicOverlay = 'booking' | 'status' | 'account' | 'service'
 
 function getPublicOverlayFromHistory(): PublicOverlay | null {
   const overlay: unknown = window.history.state?.hmOverlay
-  return overlay === 'booking' || overlay === 'status' || overlay === 'account' ? overlay : null
+  return overlay === 'booking' || overlay === 'status' || overlay === 'account' || overlay === 'service' ? overlay : null
+}
+
+function getServiceFromHistory(): string {
+  const id: unknown = window.history.state?.hmService
+  return typeof id === 'string' && findService(id) ? id : ''
 }
 
 function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const initialOverlay = getPublicOverlayFromHistory()
+  const [serviceDetailId, setServiceDetailId] = useState<string>(() =>
+    initialOverlay === 'service' ? getServiceFromHistory() : '',
+  )
   const [bookingOpen, setBookingOpen] = useState(initialOverlay === 'booking')
   const [statusOpen, setStatusOpen] = useState(initialOverlay === 'status')
   const [statusQuery, setStatusQuery] = useState('')
@@ -158,6 +176,9 @@ function App() {
   const [pendingCustomerAvatarUrl, setPendingCustomerAvatarUrl] = useState('')
   const filePickerActive = useRef(false)
   const filePickerReleaseTimer = useRef<number | null>(null)
+  const consumedLayananSearch = useRef<string | null>(null)
+  const serviceDetailCloseRef = useRef<HTMLButtonElement | null>(null)
+  const serviceDetailReturnFocusRef = useRef<HTMLElement | null>(null)
 
   const startFilePicker = useCallback(() => {
     if (filePickerReleaseTimer.current !== null) {
@@ -172,7 +193,15 @@ function App() {
     filePickerReleaseTimer.current = window.setTimeout(() => {
       filePickerActive.current = false
       filePickerReleaseTimer.current = null
-    }, 500)
+    }, 2500)
+  }, [])
+
+  const cancelFilePickerGuard = useCallback(() => {
+    if (filePickerReleaseTimer.current !== null) {
+      window.clearTimeout(filePickerReleaseTimer.current)
+      filePickerReleaseTimer.current = null
+    }
+    filePickerActive.current = false
   }, [])
   const [profileBusy, setProfileBusy] = useState(false)
   const [customerVehicles, setCustomerVehicles] = useState<CustomerVehicle[]>([])
@@ -215,11 +244,17 @@ function App() {
 
   useEffect(() => {
     const selectFromQuery = () => {
-      const ids = new URLSearchParams(window.location.search).getAll('layanan')
-      const matches = ids.flatMap((id) => {
+      if (filePickerActive.current) return
+      const search = window.location.search
+      // Re-applying the same ?layanan= value on every popstate would reopen
+      // the booking form after the user closed it with Back.
+      if (consumedLayananSearch.current === search) return
+      consumedLayananSearch.current = search
+      const ids = new URLSearchParams(search).getAll('layanan')
+      const matches = [...new Set(ids.flatMap((id) => {
         const service = services.find((item) => item.id === id)
         return service ? [service.title] : []
-      })
+      }))]
       if (matches.length) {
         setSelectedServices(matches)
         setBookingOpen(true)
@@ -231,21 +266,23 @@ function App() {
   }, [])
 
   useEffect(() => {
+    if (!serviceDetailId) return
+    const frame = window.requestAnimationFrame(() => serviceDetailCloseRef.current?.focus())
+    return () => window.cancelAnimationFrame(frame)
+  }, [serviceDetailId])
+
+  useEffect(() => {
     if (!toast) return
     const timer = window.setTimeout(() => setToast(''), 3200)
     return () => window.clearTimeout(timer)
   }, [toast])
 
   useEffect(() => () => {
-    if (filePickerReleaseTimer.current !== null) {
-      window.clearTimeout(filePickerReleaseTimer.current)
-      filePickerReleaseTimer.current = null
-    }
-    filePickerActive.current = false
-  }, [])
+    cancelFilePickerGuard()
+  }, [cancelFilePickerGuard])
 
   useEffect(() => {
-    const overlayOpen = bookingOpen || statusOpen || accountOpen || menuOpen
+    const overlayOpen = bookingOpen || statusOpen || accountOpen || menuOpen || Boolean(serviceDetailId)
     if (!overlayOpen) return
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -255,6 +292,7 @@ function App() {
       setStatusOpen(false)
       setAccountOpen(false)
       setMenuOpen(false)
+      setServiceDetailId('')
       if (window.history.state?.hmOverlay) {
         window.history.replaceState({}, '', window.location.href)
       }
@@ -267,20 +305,35 @@ function App() {
             ? 'status'
             : accountOpen
               ? 'account'
-              : null
+              : serviceDetailId
+                ? 'service'
+                : null
         if (activeOverlay && window.history.state?.hmOverlay !== activeOverlay) {
           window.history.pushState(
-            { ...window.history.state, hmOverlay: activeOverlay },
+            {
+              ...window.history.state,
+              hmOverlay: activeOverlay,
+              ...(activeOverlay === 'service' ? { hmService: serviceDetailId } : {}),
+            },
             '',
             window.location.href
           )
         }
-        releaseFilePickerGuard()
+        cancelFilePickerGuard()
         return
       }
 
       const activeOverlay = getPublicOverlayFromHistory()
+      if (activeOverlay === 'service') {
+        setServiceDetailId(getServiceFromHistory())
+        setBookingOpen(false)
+        setStatusOpen(false)
+        setAccountOpen(false)
+        setMenuOpen(false)
+        return
+      }
       if (activeOverlay) {
+        setServiceDetailId('')
         setBookingOpen(activeOverlay === 'booking')
         setStatusOpen(activeOverlay === 'status')
         setAccountOpen(activeOverlay === 'account')
@@ -290,6 +343,7 @@ function App() {
       setStatusOpen(false)
       setAccountOpen(false)
       setMenuOpen(false)
+      setServiceDetailId('')
     }
     const handleWindowFocus = () => {
       if (filePickerActive.current) releaseFilePickerGuard()
@@ -310,7 +364,7 @@ function App() {
       window.removeEventListener('focus', handleWindowFocus)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
-  }, [bookingOpen, statusOpen, accountOpen, menuOpen, releaseFilePickerGuard])
+  }, [bookingOpen, statusOpen, accountOpen, menuOpen, serviceDetailId, releaseFilePickerGuard, cancelFilePickerGuard])
 
   useEffect(() => {
     const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
@@ -361,23 +415,52 @@ function App() {
     setMenuOpen(false)
   }
 
-  const chooseService = (title: string) => {
-    const next = selectedServices.includes(title) ? selectedServices : [...selectedServices, title]
+  const openServiceDetail = (serviceId: string) => {
+    if (!findService(serviceId)) return
+    serviceDetailReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setServiceDetailId(serviceId)
+    setBookingOpen(false)
+    setStatusOpen(false)
+    setAccountOpen(false)
+    setMenuOpen(false)
+    window.history.pushState({ ...window.history.state, hmOverlay: 'service', hmService: serviceId }, '')
+  }
+
+  const closeServiceDetail = () => {
+    setServiceDetailId('')
+    if (window.history.state?.hmOverlay === 'service') {
+      window.history.replaceState({}, '', window.location.href)
+    }
+    serviceDetailReturnFocusRef.current?.focus()
+  }
+
+  const bookServiceFromDetail = (serviceId: string) => {
+    const service = findService(serviceId)
+    if (!service) return
+    const next = selectedServices.includes(service.title) ? selectedServices : [...selectedServices, service.title]
     setSelectedServices(next)
     syncSelectedServicesInUrl(next)
-    setToast(`Layanan ${title} dipilih`)
-    openBooking()
+    setServiceDetailId('')
+    setSubmitted(null)
+    setMenuOpen(false)
+    setBookingOpen(true)
+    window.history.replaceState({}, '', window.location.href)
+    window.history.pushState({ hmOverlay: 'booking' }, '')
+    setToast(`Layanan ${service.title} dipilih`)
   }
 
   const syncSelectedServicesInUrl = (names: string[]) => {
-    const ids = names.flatMap((name) => {
+    const ids = [...new Set(names.flatMap((name) => {
       const service = services.find((item) => item.title === name)
       return service ? [service.id] : []
-    })
+    }))]
     const url = new URL(window.location.href)
     url.searchParams.delete('layanan')
     ids.forEach((id) => url.searchParams.append('layanan', id))
-    window.history.replaceState({}, '', url)
+    consumedLayananSearch.current = url.search
+    // Preserve history.state so toggling a service inside the booking modal
+    // does not wipe the hmOverlay marker for that modal.
+    window.history.replaceState(window.history.state, '', url)
   }
 
   async function loadCustomerBookings() {
@@ -850,13 +933,30 @@ function App() {
             <button className="outline-button" onClick={openBooking}>Lihat jadwal <ArrowRight size={17} /></button>
           </div>
           <div className="service-grid">
-            {services.map(({ id, title, description }, index) => (
-              <motion.article className={`service-card ${selectedServices.includes(title) ? 'service-selected' : ''}`} key={id} initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: .2 }} transition={{ duration: .45, delay: index * .06 }} whileHover={{ y: -5, rotateX: 1 }}>
+            {services.map((service, index) => (
+              <motion.article
+                className={`service-card ${selectedServices.includes(service.title) ? 'service-selected' : ''}`}
+                key={service.id}
+                onClick={() => openServiceDetail(service.id)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return
+                  event.preventDefault()
+                  openServiceDetail(service.id)
+                }}
+                role="button"
+                tabIndex={0}
+                aria-label={`${service.title} — lihat detail layanan`}
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: .2 }}
+                transition={{ duration: .45, delay: index * .06 }}
+                whileHover={{ y: -5, rotateX: 1 }}
+              >
                 <div className="service-number">{String(index + 1).padStart(2, '0')}</div>
-                <div className="service-icon"><Wrench size={22} /></div>
-                <h3>{title}</h3>
-                <p>{description}</p>
-                <button onClick={() => chooseService(title)} aria-label={`Booking ${title}`}><ArrowRight size={18} /></button>
+                <div className="service-icon"><ServiceIcon part={service.part} /></div>
+                <h3>{service.title}</h3>
+                <p>{service.description}</p>
+                <span className="service-card-arrow" aria-hidden="true"><ArrowRight size={18} /></span>
               </motion.article>
             ))}
           </div>
@@ -1011,6 +1111,66 @@ function App() {
       <a className="floating-whatsapp" href={`https://wa.me/${customerServiceWhatsapp}?text=Halo%20HM%20MOTOR%2C%20saya%20ingin%20bertanya%20tentang%20layanan%20servis.`} target="_blank" rel="noreferrer" aria-label="Chat WhatsApp">
         <MessageCircle size={24} />
       </a>
+
+      {(() => {
+        const service = findService(serviceDetailId)
+        if (!service) return null
+        return (
+          <div className="service-detail-backdrop" role="presentation" onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeServiceDetail()
+          }}>
+            <article
+              className="service-detail-page"
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Detail layanan ${service.title}`}
+              onKeyDown={(event) => {
+                if (event.key !== 'Tab') return
+                const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button, a[href], [tabindex]:not([tabindex="-1"])'))
+                  .filter((element) => !element.hasAttribute('disabled'))
+                if (focusable.length === 0) return
+                const first = focusable[0]
+                const last = focusable[focusable.length - 1]
+                if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+                else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+              }}
+            >
+              <button ref={serviceDetailCloseRef} className="modal-close service-detail-close" onClick={closeServiceDetail} aria-label="Tutup detail layanan"><X /></button>
+              <header className="service-detail-hero">
+                <div className="section-label">Layanan HM MOTOR</div>
+                <h1>{service.title}</h1>
+                <p>{service.longDescription}</p>
+                <span className="service-detail-art" aria-hidden="true"><ServiceIcon part={service.part} size={72} /></span>
+              </header>
+              <div className="service-detail-grid">
+                <section>
+                  <h2>Masalah yang ditangani</h2>
+                  <ul>{service.problems.map((item) => <li key={item}><Check size={16} /> {item}</li>)}</ul>
+                </section>
+                <section>
+                  <h2>Gejala umum</h2>
+                  <ul className="symptom">{service.symptoms.map((item) => <li key={item}><CircleGauge size={16} /> {item}</li>)}</ul>
+                </section>
+                <section>
+                  <h2>Manfaat</h2>
+                  <ul>{service.benefits.map((item) => <li key={item}><ShieldCheck size={16} /> {item}</li>)}</ul>
+                </section>
+                <section>
+                  <h2>Prosedur pengerjaan</h2>
+                  <ol className="service-detail-steps">{service.procedures.map((item, index) => <li key={item}><span>{String(index + 1).padStart(2, '0')}</span><p>{item}</p></li>)}</ol>
+                </section>
+              </div>
+              <p className="service-detail-note">Estimasi durasi dan biaya dikonfirmasi admin sebelum pengerjaan dimulai.</p>
+              <div className="service-detail-footer">
+                <button className="primary-button" onClick={() => bookServiceFromDetail(service.id)}>Booking layanan ini <ArrowRight size={17} /></button>
+                <a className="secondary-button" href={`https://wa.me/${customerServiceWhatsapp}?text=${encodeURIComponent(`Halo HM MOTOR, saya ingin bertanya tentang layanan ${service.title}.`)}`} target="_blank" rel="noreferrer">
+                  <MessageCircle size={17} /> Tanya admin
+                </a>
+              </div>
+            </article>
+          </div>
+        )
+      })()}
 
       {bookingOpen && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {

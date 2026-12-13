@@ -26,6 +26,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -288,7 +289,7 @@ internal fun CustomerSupportChat(
                     enabled = conversation != null && !loading && !sending && messageText.isNotBlank(),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 15.dp)
                 ) {
-                    if (sending) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                    if (sending) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                     else Text("Kirim")
                 }
             }
@@ -434,7 +435,7 @@ internal fun AdminSupportInbox(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
                 )
                 Button(onClick = onSendMessage, enabled = !sending && messageText.isNotBlank()) {
-                    if (sending) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                    if (sending) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                     else Text("Kirim")
                 }
             }

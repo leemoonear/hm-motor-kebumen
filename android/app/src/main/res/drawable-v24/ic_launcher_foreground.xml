@@ -6,12 +6,12 @@
     <path
         android:fillColor="#00000000"
         android:pathData="M54,25a29,29 0,1 0,0.01 0"
-        android:strokeColor="#E8392C"
+        android:strokeColor="#C5E1AD"
         android:strokeWidth="4.5" />
     <path
         android:fillColor="#00000000"
         android:pathData="M54,20v5M54,83v5M20,54h5M83,54h5M30,30l4,4M74,74l4,4M78,30l-4,4M34,74l-4,4"
-        android:strokeColor="#E8392C"
+        android:strokeColor="#C5E1AD"
         android:strokeLineCap="round"
         android:strokeWidth="4" />
     <group
@@ -19,19 +19,19 @@
         android:pivotY="54"
         android:rotation="-45">
         <path
-            android:fillColor="#F7F5F0"
+            android:fillColor="#F1F5EF"
             android:pathData="M54,36.8a5.1,5.1 0,0 1,5.1 5.1v45.4a5.1,5.1 0,0 1,-5.1 5.1,5.1 5.1 0,0 1,-5.1 -5.1V41.9a5.1,5.1 0,0 1,5.1 -5.1z" />
         <path
-            android:fillColor="#F7F5F0"
+            android:fillColor="#F1F5EF"
             android:pathData="M54,71.6a9.3,9.3 0,1 0,0.01 0" />
         <path
-            android:fillColor="#17191D"
+            android:fillColor="#061D18"
             android:pathData="M54,77.1a3.8,3.8 0,1 0,0.01 0" />
         <path
-            android:fillColor="#E8392C"
+            android:fillColor="#C5E1AD"
             android:pathData="M54,79.2a1.7,1.7 0,1 0,0.01 0" />
         <path
-            android:fillColor="#F7F5F0"
+            android:fillColor="#F1F5EF"
             android:pathData="M44.7,40.3V21.9h6.1v10.6h6.6V21.9h5.9v18.4z" />
     </group>
 </vector>

@@ -106,6 +106,7 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.absoluteValue
 import com.hmmotor.app.designsystem.BrandRed
+import com.hmmotor.app.designsystem.DangerTint
 import com.hmmotor.app.designsystem.DeepRed
 import com.hmmotor.app.designsystem.HmEmptyState
 import com.hmmotor.app.designsystem.HmErrorState
@@ -956,13 +957,13 @@ private fun AdminLoginScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (error.isNotBlank()) Text(error, color = Color(0xFFFF9B8E), fontSize = 13.sp)
+                if (error.isNotBlank()) Text(error, color = DangerTint, fontSize = 13.sp)
                 Button(
                     onClick = onSubmit,
                     enabled = !busy && email.isNotBlank() && password.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                     else Text("Masuk ke admin")
                     }
                 }
@@ -1262,7 +1263,7 @@ private fun AdminDashboard(
                     if (dataLoading) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     } else {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Segarkan data", tint = BrandRed)
+                        Icon(Icons.Filled.Refresh, contentDescription = localizedUiText("Segarkan data"), tint = BrandRed)
                     }
                 }
                 TextButton(onClick = { profileDialogOpen = true }) {
@@ -2006,7 +2007,7 @@ private fun AdminBillingProposalForm(
                 enabled = !busy && bookings.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                 else Text("Kirim penawaran ke customer")
             }
         }
@@ -2158,7 +2159,7 @@ private fun AdminBillingProposalCard(
                     (proposal.customerPaymentStatus == "unpaid" || proposal.adminPaymentStatus in setOf("paid", "unpaid")))
             ) {
                 Button(onClick = onIssueInvoice, enabled = !issuing, modifier = Modifier.fillMaxWidth()) {
-                    if (issuing) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                    if (issuing) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                     else Text(
                         when {
                             proposal.paymentStatus == "verified" ->
@@ -2256,10 +2257,10 @@ private fun AdminStaffManagementCard(
                 enabled = !busy && email.contains("@"),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                 else Text("Undang staf")
             }
-            HorizontalDivider(color = Color(0xFF2A303B))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text("AKUN TERDAFTAR · ${staffMembers.size}", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             if (staffMembers.isEmpty()) {
                 Text("Belum ada akun staf.", color = Muted, fontSize = 12.sp)
@@ -2308,7 +2309,7 @@ private fun AdminHistoryArchiveCard(
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                 else Text("Arsipkan riwayat selesai")
             }
             OutlinedButton(
@@ -2319,7 +2320,7 @@ private fun AdminHistoryArchiveCard(
                 Text("Pulihkan semua arsip")
             }
             if (notice.isNotBlank()) Text(notice, color = Muted, fontSize = 12.sp)
-            if (error.isNotBlank()) Text(error, color = Color(0xFFFF9B8E), fontSize = 12.sp)
+            if (error.isNotBlank()) Text(error, color = DangerTint, fontSize = 12.sp)
         }
     }
 
@@ -2553,7 +2554,7 @@ private fun AdminPaymentSettingsForm(
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                 else Text("Simpan & tampilkan ke customer")
             }
         }
@@ -2621,7 +2622,7 @@ private fun AdminProfileDialog(
         },
         confirmButton = {
             Button(onClick = onSave, enabled = !busy && !profile?.fullName.isNullOrBlank()) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                 else Text("Simpan profil")
             }
         },
@@ -2859,7 +2860,7 @@ private fun AdminAiAgentPanel(
                                 enabled = !saving && !loading && loaded,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                if (saving) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                                if (saving) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                                 else Text("Simpan")
                             }
                             OutlinedButton(
@@ -2973,7 +2974,7 @@ private fun AdminDailyFinancialReport(
                 }
             }
             if (error.isNotBlank()) {
-                Text(error, color = Color(0xFFFF9B8E), fontSize = 12.sp)
+                Text(error, color = DangerTint, fontSize = 12.sp)
             } else if (loading) {
                 Text("Memuat laporan keuangan...", color = Muted, fontSize = 12.sp)
             } else {
@@ -3224,7 +3225,7 @@ private fun AdminInvoiceForm(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            if (validationError.isNotBlank()) Text(validationError, color = Color(0xFFFF9B8E), fontSize = 12.sp)
+            if (validationError.isNotBlank()) Text(validationError, color = DangerTint, fontSize = 12.sp)
             Button(
                 onClick = {
                     val alreadyReceived = receivedAmount.toDoubleOrNull()
@@ -3275,7 +3276,7 @@ private fun AdminInvoiceForm(
                 enabled = !busy && bookings.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                 else Text("Terbitkan invoice")
             }
         }
@@ -3362,7 +3363,7 @@ private fun AdminPaymentProofCard(
                     enabled = !busy,
                     modifier = Modifier.weight(1f)
                 ) {
-                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                     else Text("Setujui")
                 }
                 OutlinedButton(
@@ -3456,7 +3457,7 @@ private fun AdminPaymentForm(
                     Text(if (receiptUri == null) "Pilih bukti pembayaran (opsional)" else "Bukti pembayaran dipilih")
                 }
                 Text("Format JPG, PNG, atau PDF; maksimal 5 MB.", color = Muted, fontSize = 11.sp)
-                if (validationError.isNotBlank()) Text(validationError, color = Color(0xFFFF9B8E), fontSize = 12.sp)
+                if (validationError.isNotBlank()) Text(validationError, color = DangerTint, fontSize = 12.sp)
                 Button(
                     onClick = {
                         val received = amount.toLongOrNull()
@@ -3487,7 +3488,7 @@ private fun AdminPaymentForm(
                     enabled = !busy && openInvoices.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                     else Text("Simpan pembayaran")
                 }
             }
@@ -3526,7 +3527,7 @@ private fun AdminPaymentCard(
                 }
                 if (canVoid) {
                     TextButton(onClick = { confirmVoid = true }, enabled = !busy) {
-                        Text(if (busy) "Memproses..." else "Hapus dari riwayat", color = Color(0xFFFF9B8E), fontSize = 11.sp)
+                        Text(if (busy) "Memproses..." else "Hapus dari riwayat", color = DangerTint, fontSize = 11.sp)
                     }
                 }
                 payment.receiptObjectPath?.let { path ->
@@ -3624,7 +3625,7 @@ private fun AdminExpenseForm(
             )
             NativeDropdown("Metode pembayaran", method, methods) { method = it }
             OutlinedTextField(reference, { reference = it.take(160) }, label = { Text("Referensi (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            if (validationError.isNotBlank()) Text(validationError, color = Color(0xFFFF9B8E), fontSize = 12.sp)
+            if (validationError.isNotBlank()) Text(validationError, color = DangerTint, fontSize = 12.sp)
             Button(
                 onClick = {
                     val parsedAmount = amount.toLongOrNull()
@@ -3655,7 +3656,7 @@ private fun AdminExpenseForm(
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                 else Text("Simpan pengeluaran")
             }
         }
@@ -3732,7 +3733,7 @@ private fun AdminInventoryForms(
                     },
                     enabled = !busy && supplierName.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
-                ) { if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp) else Text("Simpan pemasok") }
+                ) { if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp) else Text("Simpan pemasok") }
             }
         }
 
@@ -3772,7 +3773,7 @@ private fun AdminInventoryForms(
                     supplierId,
                     listOf("" to "Belum ditentukan") + suppliers.map { it.id to it.name }
                 ) { supplierId = it }
-                if (validationError.isNotBlank()) Text(validationError, color = Color(0xFFFF9B8E), fontSize = 12.sp)
+                if (validationError.isNotBlank()) Text(validationError, color = DangerTint, fontSize = 12.sp)
                 Button(
                     onClick = {
                         val minimum = reorderPoint.toDoubleOrNull()
@@ -3804,7 +3805,7 @@ private fun AdminInventoryForms(
                     },
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth()
-                ) { if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp) else Text("Simpan barang") }
+                ) { if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp) else Text("Simpan barang") }
             }
         }
 
@@ -3830,7 +3831,7 @@ private fun AdminInventoryForms(
                     )
                     OutlinedTextField(reason, { reason = it.take(300) }, label = { Text("Alasan") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(reference, { reference = it.take(160) }, label = { Text("Referensi (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    if (validationError.isNotBlank()) Text(validationError, color = Color(0xFFFF9B8E), fontSize = 12.sp)
+                    if (validationError.isNotBlank()) Text(validationError, color = DangerTint, fontSize = 12.sp)
                     Button(
                         onClick = {
                             val parsed = quantity.toDoubleOrNull()
@@ -3856,7 +3857,7 @@ private fun AdminInventoryForms(
                         },
                         enabled = !busy && activeItems.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth()
-                    ) { if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp) else Text("Catat stok") }
+                    ) { if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp) else Text("Catat stok") }
                 }
             }
         }

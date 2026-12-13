@@ -64,48 +64,62 @@ private data class HmMotorPalette(
     val infoSurface: Color
 )
 
+private val HmAbyss = Color(0xFF061D18)
+private val HmForest = Color(0xFF0B2A22)
+private val HmEvergreen = Color(0xFF143A30)
+private val HmPale = Color(0xFFF1F5EF)
+private val HmAccent = Color(0xFFC5E1AD)
+private val HmHighlight = Color(0xFFD7EBC4)
+private val HmTextMuted = Color(0xFFA8B8AF)
+private val HmOnAccent = HmAbyss
+
 private val DarkHmMotorPalette = HmMotorPalette(
-    brandRed = Color(0xFFD8232A),
-    deepRed = Color(0xFFFF8A78),
-    paleRed = Color(0xFF33211F),
-    ink = Color(0xFFF5F4F2),
-    muted = Color(0xFF9A9BA4),
-    page = Color(0xFF101115),
-    panel = Color(0xFF191A20),
-    panelSoft = Color(0xFF202127),
-    success = Color(0xFF7CE2A5),
-    successSurface = Color(0xFF1D392A),
+    brandRed = HmAccent,
+    deepRed = HmPale,
+    // Dark "pale" surface must stay dark so pale Ink/DeepRed text and the
+    // Accent brand foreground remain readable on it (was HmHighlight ~1.15:1).
+    paleRed = HmEvergreen,
+    ink = HmPale,
+    muted = HmTextMuted,
+    page = HmAbyss,
+    panel = HmEvergreen,
+    panelSoft = HmForest,
+    success = HmAccent,
+    successSurface = HmEvergreen,
     warning = Color(0xFFFFD083),
     warningSurface = Color(0xFF49350E),
     danger = Color(0xFFFF8A80),
     dangerSurface = Color(0xFF4A2523),
-    info = Color(0xFFA9C7FF),
-    infoSurface = Color(0xFF1E2E4A)
+    info = HmPale,
+    infoSurface = HmForest
 )
 
 private val LightHmMotorPalette = HmMotorPalette(
-    brandRed = Color(0xFFD8232A),
-    deepRed = Color(0xFFB63C34),
-    paleRed = Color(0xFFFCE8E5),
-    ink = Color(0xFF202126),
-    muted = Color(0xFF666971),
-    page = Color(0xFFF4F3EF),
+    // Foreground brand colour in light theme: Evergreen is 12.5:1 on white,
+    // whereas the pale Accent was ~1.4:1 as text/icons on light surfaces.
+    brandRed = HmEvergreen,
+    deepRed = HmEvergreen,
+    paleRed = HmPale,
+    ink = HmForest,
+    muted = Color(0xFF5E6E66),
+    page = HmPale,
     panel = Color(0xFFFFFFFF),
-    panelSoft = Color(0xFFEDECE8),
-    success = Color(0xFF146C43),
-    successSurface = Color(0xFFE2F3EA),
+    panelSoft = Color(0xFFE8EFE4),
+    success = HmEvergreen,
+    successSurface = HmPale,
     warning = Color(0xFF8A4F00),
     warningSurface = Color(0xFFFFF0D5),
     danger = Color(0xFFB3261E),
     dangerSurface = Color(0xFFFCE8E6),
-    info = Color(0xFF1750A4),
-    infoSurface = Color(0xFFE7F0FD)
+    info = HmForest,
+    infoSurface = HmPale
 )
 
 private val LocalHmMotorPalette = staticCompositionLocalOf { DarkHmMotorPalette }
 private val LocalHmMotionEnabled = staticCompositionLocalOf { true }
 
 internal val BrandRed: Color @Composable get() = LocalHmMotorPalette.current.brandRed
+internal val BrandHighlight: Color @Composable get() = HmHighlight
 internal val DeepRed: Color @Composable get() = LocalHmMotorPalette.current.deepRed
 internal val PaleRed: Color @Composable get() = LocalHmMotorPalette.current.paleRed
 internal val Ink: Color @Composable get() = LocalHmMotorPalette.current.ink
@@ -113,6 +127,10 @@ internal val Muted: Color @Composable get() = LocalHmMotorPalette.current.muted
 internal val Page: Color @Composable get() = LocalHmMotorPalette.current.page
 internal val Panel: Color @Composable get() = LocalHmMotorPalette.current.panel
 internal val PanelSoft: Color @Composable get() = LocalHmMotorPalette.current.panelSoft
+internal val SuccessTint: Color @Composable get() = LocalHmMotorPalette.current.success
+internal val SuccessSurface: Color @Composable get() = LocalHmMotorPalette.current.successSurface
+internal val DangerTint: Color @Composable get() = LocalHmMotorPalette.current.danger
+internal val WarningTint: Color @Composable get() = LocalHmMotorPalette.current.warning
 internal val HmMotionEnabled: Boolean @Composable get() = LocalHmMotionEnabled.current
 
 private val LocalStatusColors = staticCompositionLocalOf {
@@ -158,8 +176,9 @@ internal fun HmMotorTheme(
     val colorScheme: ColorScheme = if (isDark) {
         darkColorScheme(
             primary = palette.brandRed,
-            onPrimary = Color.White,
+            onPrimary = HmOnAccent,
             secondary = palette.deepRed,
+            onSecondary = HmOnAccent,
             background = palette.page,
             onBackground = palette.ink,
             surface = palette.panel,
@@ -167,17 +186,18 @@ internal fun HmMotorTheme(
             surfaceVariant = palette.panelSoft,
             onSurfaceVariant = palette.muted,
             primaryContainer = palette.paleRed,
-            onPrimaryContainer = Color(0xFFFFD3CB),
+            onPrimaryContainer = HmPale,
             error = palette.danger,
-            onError = Color(0xFF38110E),
-            outline = Color(0xFF3A3B42),
-            outlineVariant = Color(0xFF2C2D34)
+            onError = HmAbyss,
+            outline = HmTextMuted,
+            outlineVariant = HmEvergreen
         )
     } else {
         lightColorScheme(
             primary = palette.brandRed,
-            onPrimary = Color.White,
+            onPrimary = HmPale,
             secondary = palette.deepRed,
+            onSecondary = HmPale,
             background = palette.page,
             onBackground = palette.ink,
             surface = palette.panel,
@@ -185,11 +205,11 @@ internal fun HmMotorTheme(
             surfaceVariant = palette.panelSoft,
             onSurfaceVariant = palette.muted,
             primaryContainer = palette.paleRed,
-            onPrimaryContainer = Color(0xFF64211D),
+            onPrimaryContainer = palette.ink,
             error = palette.danger,
             onError = Color.White,
-            outline = Color(0xFFB9B8B3),
-            outlineVariant = Color(0xFFD7D6D1)
+            outline = HmEvergreen.copy(alpha = .45f),
+            outlineVariant = HmEvergreen.copy(alpha = .18f)
         )
     }
 
@@ -337,7 +357,9 @@ internal fun HmPrimaryButton(
             CircularProgressIndicator(
                 modifier = Modifier.size(18.dp),
                 strokeWidth = 2.dp,
-                color = MaterialTheme.colorScheme.onPrimary
+                // Button is disabled while loading, so onPrimary sits on the
+                // disabled container; primary stays visible in both themes.
+                color = MaterialTheme.colorScheme.primary
             )
         } else {
             Text(text)

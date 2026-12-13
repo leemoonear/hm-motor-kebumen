@@ -250,3 +250,66 @@ Some screens already provide explicit loading indicators, empty cards, errors, a
 - Deployed to the selected Cloudflare account's `hm-motor-kebumen-app` production project at `https://hm-motor-kebumen-app-3hh.pages.dev` (deployment `1efeafd5-2fa1-42e6-8ab1-20c4e223c04a`). `/`, `/admin`, and `/app` return HTTP 200.
 - The existing HM MOTOR QRIS object was connected to `payment_settings`, and QRIS was enabled. A live browser check confirms the image renders on the public homepage.
 - Uploading a replacement QRIS with an authenticated production staff session has not yet been exercised. The upload path is deployed and the required Storage insert policy is active; a physical Android device is also still unavailable for runtime testing.
+
+### Web customer portal and admin dashboard parity review
+
+Implemented and verified by source review, type-check, lint, and production build:
+
+- Shared service catalog (`src/lib/services.ts`) drives both the public landing page and the customer portal. Service cards open a dedicated detail view; the detail CTA preselects the service and keeps it selected through date/time selection.
+- Customer web support chat (customer ↔ admin) via `support_conversations`/`support_messages` with polling, plus the existing AI/FAQ assistant preserved and switchable. Admin web support inbox added to `AdminApp`.
+- Chat bubble contrast follows the required spec (incoming dark green/light text, outgoing light green/dark text) with readable timestamps.
+- Web palette tokens aligned to `#061D18`, `#143A30`, `#C5E1AD`, `#09251D`, `#F1F5EF`, `#A8B8AF` in both `index.css` and `mobile-app.css`, including previously overriding legacy values.
+- Customer portal login now exposes a working "Lupa password?" action using Supabase `resetPasswordForEmail`; the landing page already handles the `PASSWORD_RECOVERY` event and password update.
+- File-picker history guard hardened: 10-second guard window, guard cleared on picker change/popstate, payment-proof draft removal action added.
+- Android Compose palette and `colors.xml` aligned to the same tokens; both customer and admin Kotlin flavors compile.
+
+Completed parity items:
+
+- Customer billing proposals (`billing_proposals`) are available in the web customer portal: proposals are listed in the account payments area with items, total, due date, payment method/instructions, QRIS, attachments and the customer's proof; customers can accept/decline, confirm unpaid, and upload a JPG/PNG/PDF proof (max 5 MB). Proposal data is refreshed on focus/visibility and by a 15-second visible-tab poll because the table is not in the `supabase_realtime` publication.
+- Admin billing-proposal management is available in the web AdminApp: create a proposal with an optional attachment, review pending proof, confirm paid/unpaid, and issue the official invoice through the existing RPCs. The section is limited to finance staff roles.
+- Web admin navigation now covers Overview, Booking, Proposals, Customer chat, Finance, Stock, Staff and AI Agent, and highlights the active section while scrolling, matching the native tab set.
+- Inventory, expenses and reports already exist in `AdminApp.tsx`, along with staff management, customer support chat, payment settings and AI agent settings. The native admin app does not expose a separate customer directory or service-catalog editor, so none was invented for the web.
+- Web customer portal is responsive: phone/tablet keep the bottom tab bar, while screens from 1000 px use a labeled left navigation rail with a wider content column and a three-column service grid. No content or route behavior changes between layouts.
+- Native Android customer service cards now open a dedicated service detail screen with the same catalog data as web (description, problems, symptoms, benefits, procedures), a `Booking layanan ini` CTA that preselects the service, and a `Tanya admin` WhatsApp action. Back handling and the service detail translation strings were added; warning/success tints now come from the shared design tokens so both themes stay readable.
+- Deep links to customer portal screens (for example `#history`) now select the matching tab before falling back to the last stored screen.
+
+Validation notes:
+
+- `npx tsc -b`, `npm run lint` and `npm run build` pass; `dist` routes `/`, `/app.html` and `/admin.html` return HTTP 200 from a local static server.
+- Playwright chromium smoke and responsive suites pass: landing service cards/detail/booking preselection, browser back/forward overlay restore, five customer tabs with active states, deep-link tab activation, desktop rail vs. mobile/tablet bottom navigation, no horizontal overflow, chat quick prompts/replies/bubble colors, stable chat input, ID/EN nav labels, theme toggle, and admin login-gate translation. No console or page errors were recorded.
+- A full booking-wizard browser run passes: the detail CTA preselects the service, the vehicle step enables only after required fields are filled, calendar day and time slot selection work, the footer keeps the selected service through those steps, and stepping back preserves the selection.
+- Android `:app:compileCustomerDebugKotlin` and `:app:compileAdminDebugKotlin` pass after the native service detail screen and token changes; both customer/admin debug unit-test tasks also pass.
+
+Remaining intentional gaps:
+
+- Duration and pricing on service detail pages remain intentionally hidden because no verified business data exists; the page states the admin confirms both before work begins.
+- Support-chat attachments are not implemented because the schema has no attachment column; the native app is text-only as well.
+- Android runtime/device verification of the palette and picker changes remains outstanding (no ARM64 device/adb in this environment); compilation passes.
+- Live billing-proposal writes (create, accept/decline, proof upload, review, invoice issue) were not exercised against the production backend in this environment; they use the same RPCs/storage policies as the native app and pass type-check, lint and build only.
+
+These gaps require dedicated, testable follow-up work against the live backend and were not claimed as complete.
+
+## 10. Contrast, polling, and go-live follow-up (2026-12-13)
+
+A source-level review of the uncommitted parity change set found that the Forest palette remap broke legibility in both themes, and that support-chat polling and history guards had correctness defects. Fixed and verified by build/test in this environment:
+
+- **Android palette (`HmMotorDesignSystem.kt`):** light `brandRed` is now Evergreen `#143A30` (12.52:1 on white, was pale Accent at 1.42:1 as text/icons) with `onPrimary` Pale; dark `paleRed` is now Evergreen, so pale Ink/DeepRed text on it is 11.35:1 and Accent icons 8.79:1 (was Highlight at ~1.15:1, which made dark-theme chat bubbles, the booking code, and selected-service cards unreadable). Dark `onPrimaryContainer` now uses Pale to match the Evergreen container, and the dark text-field outline no longer matches the panel colour. The two `BrandHighlight` CTA buttons now use the theme primary container so their label keeps the `onPrimary` pairing in light theme.
+- **Android busy spinners:** all 24 sites converted to `onPrimary` in the previous change set now use `colorScheme.primary`, because the host button is disabled while busy and `onPrimary` sat on the disabled container at ~1.4–2.0:1.
+- **Android hardcoded colours:** error/notice text and the paid-invoice pill now use the shared `DangerTint`/`SuccessTint`/`SuccessSurface` tokens instead of fixed `#FF9B8E`/`#9CE0B3`/`#E7F6EC`/`#267A43`; the stray `#2A303B` divider uses `outlineVariant`.
+- **Android service detail:** navigation is keyed by the stable service `id` (matching web `src/lib/services.ts`) instead of the Indonesian title, booking from detail goes through the shared `navigate()` path, Home/detail scroll positions are saveable, and the refresh/calendar content descriptions go through `localizedUiText` (with a new EN entry for "Segarkan data").
+- **Web light theme (`index.css`):** landing service cards/section are now light surfaces in light theme (the unconditional Evergreen/Abyss rules put forest `--copy` text on dark cards at ~1.2:1). Admin support refresh/list icons and message timestamps get explicit light values.
+- **Web danger colour:** new `--hm-danger` tokens (`#FF9A8B` dark, `#B3261E` light = 6.54:1 on white) replace the repurposed `--red` (pale accent) for payment-file errors; the always-dark file dialog keeps literal dark-safe colours.
+- **Web mobile accent text:** service-detail headings/icons/step numbers and the chat sender label now use `--mobile-accent-text` (Evergreen in light) instead of the pale `--mobile-accent`; the symptom icon gold is overridden to a dark amber in light theme.
+- **Support chat polling (web):** timers no longer reset on parent re-renders (translator routed through a ref), polling pauses while the tab is hidden and refreshes on becoming visible, responses are sequenced by request token (switching conversations or sending cannot be overwritten by a stale poll), optimistic sends are de-duplicated, and auto-scroll only follows the thread when the reader is near the bottom or just sent a message. Customer reset on account change and admin stale-selection correction were also fixed.
+- **File-picker history guard:** the post-picker grace window is 2.5s instead of 10s (change/focus already signal that the picker closed), and the landing popstate guard now restores the service-detail overlay as well as booking/status/account.
+- **`?layanan=` preselection:** duplicate ids are de-duplicated, an already-consumed query value is not re-applied on every popstate (which reopened booking after Back), and URL sync preserves `history.state` so toggling services inside the booking modal no longer wipes its overlay marker.
+- **Deep links:** the customer portal now listens for `hashchange`, so `#history` also works when the hash changes in an already-mounted tab; stale service-detail state is cleared when navigating to a non-service screen.
+- **Billing proposals realtime:** removed the dead `postgres_changes` bindings for `billing_proposals` in web customer and admin (the table is not in the `supabase_realtime` publication — verified against migrations); refresh remains the 15s visible-tab poll plus focus/visibility refresh.
+- **Localization:** added the missing EN keys found by the review (`Segarkan`, `Segarkan data`, `Catatan admin`, the proposal rejection-note aria-label, both proposal placeholder examples, proof-draft errors) and a regex for the dynamic proposal-sent notice.
+- **Accessibility:** the landing service-detail dialog now receives initial focus, traps Tab within the dialog, and returns focus to the invoking card on close; admin sections share a `scroll-margin-top`; the admin support conversation list uses plain buttons with `aria-current` instead of listbox/option roles, and the chat threads no longer carry a whole-history `aria-live` region.
+
+Verified: `npm run lint`, `npx tsc -b`, `npm run build`, local `/`, `/app.html`, `/admin.html` HTTP 200; Android `:app:testCustomerDebugUnitTest`, `:app:testAdminDebugUnitTest`, `:app:lintCustomerDebug`, `:app:lintAdminDebug`, `:app:assembleCustomerRelease`, `:app:assembleAdminRelease` all pass. Release APKs were zipaligned and signed with the existing local debug certificate (signer SHA-256 `e0570da9…3eb4`, unchanged from the previous release APKs, so they install as updates) and copied to `HM-MOTOR-CUSTOMER-release.apk` / `HM-MOTOR-ADMIN-release.apk` in the project root; package ids remain `com.hmmotor.app` / `com.hmmotor.admin`.
+
+Deployed to Cloudflare Pages production (`hm-motor-kebumen-app`, production branch `master`): `/`, `/app`, `/admin` return HTTP 200 and the served asset hashes match the local `dist` build. Earlier `--branch` preview deployments are not the production alias; only the `master` deployment is.
+
+Still not verified: runtime behaviour on a physical Android device/emulator (none available for this ARM64 host), and live authenticated writes against production (proposal create/respond/proof upload, support-chat send/receive, avatar/QRIS uploads). The release APKs use the local debug certificate, not a Play production key.

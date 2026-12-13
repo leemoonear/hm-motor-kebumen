@@ -42,6 +42,8 @@
 - Removed duplicate HM MOTOR branding from the customer home hero and used distinct launcher labels for the customer and admin apps.
 - Hid fixed navigation/header controls while the keyboard is open to preserve form space, limited customer data loading to session changes, and made transient background chat-refresh failures non-intrusive.
 - Made document-provider permission persistence best-effort so an unsupported picker grant no longer blocks the selected file from being uploaded.
+- Customer service cards now open a dedicated service detail screen (description, problems, symptoms, benefits, procedures) with `Booking layanan ini` preselection and a `Tanya admin` WhatsApp action. Back handling returns to the home tab, and the screen reuses the same catalog content as web.
+- Added the service-detail strings to the English translation map and replaced hardcoded symptom/benefit tints with shared warning/success design tokens so both themes remain readable.
 
 ### Validation
 - Both debug flavors compiled, passed unit-test tasks, passed lint, and assembled after the latest keyboard, file-picker, and refresh fixes. Lint reported zero errors (41/43 warnings and 8 hints per flavor).
@@ -84,3 +86,56 @@
 - [ ] No clipped labels on narrow screens.
 - [ ] Edge-to-edge status/navigation bar behavior.
 - [ ] Reduced-motion behavior.
+
+## Web customer portal and admin dashboard
+
+### Shared service catalog and detail pages
+- Added `src/lib/services.ts` as the single service catalog shared by the landing page and customer portal (IDs, titles, descriptions, problems, symptoms, benefits, procedures, illustration kind).
+- Service cards on the landing page and portal now open a dedicated detail view instead of starting a booking immediately.
+- Detail views include the description, problems addressed, common symptoms, benefits, procedures, and a "Booking layanan ini" action that preselects the service and keeps it selected through date/time selection.
+- Duration and pricing are intentionally not displayed because the workshop has no published figures; the detail page states that the admin confirms both before work begins.
+- Landing and portal detail views support browser back/forward and Escape/backdrop closing.
+- Landing service cards and their detail hero now use a per-service icon from the shared catalog (engine, tune-up, oil, brakes, electrical, suspension) instead of one generic wrench illustration.
+
+### Chat
+- Added an authenticated customer-to-admin support conversation alongside the existing AI/FAQ assistant (`src/lib/support-chat.ts`, `src/CustomerSupportChat.tsx`).
+- Added an admin support inbox (`src/AdminSupportChat.tsx`) with conversation list, newest-message ordering, unread/reply indicator, thread, and reply composer.
+- Support threads poll for new messages while open so replies appear without reloading the page; the existing AI chat and WhatsApp fallback are unchanged.
+- Chat bubbles use the required contrast: incoming messages on dark green with light text, outgoing messages on light green with dark text, with readable timestamps.
+- The AI assistant thread keeps its content when switching between assistant and admin modes.
+
+### Design tokens and uploads
+- Consolidated the web palette on the HM MOTOR tokens (`#061D18`, `#143A30`, `#C5E1AD`, `#09251D`, `#F1F5EF`, `#A8B8AF`) in `index.css` and `mobile-app.css`, including light-theme overrides and the later `@media screen` token block that previously reverted to the legacy palette.
+- Preserved and verified the file-picker history guard, draft persistence, preview, validation, and retry behavior for profile avatars and payment proofs.
+- Added a working "Lupa password?" action to the customer portal login; the landing page already handles the recovery event and password update.
+
+### Responsive customer portal
+- Phone and tablet layouts keep the five-item bottom tab bar.
+- From 1000 px the customer portal shows a labeled left navigation rail (Beranda, Booking, Riwayat, Chat, Akun) beside a wider scrollable content column; the service grid expands to three columns and the brand/language/theme/refresh bar spans the top.
+- Deep links such as `#history` now select their tab before the last stored screen is restored, and browser back/forward still returns to the correct tab.
+
+### Validation performed
+- `npx tsc -b` passes.
+- `npm run lint` passes.
+- `npm run build` passes (Vite multi-entry: landing, customer portal, admin).
+- Playwright chromium suites pass for landing service cards/detail/booking preselection, a full booking wizard (vehicle validation, calendar/time selection, selection preserved through and after those steps), browser back/forward overlay restore, customer tabs and active states, deep links, desktop rail vs. mobile/tablet bottom navigation with no horizontal overflow, chat quick prompts/replies/bubble colors, stable chat input, language switching, theme toggle, and admin login-gate translation. No console or page errors were recorded.
+- Android Kotlin compilation passes for both flavors (`:app:compileCustomerDebugKotlin`, `:app:compileAdminDebugKotlin`) after aligning the Compose palette and Android resources with the same tokens and adding the native service detail screen.
+- No production database, device, or live-browser verification was performed in this change; support chat polling uses the existing `support_conversations`/`support_messages` schema and RLS policies without schema changes.
+
+### Billing proposals (customer and admin)
+- Added customer billing-proposal support to the portal: proposals render with items, total, due date, payment method/instructions, QRIS image, attachments and proof; customers can accept/decline, confirm unpaid, and submit a JPG/PNG/PDF proof (max 5 MB) through `respond_to_billing_proposal`, `confirm_billing_proposal_unpaid` and `submit_billing_proposal_proof`.
+- Added admin billing-proposal management: create proposals with an optional JPG/PNG/PDF attachment (`create_billing_proposal_with_attachments`), review pending proof (`review_billing_proposal_payment`), confirm paid/unpaid (`admin_set_billing_proposal_payment_status`) and issue the official invoice (`issue_invoice_from_billing_proposal`).
+- Proposal proof objects follow the required `customerId/proposalId/uuid.ext` path in the `payment-proofs` bucket; admin attachments follow `adminId/uuid.ext` in `billing-attachments`. Failed RPCs after upload trigger best-effort object cleanup.
+- Proposal reads use focus/visibility refresh plus a 15-second poll while the tab is visible, because `billing_proposals` is not in the `supabase_realtime` publication. This keeps customer and admin views in sync without a schema change.
+- Live backend writes for these proposal flows remain unverified in this environment; type-check, lint and production build pass.
+
+## Contrast, polling, and go-live follow-up (2026-12-13)
+
+- Fixed light-theme landing service cards (dark text on unconditional Evergreen/Abyss surfaces) with explicit light surfaces, and gave payment errors a real danger token (`--hm-danger`: `#FF9A8B` dark / `#B3261E` light) instead of the repurposed pale `--red`.
+- Android: light brand foreground is now Evergreen and dark `PaleRed` surfaces are Evergreen, restoring readable text/icons/chat bubbles in both themes; busy spinners use the theme primary so they stay visible on disabled buttons; hardcoded error/notice/pill colours now use shared status tokens; service detail is keyed by stable service id and Home/detail scroll survives rotation/back.
+- Support chat (web): polling no longer resets on parent re-renders, pauses in hidden tabs, sequences responses so stale polls cannot overwrite newer threads or just-sent messages, and only auto-scrolls when the reader is near the bottom.
+- History guards: post-file-picker grace is 2.5s (was 10s of swallowed Back presses); `?layanan=` values are de-duplicated and not re-applied after consumption; `#history`-style hash deep links now work in an already-mounted tab via `hashchange`.
+- Removed dead `billing_proposals` realtime bindings (table is not in the realtime publication); the 15s visible-tab poll remains the proposal refresh mechanism.
+- Added missing EN localization keys (refresh labels, admin note, proposal placeholders/aria-label, proof-draft errors, dynamic proposal-sent notice) and the Android `Segarkan data` entry; calendar/refresh content descriptions are localized.
+- Landing service-detail dialog traps Tab, takes initial focus, and returns focus on close; admin sections share scroll-margin.
+- Validation: `npm run lint`, `npx tsc -b`, `npm run build`, Android unit tests + lint (both flavors, debug) and release assembly (both flavors) pass. Web deployed to Cloudflare Pages production (`master` branch deployment; `/`, `/app`, `/admin` HTTP 200 with asset hashes matching `dist`). Release APKs (debug-certificate signed, unchanged signer) are in the project root as `HM-MOTOR-CUSTOMER-release.apk` and `HM-MOTOR-ADMIN-release.apk`. Physical-device runtime and live authenticated backend writes remain unverified.

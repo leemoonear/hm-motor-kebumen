@@ -52,6 +52,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -60,6 +61,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
@@ -152,6 +154,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import com.hmmotor.app.designsystem.BrandRed
+import com.hmmotor.app.designsystem.DangerTint
 import com.hmmotor.app.designsystem.DeepRed
 import com.hmmotor.app.designsystem.HmEmptyState
 import com.hmmotor.app.designsystem.HmMotorTheme
@@ -163,6 +166,9 @@ import com.hmmotor.app.designsystem.Page
 import com.hmmotor.app.designsystem.PaleRed
 import com.hmmotor.app.designsystem.Panel
 import com.hmmotor.app.designsystem.PanelSoft
+import com.hmmotor.app.designsystem.SuccessSurface
+import com.hmmotor.app.designsystem.SuccessTint
+import com.hmmotor.app.designsystem.WarningTint
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -207,15 +213,211 @@ private fun CustomerNavigationRail(selectedTab: CustomerTab, onSelect: (Customer
     }
 }
 
-private data class ServiceOption(val title: String, val note: String, val icon: ImageVector)
+private data class ServiceOption(
+    val id: String,
+    val title: String,
+    val note: String,
+    val icon: ImageVector,
+    val longDescription: String,
+    val problems: List<String>,
+    val symptoms: List<String>,
+    val benefits: List<String>,
+    val procedures: List<String>
+)
 
 private val serviceOptions = listOf(
-    ServiceOption("Servis Mesin", "Diagnosa dan perbaikan mesin", Icons.Filled.CarRepair),
-    ServiceOption("Ganti Oli", "Perawatan berkala", Icons.Filled.OilBarrel),
-    ServiceOption("Rem & Transmisi", "Pengereman dan perpindahan gigi", Icons.Filled.SettingsSuggest),
-    ServiceOption("Tune Up", "Penyetelan performa", Icons.Filled.Speed),
-    ServiceOption("Kelistrikan", "Aki dan sistem listrik", Icons.Filled.ElectricalServices),
-    ServiceOption("Kaki-kaki", "Suspensi dan roda", Icons.Filled.TireRepair)
+    ServiceOption(
+        id = "servis-mesin",
+        title = "Servis Mesin",
+        note = "Performa prima",
+        icon = Icons.Filled.CarRepair,
+        longDescription = "Pemeriksaan menyeluruh pada sistem mesin untuk menemukan sumber keluhan, lalu perbaikan disesuaikan dengan hasil diagnosa dan persetujuan Anda.",
+        problems = listOf(
+            "Mesin sulit menyala atau starter bekerja berat",
+            "Tenaga mesin menurun dan akselerasi lemah",
+            "Suara mesin kasar, bergetar, atau tidak stabil",
+            "Konsumsi bahan bakar meningkat tanpa sebab jelas",
+        ),
+        symptoms = listOf(
+            "Lampu indikator mesin menyala",
+            "Asap knalpot berwarna tidak normal",
+            "Mesin sering mati saat berhenti",
+            "Getaran terasa di kabin saat idle",
+        ),
+        benefits = listOf(
+            "Diagnosa terarah sebelum penggantian part",
+            "Performa dan respons mesin kembali normal",
+            "Pemakaian bahan bakar lebih terkendali",
+            "Temuan dan tindakan dijelaskan lebih dulu",
+        ),
+        procedures = listOf(
+            "Konsultasi keluhan dan riwayat perawatan",
+            "Pemeriksaan mesin dan sistem pendukung",
+            "Penjelasan temuan serta estimasi pekerjaan",
+            "Perbaikan dan penyetelan sesuai persetujuan",
+            "Uji jalan dan pengecekan akhir",
+        ),
+    ),
+    ServiceOption(
+        id = "tune-up",
+        title = "Tune Up",
+        note = "Lebih responsif",
+        icon = Icons.Filled.Speed,
+        longDescription = "Tune up mengembalikan kenyamanan dan respons kendaraan melalui pemeriksaan komponen pembakaran, filter, cairan, dan penyetelan dasar.",
+        problems = listOf(
+            "Kendaraan terasa lambat merespons gas",
+            "Mesin bergetar atau berjalan tidak halus",
+            "Konsumsi bahan bakar naik",
+            "Perawatan berkala sudah waktunya dilakukan",
+        ),
+        symptoms = listOf(
+            "Tarikan kendaraan terasa berat",
+            "Mesin idle tidak stabil",
+            "Sulit menyalakan mesin saat dingin",
+            "Getaran terasa saat berakselerasi",
+        ),
+        benefits = listOf(
+            "Respons gas lebih baik",
+            "Mesin bekerja lebih halus",
+            "Perawatan berkala tercatat rapi",
+            "Komponen bermasalah ditemukan lebih awal",
+        ),
+        procedures = listOf(
+            "Pemeriksaan kondisi mesin dan komponen tune up",
+            "Pengecekan filter, busi, dan cairan",
+            "Penyetelan dasar sesuai kondisi kendaraan",
+            "Uji jalan singkat",
+            "Ringkasan pekerjaan dan saran perawatan",
+        ),
+    ),
+    ServiceOption(
+        id = "ganti-oli",
+        title = "Ganti Oli",
+        note = "Perawatan rutin",
+        icon = Icons.Filled.OilBarrel,
+        longDescription = "Penggantian oli dan filter oli sesuai kebutuhan kendaraan, dengan pengecekan kebocoran dan level cairan agar mesin terlindungi.",
+        problems = listOf(
+            "Jadwal ganti oli sudah terlewati",
+            "Oli mesin terlihat gelap atau berkurang",
+            "Mesin terasa lebih kasar saat bekerja",
+            "Ingin perawatan rutin sebelum perjalanan jauh",
+        ),
+        symptoms = listOf(
+            "Lampu oli menyala saat idle",
+            "Suara mesin lebih kasar dari biasanya",
+            "Ada tetesan oli di area parkir",
+            "Oli terasa encer atau berbau tidak normal",
+        ),
+        benefits = listOf(
+            "Mesin terlindungi dari keausan",
+            "Sirkulasi pelumasan tetap optimal",
+            "Kebocoran dapat ditemukan lebih awal",
+            "Riwayat perawatan rutin lebih tertata",
+        ),
+        procedures = listOf(
+            "Pengecekan level dan kondisi oli",
+            "Penggantian oli dan filter oli",
+            "Pemeriksaan kebocoran dan baut pembuangan",
+            "Pengecekan level cairan pendukung",
+            "Uji mesin dan pengecekan akhir",
+        ),
+    ),
+    ServiceOption(
+        id = "rem-transmisi",
+        title = "Rem & Transmisi",
+        note = "Aman di jalan",
+        icon = Icons.Filled.SettingsSuggest,
+        longDescription = "Pemeriksaan rem dan transmisi untuk memastikan kendaraan berhenti dengan aman dan perpindahan gigi bekerja halus.",
+        problems = listOf(
+            "Rem berbunyi atau terasa bergetar",
+            "Jarak pengereman terasa memanjang",
+            "Perpindahan gigi tidak halus",
+            "Kendaraan sulit masuk gigi tertentu",
+        ),
+        symptoms = listOf(
+            "Pedal rem terasa dalam atau kenyal",
+            "Getaran saat mengerem",
+            "Suara mendesis atau berdecit",
+            "Putaran mesin naik tanpa percepatan",
+        ),
+        benefits = listOf(
+            "Pengereman lebih aman dan konsisten",
+            "Perpindahan gigi lebih halus",
+            "Keausan komponen terpantau",
+            "Risiko masalah lebih besar dicegah",
+        ),
+        procedures = listOf(
+            "Pemeriksaan sistem rem dan kondisinya",
+            "Pengecekan transmisi dan perpindahan gigi",
+            "Penjelasan temuan dan rekomendasi",
+            "Perbaikan atau penggantian sesuai persetujuan",
+            "Uji jalan dan pengecekan keamanan",
+        ),
+    ),
+    ServiceOption(
+        id = "kelistrikan",
+        title = "Kelistrikan",
+        note = "Diagnosa akurat",
+        icon = Icons.Filled.ElectricalServices,
+        longDescription = "Diagnosa sistem kelistrikan kendaraan, termasuk aki, pengisian, starter, dan komponen elektrik yang memengaruhi keandalan kendaraan.",
+        problems = listOf(
+            "Kendaraan sulit atau tidak mau menyala",
+            "Lampu dan komponen listrik tidak berfungsi",
+            "Aki cepat habis atau lemah",
+            "Indikator kelistrikan menyala tidak wajar",
+        ),
+        symptoms = listOf(
+            "Starter hanya berbunyi klik",
+            "Lampu meredup saat mesin idle",
+            "Aki perlu jump start berulang",
+            "Sekring sering putus",
+        ),
+        benefits = listOf(
+            "Sumber gangguan listrik ditemukan lebih tepat",
+            "Sistem pengisian diperiksa menyeluruh",
+            "Risiko mogok berkurang",
+            "Perbaikan tidak sekadar menebak",
+        ),
+        procedures = listOf(
+            "Wawancara gejala dan riwayat kelistrikan",
+            "Pemeriksaan aki, pengisian, dan starter",
+            "Pengukuran dan penelusuran rangkaian",
+            "Perbaikan atau penggantian sesuai persetujuan",
+            "Pengecekan fungsi kelistrikan akhir",
+        ),
+    ),
+    ServiceOption(
+        id = "kaki-kaki",
+        title = "Kaki-kaki",
+        note = "Berkendara nyaman",
+        icon = Icons.Filled.TireRepair,
+        longDescription = "Pemeriksaan kaki-kaki kendaraan untuk mengatasi bunyi, getaran, dan ketidakstabilan dengan tindakan yang sesuai kondisi komponen.",
+        problems = listOf(
+            "Bunyi dari area roda atau suspensi",
+            "Kendaraan terasa tidak stabil",
+            "Setir bergetar atau berbelok tidak lurus",
+            "Bannya aus tidak merata",
+        ),
+        symptoms = listOf(
+            "Bunyi saat melewati jalan bergelombang",
+            "Getaran di setir atau kabin",
+            "Kendaraan memantul berlebihan",
+            "Ban depan terkikis di sisi tertentu",
+        ),
+        benefits = listOf(
+            "Berkendara lebih nyaman dan stabil",
+            "Bunyi dan getaran berkurang",
+            "Keausan ban lebih merata",
+            "Komponen paling bermasalah diprioritaskan",
+        ),
+        procedures = listOf(
+            "Pemeriksaan suspensi, roda, dan lengan kaki-kaki",
+            "Pengecekan kemudi dan kestabilan kendaraan",
+            "Penjelasan temuan dan prioritas perbaikan",
+            "Perbaikan atau penggantian sesuai persetujuan",
+            "Uji jalan dan pengecekan akhir",
+        ),
+    ),
 )
 private val carWheelCenters = listOf(101f, 258f)
 
@@ -302,6 +504,7 @@ fun HmMotorNativeApp(activity: Activity) {
             } ?: CustomerTab.HOME
         )
     }
+    var serviceDetailId by rememberSaveable { mutableStateOf<String?>(null) }
     var draft by rememberSaveable(stateSaver = bookingDraftSaver) {
         mutableStateOf(BookingDraft(date = todayIsoDate()))
     }
@@ -353,8 +556,10 @@ fun HmMotorNativeApp(activity: Activity) {
         openWhatsApp(context, message, paymentSettings.customerServiceWhatsapp)
     }
 
-    BackHandler(enabled = tab != CustomerTab.HOME) {
-        if (tab == CustomerTab.BOOKING && bookingStep > 0) {
+    BackHandler(enabled = serviceDetailId != null || tab != CustomerTab.HOME) {
+        if (serviceDetailId != null) {
+            serviceDetailId = null
+        } else if (tab == CustomerTab.BOOKING && bookingStep > 0) {
             bookingStep -= 1
         } else {
             submittedId = null
@@ -473,6 +678,7 @@ fun HmMotorNativeApp(activity: Activity) {
     }
 
     fun navigate(next: CustomerTab) {
+        serviceDetailId = null
         if (next != CustomerTab.BOOKING) {
             submittedId = null
             bookingError = ""
@@ -590,29 +796,43 @@ fun HmMotorNativeApp(activity: Activity) {
                         modifier = Modifier.weight(1f).fillMaxWidth().background(Page)
                     ) {
                 when (tab) {
-                    CustomerTab.HOME -> HomeScreen(
-                        name = email.substringBefore("@"),
-                        latestBooking = bookings.firstOrNull(),
-                        paymentSettings = paymentSettings,
-                        paymentSettingsError = paymentSettingsError,
-                        payingInvoiceId = payingInvoiceId,
-                        onBook = {
-                            selectedServices = emptySet()
-                            bookingStep = 0
-                            draft = BookingDraft(date = todayIsoDate())
-                            submittedId = null
-                            navigate(CustomerTab.BOOKING)
-                        },
-                        onBookService = { service ->
-                            selectedServices = setOf(service)
-                            bookingStep = 0
-                            draft = BookingDraft(date = todayIsoDate())
-                            submittedId = null
-                            tab = CustomerTab.BOOKING
-                        },
-                        onHistory = { navigate(CustomerTab.HISTORY) },
-                        onContact = { contactCustomerService() }
-                    )
+                    CustomerTab.HOME -> {
+                        val detailService = serviceDetailId?.let { id ->
+                            serviceOptions.firstOrNull { it.id == id }
+                        }
+                        if (detailService != null) {
+                            ServiceDetailScreen(
+                                service = detailService,
+                                onBack = { serviceDetailId = null },
+                                onBook = {
+                                    selectedServices = setOf(detailService.title)
+                                    bookingStep = 0
+                                    draft = BookingDraft(date = todayIsoDate())
+                                    submittedId = null
+                                    navigate(CustomerTab.BOOKING)
+                                },
+                                onContact = { contactCustomerService("Halo HM MOTOR, saya ingin bertanya tentang layanan ${detailService.title}.") }
+                            )
+                        } else {
+                            HomeScreen(
+                                name = email.substringBefore("@"),
+                                latestBooking = bookings.firstOrNull(),
+                                paymentSettings = paymentSettings,
+                                paymentSettingsError = paymentSettingsError,
+                                payingInvoiceId = payingInvoiceId,
+                                onBook = {
+                                    selectedServices = emptySet()
+                                    bookingStep = 0
+                                    draft = BookingDraft(date = todayIsoDate())
+                                    submittedId = null
+                                    navigate(CustomerTab.BOOKING)
+                                },
+                                onOpenService = { serviceDetailId = it },
+                                onHistory = { navigate(CustomerTab.HISTORY) },
+                                onContact = { contactCustomerService() }
+                            )
+                        }
+                    }
 
                     CustomerTab.BOOKING -> BookingScreen(
                         draft = draft,
@@ -1137,7 +1357,7 @@ private fun AppHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Panel)
+            .background(PanelSoft)
             .padding(horizontal = 20.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1148,7 +1368,7 @@ private fun AppHeader(
                 .background(BrandRed),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.Build, contentDescription = null, tint = Color.White, modifier = Modifier.size(23.dp))
+            Icon(Icons.Filled.Build, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(23.dp))
         }
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -1163,13 +1383,152 @@ private fun AppHeader(
             if (refreshing) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             } else {
-                Icon(Icons.Filled.Refresh, contentDescription = "Segarkan data", tint = BrandRed)
+                Icon(Icons.Filled.Refresh, contentDescription = localizedUiText("Segarkan data"), tint = BrandRed)
             }
         }
         TextButton(onClick = onAccountClick) {
             Icon(Icons.Filled.Person, contentDescription = null, tint = BrandRed)
             Spacer(Modifier.width(4.dp))
             Text("Akun", color = BrandRed)
+        }
+    }
+}
+
+@Composable
+private fun ServiceDetailSection(title: String, items: List<String>, bulletTint: Color = BrandRed) {
+    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Text(
+            title,
+            color = BrandRed,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp
+        )
+        items.forEach { item ->
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Top) {
+                Icon(
+                    Icons.Filled.CheckCircle,
+                    contentDescription = null,
+                    tint = bulletTint,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(item, color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServiceDetailScreen(
+    service: ServiceOption,
+    onBack: () -> Unit,
+    onBook: () -> Unit,
+    onContact: () -> Unit
+) {
+    val detailListState = rememberSaveable(service.id, saver = LazyListState.Saver) { LazyListState() }
+    LazyColumn(
+        state = detailListState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 26.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = localizedUiText("Kembali"), tint = Ink)
+                }
+                Column {
+                    Text("DETAIL LAYANAN", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(
+                        service.title,
+                        style = MaterialTheme.typography.headlineSmall.copy(fontSize = 23.sp, fontWeight = FontWeight.Bold),
+                        color = Ink
+                    )
+                }
+            }
+        }
+        item {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    Modifier.padding(17.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier
+                            .size(54.dp)
+                            .clip(RoundedCornerShape(15.dp))
+                            .background(PaleRed),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(service.icon, contentDescription = null, tint = BrandRed, modifier = Modifier.size(28.dp))
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(service.note, color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
+                        Text(service.longDescription, color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
+                    }
+                }
+            }
+        }
+        item { ServiceDetailSection("Masalah yang ditangani", service.problems) }
+        item { ServiceDetailSection("Gejala umum", service.symptoms, WarningTint) }
+        item { ServiceDetailSection("Manfaat", service.benefits, SuccessTint) }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Prosedur pengerjaan",
+                    color = BrandRed,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                )
+                service.procedures.forEachIndexed { index, procedure ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                        Text(
+                            (index + 1).toString().padStart(2, '0'),
+                            color = BrandRed,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(procedure, color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
+                    }
+                }
+            }
+        }
+        item {
+            Text(
+                "Estimasi durasi dan biaya dikonfirmasi admin sebelum pengerjaan dimulai.",
+                color = Muted,
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, PaleRed, RoundedCornerShape(14.dp))
+                    .padding(13.dp)
+            )
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = onBook,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+                    shape = RoundedCornerShape(13.dp)
+                ) {
+                    Text("Booking layanan ini", fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(7.dp))
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                }
+                OutlinedButton(onClick = onContact, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) {
+                    Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, tint = BrandRed)
+                    Spacer(Modifier.width(7.dp))
+                    Text("Tanya admin")
+                }
+            }
         }
     }
 }
@@ -1182,11 +1541,13 @@ private fun HomeScreen(
     paymentSettingsError: String,
     payingInvoiceId: String,
     onBook: () -> Unit,
-    onBookService: (String) -> Unit,
+    onOpenService: (String) -> Unit,
     onHistory: () -> Unit,
     onContact: () -> Unit
 ) {
+    val homeListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     LazyColumn(
+        state = homeListState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 22.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -1221,7 +1582,7 @@ private fun HomeScreen(
                         Modifier
                             .fillMaxWidth()
                             .height(330.dp)
-                            .background(Brush.linearGradient(listOf(Color(0xFF2B1518), Color(0xFF17171D), Color(0xFF24191A))))
+                            .background(Brush.linearGradient(listOf(Color(0xFF061D18), Color(0xFF0B2A22), Color(0xFF143A30))))
                     ) {
                         CarHeroIllustration(
                             Modifier
@@ -1234,7 +1595,7 @@ private fun HomeScreen(
                                 .align(Alignment.TopEnd)
                                 .padding(top = 15.dp, end = 15.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(Color(0xCC111217))
+                                .background(Color(0xCC061D18))
                                 .padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1248,7 +1609,7 @@ private fun HomeScreen(
                                 .padding(20.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("BENGKEL KEBUMEN", color = Color(0xFFFF8077), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                            Text("BENGKEL KEBUMEN", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                             Text(
                                 "Rawat kendaraan.\nJalan lebih tenang.",
                                 style = MaterialTheme.typography.headlineSmall.copy(
@@ -1258,10 +1619,10 @@ private fun HomeScreen(
                                 ),
                                 color = Color.White
                             )
-                            Text("Pilih layanan dan jadwal servis favoritmu.", color = Color(0xFFE0DFE2), fontSize = 12.sp)
+                            Text("Pilih layanan dan jadwal servis favoritmu.", color = Color(0xFFF1F5EF), fontSize = 12.sp)
                             Button(
                                 onClick = onBook,
-                                colors = ButtonDefaults.buttonColors(containerColor = BrandRed, contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                                 shape = RoundedCornerShape(13.dp)
                             ) {
                                 Text("Booking servis", fontWeight = FontWeight.Bold)
@@ -1318,7 +1679,7 @@ private fun HomeScreen(
                                 .clickable(
                                     interactionSource = interactionSource,
                                     indication = null,
-                                    onClick = { onBookService(service.title) }
+                                    onClick = { onOpenService(service.id) }
                                 ),
                             shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(containerColor = Panel)
@@ -1330,7 +1691,7 @@ private fun HomeScreen(
                                 Icon(
                                     service.icon,
                                     contentDescription = null,
-                                    tint = Color(0xFFFF8077),
+                                    tint = BrandRed,
                                     modifier = Modifier.size(24.dp).graphicsLayer {
                                         scaleX = iconScale
                                         scaleY = iconScale
@@ -1363,7 +1724,7 @@ private fun HomeScreen(
                             .background(PaleRed),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.CarRepair, contentDescription = null, tint = Color(0xFFFF8077), modifier = Modifier.size(32.dp))
+                        Icon(Icons.Filled.CarRepair, contentDescription = null, tint = BrandRed, modifier = Modifier.size(32.dp))
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("Pengecekan mesin", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
@@ -1485,12 +1846,12 @@ private fun CarHeroIllustration(modifier: Modifier = Modifier) {
             scale(unitScale, unitScale, pivot = Offset.Zero)
         }) {
             drawCircle(
-                color = Color(0x22F05248).copy(alpha = glow),
+                color = Color(0x22D7EBC4).copy(alpha = glow),
                 radius = 72f,
                 center = Offset(194f, 104f)
             )
             drawArc(
-                color = Color(0x66FF8278),
+                color = Color(0x66D7EBC4),
                 startAngle = wheelRotation * .45f,
                 sweepAngle = 110f,
                 useCenter = false,
@@ -1498,7 +1859,7 @@ private fun CarHeroIllustration(modifier: Modifier = Modifier) {
                 size = Size(76f, 76f),
                 style = Stroke(width = 1.6f)
             )
-            drawCircle(Color(0xFF5C3033), 3.5f, Offset(292f, 58f))
+            drawCircle(Color(0xFFD7EBC4), 3.5f, Offset(292f, 58f))
             drawLine(
                 color = Color(0x446F747F),
                 start = Offset(24f, 163f),
@@ -1506,7 +1867,7 @@ private fun CarHeroIllustration(modifier: Modifier = Modifier) {
                 strokeWidth = 1.4f
             )
             drawRoundRect(
-                color = Color(0x1AFF5148),
+                color = Color(0x1AD7EBC4),
                 topLeft = Offset(55f, 150f),
                 size = Size(245f, 9f),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f)
@@ -1529,12 +1890,12 @@ private fun CarHeroIllustration(modifier: Modifier = Modifier) {
             drawPath(
                 body,
                 brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFFFF6B60), Color(0xFFD8232A), Color(0xFF741D25)),
+                    colors = listOf(Color(0xFFF1F5EF), Color(0xFFD7EBC4), Color(0xFFC5E1AD)),
                     start = Offset(90f, 50f),
                     end = Offset(245f, 150f)
                 )
             )
-            drawPath(body, color = Color(0xFFFFB2A9), style = Stroke(width = 1.2f))
+            drawPath(body, color = Color(0xFFD7EBC4), style = Stroke(width = 1.2f))
 
             val rearWindow = Path().apply {
                 moveTo(121f, 84f)
@@ -1555,15 +1916,15 @@ private fun CarHeroIllustration(modifier: Modifier = Modifier) {
             drawPath(frontWindow, color = Color(0xFF19232C))
             drawLine(Color(0xFF63717B), Offset(151f, 57f), Offset(161f, 55f), 1.4f)
             drawLine(Color(0xFF687780), Offset(194f, 59f), Offset(206f, 61f), 1.2f)
-            drawLine(Color(0xFF8F252B), Offset(178f, 88f), Offset(178f, 126f), 1.2f)
+            drawLine(Color(0xFFD7EBC4), Offset(178f, 88f), Offset(178f, 126f), 1.2f)
             drawRoundRect(
-                color = Color(0xFFFFD18B),
+                color = Color(0xFFF1F5EF),
                 topLeft = Offset(296f, 108f),
                 size = Size(7f, 11f),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f)
             )
             drawRoundRect(
-                color = Color(0xFFFFA09A),
+                color = Color(0xFFC5E1AD),
                 topLeft = Offset(37f, 108f),
                 size = Size(7f, 12f),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f)
@@ -1573,7 +1934,7 @@ private fun CarHeroIllustration(modifier: Modifier = Modifier) {
                 val center = Offset(wheelX, 133f)
                 drawCircle(Color(0xFF090B0F), 29f, center)
                 drawCircle(Color(0xFF5B6068), 21f, center, style = Stroke(width = 2f))
-                drawCircle(Color(0xFF20252B), 16f, center)
+                drawCircle(Color(0xFF143A30), 16f, center)
                 repeat(6) { spoke ->
                     val radians = Math.toRadians((wheelRotation + spoke * 60f).toDouble())
                     val cosine = cos(radians).toFloat()
@@ -1585,8 +1946,8 @@ private fun CarHeroIllustration(modifier: Modifier = Modifier) {
                         strokeWidth = 2f
                     )
                 }
-                drawCircle(Color(0xFFD9DDE1), 4f, center)
-                drawCircle(Color(0xFFD8232A), 1.8f, center)
+                drawCircle(Color(0xFFF1F5EF), 4f, center)
+                drawCircle(Color(0xFFD7EBC4), 1.8f, center)
             }
         }
     }
@@ -1615,7 +1976,7 @@ private fun PulsingStatusDot() {
                 scaleY = scale
             }
             .clip(CircleShape)
-            .background(Color(0xFF73D89A))
+            .background(BrandRed)
     )
 }
 
@@ -2178,7 +2539,7 @@ private fun ChatScreen(
                 enabled = !busy && input.isNotBlank(),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 15.dp)
             ) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                 else Text("Kirim")
             }
         }
@@ -2284,7 +2645,7 @@ private fun HistoryScreen(
                         enabled = !busy && (code.isNotBlank() || (phone.isNotBlank() && plate.isNotBlank())),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
                         else Text("Cek status")
                     }
                     if (error.isNotBlank()) ErrorMessage(error)
@@ -2566,7 +2927,7 @@ private fun AccountScreen(
                             newPassword.isNotBlank() && confirmNewPassword.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
                         else Text("Simpan password baru")
                     }
                 }
@@ -2639,7 +3000,7 @@ private fun AccountScreen(
                                 enabled = !profileBusy,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                if (profileBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                                if (profileBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
                                 else Text(localizedUiText("Simpan foto profil"))
                             }
                             TextButton(
@@ -2775,7 +3136,7 @@ private fun AccountScreen(
                                 (resetPasswordMode || password.length >= 8),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
                             else Text(
                                 when {
                                     resetPasswordMode -> "Kirim tautan pemulihan"
@@ -3111,7 +3472,7 @@ private fun BillingProposalCard(
                                 enabled = !busy && selectedProofUri != null,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                                 else Text("Kirim bukti ke admin")
                             }
                         }
@@ -3190,11 +3551,11 @@ private fun InvoiceCard(
                 }
                 Surface(
                     shape = RoundedCornerShape(30.dp),
-                    color = if (invoice.paymentStatus == "Dibayar") Color(0xFFE7F6EC) else PaleRed
+                    color = if (invoice.paymentStatus == "Dibayar") SuccessSurface else PaleRed
                 ) {
                     Text(
                         invoice.paymentStatus,
-                        color = if (invoice.paymentStatus == "Dibayar") Color(0xFF267A43) else DeepRed,
+                        color = if (invoice.paymentStatus == "Dibayar") SuccessTint else DeepRed,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -3361,7 +3722,7 @@ private fun InvoiceCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (busy) {
-                        CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                        CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                     } else {
                         Icon(Icons.Filled.CheckCircle, contentDescription = null)
                         Spacer(Modifier.width(7.dp))
@@ -3435,12 +3796,12 @@ private fun EmptyStateCard(title: String, detail: String, action: String, onActi
 
 @Composable
 private fun ErrorMessage(text: String) {
-    Text(text, color = Color(0xFFFF9B8E), fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
+    Text(text, color = DangerTint, fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
 }
 
 @Composable
 private fun NoticeMessage(text: String) {
-    Text(text, color = Color(0xFF9CE0B3), fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
+    Text(text, color = SuccessTint, fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
 }
 
 @Composable

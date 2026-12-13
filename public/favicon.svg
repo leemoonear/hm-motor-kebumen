@@ -1,20 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
   <defs>
     <linearGradient id="background" x1="72" y1="48" x2="438" y2="470" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#292C32"/>
-      <stop offset="1" stop-color="#111318"/>
+      <stop stop-color="#15382D"/>
+      <stop offset="1" stop-color="#071B16"/>
     </linearGradient>
     <linearGradient id="gear" x1="130" y1="90" x2="384" y2="420" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FF766D"/>
-      <stop offset=".48" stop-color="#E8392C"/>
-      <stop offset="1" stop-color="#A91E18"/>
+      <stop stop-color="#F2F5F0"/>
+      <stop offset=".48" stop-color="#A8CC8C"/>
+      <stop offset="1" stop-color="#15382D"/>
     </linearGradient>
     <linearGradient id="tool" x1="205" y1="94" x2="308" y2="429" gradientUnits="userSpaceOnUse">
       <stop stop-color="#FFFDF8"/>
       <stop offset="1" stop-color="#D8D5CF"/>
     </linearGradient>
   </defs>
-  <rect x="20" y="20" width="472" height="472" rx="116" fill="url(#background)" stroke="#41444B" stroke-width="4"/>
+  <rect x="20" y="20" width="472" height="472" rx="116" fill="url(#background)" stroke="#15382D" stroke-width="4"/>
   <g stroke="url(#gear)" stroke-linecap="round">
     <circle cx="256" cy="256" r="160" stroke-width="22"/>
     <path d="M256 64v28M392 120l-20 20M448 256h-28M392 392l-20-20M256 448v-28M120 392l20-20M64 256h28M120 120l20 20" stroke-width="24"/>
@@ -22,9 +22,9 @@
   <g transform="rotate(-45 256 256)">
     <rect x="232" y="174" width="48" height="215" rx="24" fill="url(#tool)"/>
     <circle cx="256" cy="383" r="44" fill="url(#tool)"/>
-    <circle cx="256" cy="383" r="19" fill="#17191D"/>
-    <circle cx="256" cy="383" r="8" fill="#E8392C"/>
+    <circle cx="256" cy="383" r="19" fill="#071B16"/>
+    <circle cx="256" cy="383" r="8" fill="#A8CC8C"/>
     <path d="M212 191V104h29v50h30v-50h29v87z" fill="url(#tool)"/>
   </g>
-  <circle cx="256" cy="256" r="7" fill="#FF766D"/>
+  <circle cx="256" cy="256" r="7" fill="#A8CC8C"/>
 </svg>

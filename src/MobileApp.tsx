@@ -6,6 +6,7 @@ import { Capacitor } from '@capacitor/core'
 import type { Session } from '@supabase/supabase-js'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import PaymentFileActions from './PaymentFileActions'
+import CustomerSupportChat from './CustomerSupportChat'
 import {
   contentTypeFromFileName,
   PAYMENT_FILE_MAX_BYTES,
@@ -50,8 +51,9 @@ import { replyToFaq } from './lib/faq'
 import { emptyPaymentSettings, type PaymentSettings } from './lib/payment-settings'
 import { readThemePreference, saveThemePreference } from './lib/theme'
 import { localizeUiNode, readLanguagePreference, saveLanguagePreference, translateUi } from './lib/language'
+import { findService, services, type ServiceDefinition, type ServicePart } from './lib/services'
 
-type Screen = 'home' | 'booking' | 'history' | 'account' | 'chat'
+type Screen = 'home' | 'service' | 'booking' | 'history' | 'account' | 'chat'
 type AccountMode = 'login' | 'signup'
 type Booking = {
   id: string
@@ -110,7 +112,43 @@ type PaymentProof = {
   reviewer_note: string | null
   created_at: string
 }
-type ChatTurn = { role: 'user' | 'assistant'; content: string; source?: 'ai' | 'faq' }
+type BillingProposalItem = {
+  item_type: string
+  description: string
+  quantity: number
+  unit_price: number
+}
+type BillingProposalAttachment = {
+  path: string
+  file_name: string
+  content_type: string
+}
+type BillingProposal = {
+  id: string
+  booking_id: string
+  description: string
+  items: BillingProposalItem[]
+  amount: number
+  due_at: string | null
+  payment_method: string
+  payment_instructions: string
+  qris_image_url: string
+  status: string
+  customer_payment_status: string
+  payment_status: string
+  payment_amount: number
+  proof_object_path: string | null
+  attachments: BillingProposalAttachment[]
+  admin_payment_status: string
+  transaction_at: string | null
+  customer_note: string | null
+  reviewer_note: string | null
+  invoice_id: string | null
+  created_at: string
+}
+type ChatTurn = { role: 'user' | 'assistant'; content: string; source?: 'ai' | 'faq'; at?: number }
+
+const chatTimestamp = () => new Date().getTime()
 
 const nativeOAuthRedirect = 'com.hmmotor.app://auth'
 const customerScreenStorageKey = 'hm-customer-screen'
@@ -118,7 +156,22 @@ const paymentProofDatabase = 'hm-motor-payment-drafts'
 const paymentProofStore = 'files'
 
 function isCustomerScreen(value: unknown): value is Screen {
-  return value === 'home' || value === 'booking' || value === 'history' || value === 'account' || value === 'chat'
+  return value === 'home' || value === 'service' || value === 'booking' || value === 'history' || value === 'account' || value === 'chat'
+}
+
+function getInitialServiceDetail(): string {
+  const historyService: unknown = window.history.state?.hmService
+  if (typeof historyService === 'string' && findService(historyService)) return historyService
+  const stored = readStoredCustomerScreen('session')
+  if (stored === 'service') {
+    try {
+      const id = window.sessionStorage.getItem('hm-customer-service')
+      if (findService(id)) return id as string
+    } catch {
+      /* ignore */
+    }
+  }
+  return ''
 }
 
 function readStoredCustomerScreen(storageType: 'session' | 'local'): Screen | null {
@@ -145,13 +198,21 @@ function persistCustomerScreen(screen: Screen): void {
 
 function getInitialCustomerScreen(): Screen {
   const historyScreen: unknown = window.history.state?.hmScreen
-  if (isCustomerScreen(historyScreen)) return historyScreen
-
-  const storedScreen = readStoredCustomerScreen('session') ?? readStoredCustomerScreen('local')
-  if (storedScreen) return storedScreen
+  if (isCustomerScreen(historyScreen)) {
+    if (historyScreen === 'service') return getInitialServiceDetail() ? 'service' : 'home'
+    return historyScreen
+  }
 
   const hashScreen = window.location.hash.slice(1)
-  return isCustomerScreen(hashScreen) ? hashScreen : 'home'
+  if (isCustomerScreen(hashScreen) && hashScreen !== 'service') return hashScreen
+
+  const storedScreen = readStoredCustomerScreen('session') ?? readStoredCustomerScreen('local')
+  if (storedScreen) {
+    if (storedScreen === 'service') return getInitialServiceDetail() ? 'service' : 'home'
+    return storedScreen
+  }
+
+  return 'home'
 }
 
 function openPaymentProofDatabase(): Promise<IDBDatabase> {
@@ -204,16 +265,17 @@ async function removePaymentProofDraft(key: string): Promise<void> {
   }).finally(() => database.close())
 }
 
-type ServicePartKind = 'piston' | 'oil-filter' | 'brake-disc' | 'spark-plug' | 'battery' | 'shock'
+type ServicePartKind = ServicePart
 
-const services = [
-  { title: 'Servis Mesin', icon: Wrench, note: 'Performa prima', part: 'piston' as const },
-  { title: 'Ganti Oli', icon: Droplets, note: 'Perawatan rutin', part: 'oil-filter' as const },
-  { title: 'Rem & Transmisi', icon: Disc3, note: 'Aman di jalan', part: 'brake-disc' as const },
-  { title: 'Tune Up', icon: Sparkles, note: 'Lebih responsif', part: 'spark-plug' as const },
-  { title: 'Kelistrikan', icon: Zap, note: 'Diagnosa akurat', part: 'battery' as const },
-  { title: 'Kaki-kaki', icon: CircleGauge, note: 'Berkendara nyaman', part: 'shock' as const },
-]
+const serviceIconById: Record<string, typeof Wrench> = {
+  'servis-mesin': Wrench,
+  'ganti-oli': Droplets,
+  'rem-transmisi': Disc3,
+  'tune-up': Sparkles,
+  kelistrikan: Zap,
+  'kaki-kaki': CircleGauge,
+}
+
 const vehicleTypes = ['Mobil', 'Mobil Niaga', 'Truk', 'Bus', 'Armada Perusahaan']
 const bookingSlots = ['08:00', '09:30', '11:00', '13:00', '14:30', '16:00']
 const bookingStatuses = [
@@ -272,6 +334,7 @@ const blankBooking: BookingForm = {
 
 function MobileApp() {
   const [screen, setScreen] = useState<Screen>(getInitialCustomerScreen)
+  const [serviceDetailId, setServiceDetailId] = useState<string>(getInitialServiceDetail)
   const [customerRefreshToken, setCustomerRefreshToken] = useState(0)
   const filePickerActive = useRef(false)
   const filePickerReleaseTimer = useRef<number | null>(null)
@@ -289,7 +352,15 @@ function MobileApp() {
     filePickerReleaseTimer.current = window.setTimeout(() => {
       filePickerActive.current = false
       filePickerReleaseTimer.current = null
-    }, 500)
+    }, 2500)
+  }, [])
+
+  const cancelFilePickerGuard = useCallback(() => {
+    if (filePickerReleaseTimer.current !== null) {
+      window.clearTimeout(filePickerReleaseTimer.current)
+      filePickerReleaseTimer.current = null
+    }
+    filePickerActive.current = false
   }, [])
   const [theme, setTheme] = useState(() => readThemePreference('hm-customer-theme'))
   const [language, setLanguage] = useState(() => readLanguagePreference('hm-customer-language'))
@@ -321,10 +392,16 @@ function MobileApp() {
   const [invoicePaymentSelections, setInvoicePaymentSelections] = useState<Record<string, string>>({})
   const [paymentBusyInvoiceId, setPaymentBusyInvoiceId] = useState('')
   const [paymentActionNotice, setPaymentActionNotice] = useState('')
+  const [billingProposals, setBillingProposals] = useState<BillingProposal[]>([])
+  const [proposalBusyId, setProposalBusyId] = useState('')
+  const [proposalNotice, setProposalNotice] = useState('')
+  const [proposalError, setProposalError] = useState('')
   const [chatMessages, setChatMessages] = useState<ChatTurn[]>([])
   const [chatInput, setChatInput] = useState('')
   const [chatBusy, setChatBusy] = useState(false)
   const [chatNotice, setChatNotice] = useState('')
+  const [chatMode, setChatMode] = useState<'assistant' | 'admin'>('assistant')
+  const chatThreadRef = useRef<HTMLDivElement | null>(null)
   const [booking, setBooking] = useState<BookingForm>({ ...blankBooking, service: [] })
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const [year, month] = today.split('-').map(Number)
@@ -392,6 +469,9 @@ function MobileApp() {
       setAuthLoading(false)
       if (!nextSession) {
         setBookings([])
+        setBillingProposals([])
+        setProposalNotice('')
+        setProposalError('')
         setChatMessages([])
         setProfileName('')
         setProfilePhone('')
@@ -466,7 +546,7 @@ function MobileApp() {
     if (!customerId) return
     let active = true
     const refresh = async () => {
-      const [bookingResult, invoiceResult, itemResult, paymentResult, proofResult, profileResult] = await Promise.all([
+      const [bookingResult, invoiceResult, itemResult, paymentResult, proofResult, proposalResult, profileResult] = await Promise.all([
         supabase
         .from('bookings')
         .select('id, name, phone, vehicle_type, brand, model, plate, year, service, complaint, date, time, status')
@@ -486,6 +566,10 @@ function MobileApp() {
         supabase
           .from('payment_proofs')
           .select('id, invoice_id, object_path, amount, payment_method, transaction_at, status, customer_note, reviewer_note, created_at')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('billing_proposals')
+          .select('id, booking_id, description, items, amount, due_at, payment_method, payment_instructions, qris_image_url, status, customer_payment_status, payment_status, payment_amount, proof_object_path, attachments, admin_payment_status, transaction_at, customer_note, reviewer_note, invoice_id, created_at')
           .order('created_at', { ascending: false }),
         supabase
           .from('customer_profiles')
@@ -517,6 +601,8 @@ function MobileApp() {
       else setInvoicePayments(paymentResult.data || [])
       if (proofResult.error) setAccountError(proofResult.error.message)
       else setPaymentProofs(proofResult.data || [])
+      if (proposalResult.error) setProposalError(proposalResult.error.message)
+      else setBillingProposals((proposalResult.data as BillingProposal[] | null) || [])
       if (profileResult.error) setAccountError(profileResult.error.message)
       else {
         setProfileName(profileResult.data?.full_name || '')
@@ -561,7 +647,22 @@ function MobileApp() {
         table: 'payment_proofs',
         filter: `customer_id=eq.${customerId}`,
       }, () => { void refresh() })
+      // billing_proposals is not in the supabase_realtime publication, so a
+      // postgres_changes binding would never fire; the 15s poll below is the
+      // refresh mechanism for proposals.
       .subscribe()
+    const proposalPoll = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      void supabase
+        .from('billing_proposals')
+        .select('id, booking_id, description, items, amount, due_at, payment_method, payment_instructions, qris_image_url, status, customer_payment_status, payment_status, payment_amount, proof_object_path, attachments, admin_payment_status, transaction_at, customer_note, reviewer_note, invoice_id, created_at')
+        .order('created_at', { ascending: false })
+        .then(({ data, error }) => {
+          if (!active) return
+          if (error) setProposalError(error.message)
+          else setBillingProposals((data as BillingProposal[] | null) || [])
+        })
+    }, 15000)
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') void refresh()
     }
@@ -569,6 +670,7 @@ function MobileApp() {
     document.addEventListener('visibilitychange', handleVisibility)
     return () => {
       active = false
+      window.clearInterval(proposalPoll)
       window.removeEventListener('focus', handleVisibility)
       document.removeEventListener('visibilitychange', handleVisibility)
       void supabase.removeChannel(channel)
@@ -672,6 +774,113 @@ function MobileApp() {
     }
   }
 
+  const refreshBillingProposals = async () => {
+    const { data, error } = await supabase
+      .from('billing_proposals')
+      .select('id, booking_id, description, items, amount, due_at, payment_method, payment_instructions, qris_image_url, status, customer_payment_status, payment_status, payment_amount, proof_object_path, attachments, admin_payment_status, transaction_at, customer_note, reviewer_note, invoice_id, created_at')
+      .order('created_at', { ascending: false })
+    if (error) throw error
+    setBillingProposals((data as BillingProposal[] | null) || [])
+  }
+
+  const respondToProposal = async (proposal: BillingProposal, decision: 'accepted' | 'declined') => {
+    if (!session || proposalBusyId) return
+    setProposalBusyId(proposal.id)
+    setProposalError('')
+    setProposalNotice('')
+    try {
+      const { error } = await supabase.rpc('respond_to_billing_proposal', {
+        p_proposal_id: proposal.id,
+        p_decision: decision,
+      })
+      if (error) throw error
+      await refreshBillingProposals()
+      setProposalNotice(decision === 'accepted'
+        ? 'Penawaran disetujui. Silakan konfirmasi pembayaran saat sudah transfer.'
+        : 'Penawaran ditolak.')
+    } catch (error) {
+      setProposalError(error instanceof Error ? error.message : 'Penawaran tidak dapat diproses.')
+    } finally {
+      setProposalBusyId('')
+    }
+  }
+
+  const confirmProposalUnpaid = async (proposal: BillingProposal) => {
+    if (!session || proposalBusyId) return
+    setProposalBusyId(proposal.id)
+    setProposalError('')
+    setProposalNotice('')
+    try {
+      const { error } = await supabase.rpc('confirm_billing_proposal_unpaid', {
+        p_proposal_id: proposal.id,
+      })
+      if (error) throw error
+      await refreshBillingProposals()
+      setProposalNotice('Admin akan menindaklanjuti status pembayaran penawaran ini.')
+    } catch (error) {
+      setProposalError(error instanceof Error ? error.message : 'Konfirmasi pembayaran tidak dapat dikirim.')
+    } finally {
+      setProposalBusyId('')
+    }
+  }
+
+  const submitProposalProof = async (
+    proposal: BillingProposal,
+    amount: string,
+    transactionAt: string,
+    file: File,
+    note: string,
+  ): Promise<boolean> => {
+    if (!session) return false
+    const parsedAmount = Number(amount)
+    if (!Number.isSafeInteger(parsedAmount) || parsedAmount <= 0 || parsedAmount > Number(proposal.amount)) {
+      setProposalError('Nominal pembayaran harus bulat dan tidak melebihi total penawaran.')
+      return false
+    }
+    const contentType = paymentUploadContentType(file.type, file.name)
+    const extension = contentType ? paymentFileExtension(contentType) : null
+    if (!contentType || !extension || file.size > PAYMENT_FILE_MAX_BYTES) {
+      setProposalError('Bukti harus JPG, PNG, atau PDF dan maksimal 5 MB.')
+      return false
+    }
+    const transactionDate = new Date(transactionAt)
+    if (!transactionAt || Number.isNaN(transactionDate.getTime()) || transactionDate > new Date()) {
+      setProposalError('Pilih tanggal dan waktu transaksi yang valid.')
+      return false
+    }
+    const proofId = crypto.randomUUID()
+    const objectPath = `${session.user.id}/${proposal.id}/${proofId}.${extension}`
+    setProposalBusyId(proposal.id)
+    setProposalError('')
+    setProposalNotice('')
+    try {
+      const { error: uploadError } = await supabase.storage
+        .from('payment-proofs')
+        .upload(objectPath, file, { contentType, upsert: false })
+      if (uploadError) throw uploadError
+      const { error } = await supabase.rpc('submit_billing_proposal_proof', {
+        p_proposal_id: proposal.id,
+        p_object_path: objectPath,
+        p_amount: parsedAmount,
+        p_transaction_at: transactionDate.toISOString(),
+        p_customer_note: note.trim() || null,
+      })
+      if (error) {
+        const { error: cleanupError } = await supabase.storage.from('payment-proofs').remove([objectPath])
+        if (cleanupError) console.error('Could not clean up an unsubmitted proposal proof.', cleanupError)
+        throw error
+      }
+      await refreshBillingProposals()
+      setProposalNotice('Bukti pembayaran terkirim. Menunggu verifikasi admin.')
+      return true
+    } catch (error) {
+      setProposalError(error instanceof Error ? error.message : 'Bukti pembayaran penawaran gagal dikirim.')
+      return false
+    } finally {
+      setProposalBusyId('')
+    }
+  }
+
   const requestInvoicePayment = async (invoice: Invoice, method: string) => {
     if (!session || !method || paymentBusyInvoiceId) return
     const outstanding = Math.max(0, Number(invoice.amount) - paidForInvoice(invoice))
@@ -701,16 +910,21 @@ function MobileApp() {
     }
   }
 
+  useEffect(() => {
+    const thread = chatThreadRef.current
+    if (thread) thread.scrollTop = thread.scrollHeight
+  }, [chatMessages, chatBusy, screen])
+
   const sendChat = async (content: string) => {
     const message = content.trim()
     if (!message || chatBusy) return
 
-    const nextMessages = [...chatMessages, { role: 'user' as const, content: message }]
+    const nextMessages = [...chatMessages, { role: 'user' as const, content: message, at: chatTimestamp() }]
     setChatMessages(nextMessages.slice(-24))
     setChatInput('')
     setChatNotice('')
     if (!session) {
-      const localReply: ChatTurn = { role: 'assistant', content: replyToFaq(message), source: 'faq' }
+      const localReply: ChatTurn = { role: 'assistant', content: replyToFaq(message), source: 'faq', at: chatTimestamp() }
       setChatMessages([
         ...nextMessages,
         localReply,
@@ -731,12 +945,13 @@ function MobileApp() {
         role: 'assistant',
         content: data.reply.trim(),
         source: data.mode === 'faq' ? 'faq' : 'ai',
+        at: chatTimestamp(),
       }
       setChatMessages((current) => [...current, assistantReply].slice(-24))
     } catch {
       console.error('AI chatbot request failed; replying from the local FAQ.')
       setChatNotice('Layanan AI tidak tersedia; jawaban tetap diberikan dari FAQ HM MOTOR.')
-      const localReply: ChatTurn = { role: 'assistant', content: replyToFaq(message), source: 'faq' }
+      const localReply: ChatTurn = { role: 'assistant', content: replyToFaq(message), source: 'faq', at: chatTimestamp() }
       setChatMessages((current) => [...current, localReply].slice(-24))
     } finally {
       setChatBusy(false)
@@ -753,11 +968,41 @@ function MobileApp() {
       setSubmitted(null)
       setBookingError('')
     }
+    if (nextScreen !== 'service') {
+      setServiceDetailId('')
+      try { window.sessionStorage.removeItem('hm-customer-service') } catch { /* ignore */ }
+    }
     if (screen !== nextScreen) {
       window.history.pushState({ ...window.history.state, hmScreen: nextScreen }, '', `#${nextScreen}`)
     }
     persistCustomerScreen(nextScreen)
     setScreen(nextScreen)
+  }
+
+  const openServiceDetail = (serviceId: string) => {
+    if (!findService(serviceId)) return
+    setServiceDetailId(serviceId)
+    try { window.sessionStorage.setItem('hm-customer-service', serviceId) } catch { /* ignore */ }
+    setSubmitted(null)
+    if (screen !== 'service' || window.history.state?.hmService !== serviceId) {
+      window.history.pushState({ ...window.history.state, hmScreen: 'service', hmService: serviceId }, '', '#service')
+    }
+    persistCustomerScreen('service')
+    setScreen('service')
+  }
+
+  const bookServiceFromDetail = (service: ServiceDefinition) => {
+    setBooking((current) => ({
+      ...current,
+      service: current.service.includes(service.title) ? current.service : [...current.service, service.title],
+    }))
+    setServiceDetailId('')
+    try { window.sessionStorage.removeItem('hm-customer-service') } catch { /* ignore */ }
+    setSubmitted(null)
+    setBookingStep(0)
+    window.history.pushState({ ...window.history.state, hmScreen: 'booking' }, '', '#booking')
+    persistCustomerScreen('booking')
+    setScreen('booking')
   }
 
   useEffect(() => {
@@ -770,12 +1015,26 @@ function MobileApp() {
         if (event.state?.hmScreen !== screen) {
           window.history.pushState({ ...window.history.state, hmScreen: screen }, '', `#${screen}`)
         }
-        releaseFilePickerGuard()
+        cancelFilePickerGuard()
         return
       }
 
       const nextScreen: unknown = event.state?.hmScreen
       if (isCustomerScreen(nextScreen)) {
+        if (nextScreen === 'service') {
+          const nextService: unknown = event.state?.hmService
+          if (typeof nextService !== 'string' || !findService(nextService)) {
+            persistCustomerScreen('home')
+            setScreen('home')
+            setServiceDetailId('')
+            return
+          }
+          setServiceDetailId(nextService)
+          try { window.sessionStorage.setItem('hm-customer-service', nextService) } catch { /* ignore */ }
+        } else {
+          setServiceDetailId('')
+          try { window.sessionStorage.removeItem('hm-customer-service') } catch { /* ignore */ }
+        }
         persistCustomerScreen(nextScreen)
         setScreen(nextScreen)
         setSubmitted(null)
@@ -802,29 +1061,26 @@ function MobileApp() {
       window.removeEventListener('focus', handleReturnFromPicker)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
-  }, [screen, releaseFilePickerGuard])
+  }, [screen, releaseFilePickerGuard, cancelFilePickerGuard])
 
   useEffect(() => () => {
-    if (filePickerReleaseTimer.current !== null) {
-      window.clearTimeout(filePickerReleaseTimer.current)
-      filePickerReleaseTimer.current = null
-    }
-    filePickerActive.current = false
-  }, [])
+    cancelFilePickerGuard()
+  }, [cancelFilePickerGuard])
 
-  const chooseService = (title: string) => {
-    setBooking((current) => ({
-      ...current,
-      service: current.service.includes(title)
-        ? current.service.filter((item) => item !== title)
-        : [...current.service, title],
-    }))
-    setSubmitted(null)
-    setBookingStep(0)
-    window.history.pushState({ ...window.history.state, hmScreen: 'booking' }, '', '#booking')
-    persistCustomerScreen('booking')
-    setScreen('booking')
-  }
+  // Deep links such as #history must also work when the hash changes in an
+  // already-mounted tab (editing the URL or clicking an in-page #link).
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hashScreen = window.location.hash.slice(1)
+      if (!isCustomerScreen(hashScreen) || hashScreen === 'service') return
+      persistCustomerScreen(hashScreen)
+      setScreen(hashScreen)
+      setSubmitted(null)
+      if (hashScreen !== 'booking') setBookingError('')
+    }
+    window.addEventListener('hashchange', handleHashChange)
+    return () => window.removeEventListener('hashchange', handleHashChange)
+  }, [])
 
   const updateBooking = <K extends keyof BookingForm>(key: K, value: BookingForm[K]) => {
     setBooking((current) => ({ ...current, [key]: value }))
@@ -983,6 +1239,23 @@ function MobileApp() {
     setAccountBusy(false)
   }
 
+  const requestPasswordReset = async () => {
+    const email = accountEmail.trim()
+    if (!email) {
+      setAccountError('Masukkan email akun terlebih dahulu.')
+      return
+    }
+    setAccountBusy(true)
+    setAccountError('')
+    setAccountNotice('')
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/`,
+    })
+    if (error) setAccountError(error.message)
+    else setAccountNotice('Tautan reset password telah dikirim. Periksa email Anda, lalu atur password baru.')
+    setAccountBusy(false)
+  }
+
   const signOut = async () => {
     const { error } = await supabase.auth.signOut()
     if (error) setAccountError(error.message)
@@ -1133,6 +1406,7 @@ function MobileApp() {
   }
 
   const userName = profileName.trim() || session?.user.email?.split('@')[0]?.split(/[._-]/)[0] || 'Pelanggan'
+  const detailService = findService(serviceDetailId)
   const availablePaymentMethods = paymentSettings.enabled_methods.filter((method) =>
     (method === 'bank_transfer' && Boolean(paymentSettings.bank_account_number)) ||
     (method === 'qris' && Boolean(paymentSettings.qris_image_url)) ||
@@ -1220,46 +1494,46 @@ function MobileApp() {
                       <svg viewBox="0 0 360 190" role="img" aria-hidden="true">
                         <defs>
                           <linearGradient id="hm-car-paint" x1="0" y1="0" x2="1" y2="1">
-                            <stop offset="0" stopColor="#ff8175" />
-                            <stop offset=".48" stopColor="#e8392c" />
-                            <stop offset="1" stopColor="#8f2024" />
+                            <stop offset="0" stopColor="#F1F5EF" />
+                            <stop offset=".48" stopColor="#D7EBC4" />
+                            <stop offset="1" stopColor="#C5E1AD" />
                           </linearGradient>
                           <linearGradient id="hm-car-glass" x1="0" y1="0" x2="1" y2="1">
                             <stop offset="0" stopColor="#45515a" />
                             <stop offset="1" stopColor="#192129" />
                           </linearGradient>
                         </defs>
-                        <ellipse cx="184" cy="158" rx="137" ry="12" fill="#e8392c" opacity=".18" />
-                        <path d="M26 133 34 106q4-14 29-19l44-8 29-33q10-11 27-11h49q21 1 39 22l20 24 37 8q18 5 22 23l-2 22-29 3h-21a30 30 0 0 0-58 0h-66a30 30 0 0 0-58 0l-31-2z" fill="url(#hm-car-paint)" stroke="#ffafa5" strokeWidth="2" strokeLinejoin="round" />
+                        <ellipse cx="184" cy="158" rx="137" ry="12" fill="#D7EBC4" opacity=".24" />
+                        <path d="M26 133 34 106q4-14 29-19l44-8 29-33q10-11 27-11h49q21 1 39 22l20 24 37 8q18 5 22 23l-2 22-29 3h-21a30 30 0 0 0-58 0h-66a30 30 0 0 0-58 0l-31-2z" fill="url(#hm-car-paint)" stroke="#F1F5EF" strokeWidth="2" strokeLinejoin="round" />
                         <path d="m117 77 25-29q7-8 21-8h23v37z" fill="url(#hm-car-glass)" stroke="#a8b1b8" strokeWidth="1.5" />
                         <path d="M194 40h17q16 1 31 18l16 19h-64z" fill="url(#hm-car-glass)" stroke="#a8b1b8" strokeWidth="1.5" />
-                        <path d="M185 42v38M113 84h144M198 85v42" fill="none" stroke="#f8a49a" strokeOpacity=".6" strokeWidth="1.5" />
-                        <path d="m34 103 20-2M311 105l14 5" fill="none" stroke="#ffd28b" strokeLinecap="round" strokeWidth="4" />
+                        <path d="M185 42v38M113 84h144M198 85v42" fill="none" stroke="#D7EBC4" strokeOpacity=".72" strokeWidth="1.5" />
+                        <path d="m34 103 20-2M311 105l14 5" fill="none" stroke="#F1F5EF" strokeLinecap="round" strokeWidth="4" />
                         <motion.g
                           animate={{ rotate: 360 }}
                           transition={{ duration: 4.5, repeat: Infinity, ease: 'linear' }}
                           style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
                         >
-                          <circle cx="107" cy="133" r="29" fill="#101116" stroke="#8b9098" strokeWidth="2" />
-                          <circle cx="107" cy="133" r="17" fill="#292d34" stroke="#b8bec5" strokeWidth="2" />
+                          <circle cx="107" cy="133" r="29" fill="#061D18" stroke="#8b9098" strokeWidth="2" />
+                          <circle cx="107" cy="133" r="17" fill="#143A30" stroke="#b8bec5" strokeWidth="2" />
                           <path d="M107 117v32m-16-16h32m-27-11 22 22m0-22-22 22" stroke="#b8bec5" strokeWidth="3" />
-                          <circle cx="107" cy="133" r="5" fill="#e8392c" />
+                          <circle cx="107" cy="133" r="5" fill="#D7EBC4" />
                         </motion.g>
                         <motion.g
                           animate={{ rotate: 360 }}
                           transition={{ duration: 4.5, repeat: Infinity, ease: 'linear' }}
                           style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
                         >
-                          <circle cx="271" cy="133" r="29" fill="#101116" stroke="#8b9098" strokeWidth="2" />
-                          <circle cx="271" cy="133" r="17" fill="#292d34" stroke="#b8bec5" strokeWidth="2" />
+                          <circle cx="271" cy="133" r="29" fill="#061D18" stroke="#8b9098" strokeWidth="2" />
+                          <circle cx="271" cy="133" r="17" fill="#143A30" stroke="#b8bec5" strokeWidth="2" />
                           <path d="M271 117v32m-16-16h32m-27-11 22 22m0-22-22 22" stroke="#b8bec5" strokeWidth="3" />
-                          <circle cx="271" cy="133" r="5" fill="#e8392c" />
+                          <circle cx="271" cy="133" r="5" fill="#D7EBC4" />
                         </motion.g>
                         <motion.circle
                           cx="327"
                           cy="110"
                           r="8"
-                          fill="#ffe1a1"
+                          fill="#F1F5EF"
                           animate={{ opacity: [.55, 1, .55] }}
                           transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
                         />
@@ -1272,21 +1546,26 @@ function MobileApp() {
                     <div><span className="mobile-eyebrow">{t('PILIH KEBUTUHAN')}</span><h2>{t('Semua layanan')}</h2></div>
                   </div>
                   <div className="mobile-service-grid">
-                    {services.map(({ title, icon: Icon, note, part }, index) => (
-                      <motion.button
-                        className="mobile-service-card"
-                        key={title}
-                        onClick={() => chooseService(title)}
-                        whileTap={{ scale: .96 }}
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: index * .045, duration: .25 }}
-                      >
-                        <ServicePartArt kind={part} className="service-part-art home-service-part" />
-                        <span className="service-icon-wrap"><Icon size={20} /></span>
-                        <strong>{t(title)}</strong><small>{t(note)}</small>
-                      </motion.button>
-                    ))}
+                    {services.map((service, index) => {
+                      const Icon = serviceIconById[service.id] ?? Wrench
+                      return (
+                        <motion.button
+                          className="mobile-service-card"
+                          key={service.id}
+                          onClick={() => openServiceDetail(service.id)}
+                          aria-label={`${t(service.title)} — ${t('Lihat detail layanan')}`}
+                          whileTap={{ scale: .96 }}
+                          initial={{ opacity: 0, y: 12 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: index * .045, duration: .25 }}
+                        >
+                          <ServicePartArt kind={service.part} className="service-part-art home-service-part" />
+                          <span className="service-icon-wrap"><Icon size={20} /></span>
+                          <strong>{t(service.title)}</strong><small>{t(service.note)}</small>
+                          <ChevronRight size={14} className="service-card-chevron" />
+                        </motion.button>
+                      )
+                    })}
                   </div>
 
                   <div className="mobile-promo-row">
@@ -1320,6 +1599,65 @@ function MobileApp() {
                   <a className="mobile-contact" href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer">
                     <MessageCircle size={17} /> {t('Butuh bantuan? Chat HM MOTOR')}
                   </a>
+                </section>
+              )}
+
+              {screen === 'service' && detailService && (
+                <section className="mobile-service-detail">
+                  <div className="mobile-page-heading">
+                    <button className="back-button" onClick={() => changeScreen('home')} aria-label={t('Kembali')}><ArrowLeft size={20} /></button>
+                    <div><span className="mobile-eyebrow">{t('DETAIL LAYANAN')}</span><h1>{t(detailService.title)}</h1></div>
+                  </div>
+
+                  <motion.div className="service-detail-hero" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+                    <ServicePartArt kind={detailService.part} className="service-part-art service-detail-art" />
+                    <div>
+                      <span className="mobile-eyebrow">{t(detailService.note)}</span>
+                      <h2>{t(detailService.title)}</h2>
+                      <p>{t(detailService.longDescription)}</p>
+                    </div>
+                  </motion.div>
+
+                  <div className="service-detail-section">
+                    <h2>{t('Masalah yang ditangani')}</h2>
+                    <ul className="service-detail-list">
+                      {detailService.problems.map((item) => <li key={item}><CheckCircle2 size={15} /> {t(item)}</li>)}
+                    </ul>
+                  </div>
+
+                  <div className="service-detail-section">
+                    <h2>{t('Gejala umum')}</h2>
+                    <ul className="service-detail-list symptom">
+                      {detailService.symptoms.map((item) => <li key={item}><CircleGauge size={15} /> {t(item)}</li>)}
+                    </ul>
+                  </div>
+
+                  <div className="service-detail-section">
+                    <h2>{t('Manfaat')}</h2>
+                    <ul className="service-detail-list">
+                      {detailService.benefits.map((item) => <li key={item}><ShieldCheck size={15} /> {t(item)}</li>)}
+                    </ul>
+                  </div>
+
+                  <div className="service-detail-section">
+                    <h2>{t('Prosedur pengerjaan')}</h2>
+                    <ol className="service-detail-steps">
+                      {detailService.procedures.map((item, index) => (
+                        <li key={item}><span>{String(index + 1).padStart(2, '0')}</span><p>{t(item)}</p></li>
+                      ))}
+                    </ol>
+                  </div>
+
+                  <p className="service-detail-note">{t('Estimasi durasi dan biaya dikonfirmasi admin sebelum pengerjaan dimulai.')}</p>
+
+                  <div className="service-detail-actions">
+                    <button className="mobile-primary-button full-width" type="button" onClick={() => bookServiceFromDetail(detailService)}>
+                      {t('Booking layanan ini')} <ArrowRight size={17} />
+                    </button>
+                    <a className="mobile-secondary-button full-width" href={`https://wa.me/${customerServiceWhatsapp}?text=${encodeURIComponent(`Halo HM MOTOR, saya ingin bertanya tentang layanan ${detailService.title}.`)}`} target="_blank" rel="noreferrer">
+                      <MessageCircle size={16} /> {t('Tanya admin')}
+                    </a>
+                  </div>
                 </section>
               )}
 
@@ -1368,12 +1706,13 @@ function MobileApp() {
                                 <h2>{t('Apa yang perlu diservis?')}</h2>
                                 <p>{t('Pilih satu atau beberapa layanan.')}</p>
                                 <div className="booking-service-list">
-                                  {services.map(({ title, icon: Icon, note, part }) => {
-                                    const selected = booking.service.includes(title)
+                                  {services.map((service) => {
+                                    const Icon = serviceIconById[service.id] ?? Wrench
+                                    const selected = booking.service.includes(service.title)
                                     return (
-                                      <motion.button type="button" className={selected ? 'booking-service selected' : 'booking-service'} aria-pressed={selected} key={title} onClick={() => updateBooking('service', selected ? booking.service.filter((item) => item !== title) : [...booking.service, title])} whileTap={{ scale: .98 }}>
-                                        <span className="service-icon-wrap"><Icon size={18} /></span><span><strong>{t(title)}</strong><small>{t(note)}</small></span>
-                                        <ServicePartArt kind={part} className="service-part-art booking-service-part" />
+                                      <motion.button type="button" className={selected ? 'booking-service selected' : 'booking-service'} aria-pressed={selected} key={service.id} onClick={() => updateBooking('service', selected ? booking.service.filter((item) => item !== service.title) : [...booking.service, service.title])} whileTap={{ scale: .98 }}>
+                                        <span className="service-icon-wrap"><Icon size={18} /></span><span><strong>{t(service.title)}</strong><small>{t(service.note)}</small></span>
+                                        <ServicePartArt kind={service.part} className="service-part-art booking-service-part" />
                                         <i>{selected && <Check size={15} />}</i>
                                       </motion.button>
                                     )
@@ -1582,6 +1921,23 @@ function MobileApp() {
                         <p className="mobile-payment-note">{t('Setelah pembayaran diterima dan dicatat admin, invoice resmi akan tampil di sini.')}</p>
                         {paymentActionNotice && <p className="mobile-notice" role="status">{paymentActionNotice}</p>}
                         {accountError && <p className="mobile-error" role="alert">{accountError}</p>}
+                        <div className="mobile-section-heading mobile-proposal-heading"><div><span className="mobile-eyebrow">{t('MENUNGGU PERSETUJUAN')}</span><h2>{t('Penawaran tagihan')}</h2></div><WalletCards size={19} /></div>
+                        {proposalNotice && <p className="mobile-notice" role="status">{proposalNotice}</p>}
+                        {proposalError && <p className="mobile-error" role="alert">{proposalError}</p>}
+                        {billingProposals.length ? billingProposals.map((proposal) => (
+                          <CustomerBillingProposalCard
+                            key={proposal.id}
+                            proposal={proposal}
+                            booking={bookings.find((item) => item.id === proposal.booking_id)}
+                            language={language}
+                            busy={proposalBusyId === proposal.id}
+                            onRespond={(decision) => { void respondToProposal(proposal, decision) }}
+                            onConfirmUnpaid={() => { void confirmProposalUnpaid(proposal) }}
+                            onSubmitProof={(amount, transactionAt, file, note) => submitProposalProof(proposal, amount, transactionAt, file, note)}
+                            onFilePickerStart={startFilePicker}
+                            onFilePickerEnd={releaseFilePickerGuard}
+                          />
+                        )) : <p className="mobile-payment-note">{t('Penawaran servis dari admin akan muncul di sini untuk ditinjau sebelum invoice resmi dibuat.')}</p>}
                         {invoices.length ? invoices.map((invoice) => (
                           <article className="mobile-invoice" key={invoice.id}>
                             <div>
@@ -1726,6 +2082,7 @@ function MobileApp() {
                         {accountNotice && <p className="mobile-notice" role="status">{accountNotice}</p>}
                         <button className="mobile-primary-button full-width" type="submit" disabled={accountBusy}>{accountBusy ? t('Memproses...') : accountMode === 'signup' ? t('Buat akun') : t('Masuk')} <ArrowRight size={17} /></button>
                       </form>
+                      {accountMode === 'login' && <button type="button" className="auth-forgot" disabled={accountBusy} onClick={() => { void requestPasswordReset() }}>{t('Lupa password?')}</button>}
                       {accountMode === 'login' && <button className="mobile-google-button" disabled={accountBusy} onClick={() => { void signInWithGoogle() }}><b>G</b> {t('Lanjutkan dengan Google')}</button>}
                       <button className="auth-switch" onClick={() => { setAccountMode(accountMode === 'login' ? 'signup' : 'login'); setAccountError(''); setAccountNotice('') }}>
                         {t(accountMode === 'signup' ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar')}
@@ -1740,54 +2097,75 @@ function MobileApp() {
               {screen === 'chat' && (
                 <section className="mobile-chat-screen">
                   <div className="mobile-page-heading">
-                    <div><span className="mobile-eyebrow">{t('BANTUAN HM MOTOR')}</span><h1>{t('Chat asisten')}</h1></div>
+                    <div><span className="mobile-eyebrow">{t('BANTUAN HM MOTOR')}</span><h1>{chatMode === 'admin' && session ? t('Chat admin') : t('Chat asisten')}</h1></div>
                     <span className="page-heading-icon"><MessageCircle size={20} /></span>
                   </div>
-                  <p className="mobile-chat-disclaimer">{t('Tanyakan hal umum seputar booking, servis, dan pembayaran. Asisten tidak dapat melihat status transaksi atau mengubah data.')}</p>
                   {!session && <p className="mobile-chat-notice" role="status">{t('FAQ tersedia tanpa login. Masuk untuk fitur chat AI dan riwayat akun.')}</p>}
-                  <div className="mobile-chat-thread" aria-live="polite">
-                    {chatMessages.length === 0 ? (
-                      <div className="mobile-chat-welcome">
-                        <Sparkles size={20} />
-                        <strong>{t('Halo, ada yang bisa dibantu?')}</strong>
-                        <div className="mobile-chat-quick-prompts">
-                          {['Bagaimana cara booking servis?', 'Bagaimana status pembayaran diverifikasi?', 'Apa yang perlu disiapkan sebelum servis?'].map((prompt) => (
-                            <button key={prompt} type="button" disabled={chatBusy} onClick={() => { void sendChat(prompt) }}>{t(prompt)}</button>
-                          ))}
-                        </div>
+                  {session && (
+                    <div className="mobile-chat-mode" role="tablist" aria-label={t('Jenis chat')}>
+                      <button type="button" role="tab" aria-selected={chatMode === 'assistant'} className={chatMode === 'assistant' ? 'active' : ''} onClick={() => setChatMode('assistant')}>
+                        <Sparkles size={14} /> {t('Asisten AI')}
+                      </button>
+                      <button type="button" role="tab" aria-selected={chatMode === 'admin'} className={chatMode === 'admin' ? 'active' : ''} onClick={() => setChatMode('admin')}>
+                        <MessageCircle size={14} /> {t('Admin')}
+                      </button>
+                    </div>
+                  )}
+                  {session && chatMode === 'admin' ? (
+                    <CustomerSupportChat userId={session.user.id} t={t} locale={locale} whatsapp={customerServiceWhatsapp} />
+                  ) : (
+                    <>
+                      <p className="mobile-chat-disclaimer">{t('Tanyakan hal umum seputar booking, servis, dan pembayaran. Asisten tidak dapat melihat status transaksi atau mengubah data.')}</p>
+                      <div className="mobile-chat-thread" aria-live="polite" ref={chatThreadRef}>
+                        {chatMessages.length === 0 ? (
+                          <div className="mobile-chat-welcome">
+                            <Sparkles size={20} />
+                            <strong>{t('Halo, ada yang bisa dibantu?')}</strong>
+                            <div className="mobile-chat-quick-prompts">
+                              {['Bagaimana cara booking servis?', 'Bagaimana status pembayaran diverifikasi?', 'Apa yang perlu disiapkan sebelum servis?'].map((prompt) => (
+                                <button key={prompt} type="button" disabled={chatBusy} onClick={() => { void sendChat(prompt) }}>{t(prompt)}</button>
+                              ))}
+                            </div>
+                          </div>
+                        ) : chatMessages.map((message, index) => (
+                          <div className={`mobile-chat-message ${message.role}`} key={`${index}-${message.role}`}>
+                            <small>{message.role === 'assistant' ? (message.source === 'faq' ? 'FAQ HM MOTOR' : t('ASISTEN HM MOTOR')) : t('Anda')}</small>
+                            <p>{message.content}</p>
+                            {typeof message.at === 'number' && (
+                              <time dateTime={new Date(message.at).toISOString()}>
+                                {new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(message.at)}
+                              </time>
+                            )}
+                          </div>
+                        ))}
+                        {chatBusy && <div className="mobile-chat-message assistant"><small>{t('ASISTEN HM MOTOR')}</small><p>{t('Menyiapkan jawaban...')}</p></div>}
+                        {chatNotice && <p className="mobile-chat-notice" role="status">{chatNotice}</p>}
                       </div>
-                    ) : chatMessages.map((message, index) => (
-                      <div className={`mobile-chat-message ${message.role}`} key={`${index}-${message.role}`}>
-                        <small>{message.role === 'assistant' ? (message.source === 'faq' ? 'FAQ HM MOTOR' : t('ASISTEN HM MOTOR')) : t('Anda')}</small>
-                        <p>{message.content}</p>
-                      </div>
-                    ))}
-                    {chatBusy && <div className="mobile-chat-message assistant"><small>{t('ASISTEN HM MOTOR')}</small><p>{t('Menyiapkan jawaban...')}</p></div>}
-                    {chatNotice && <p className="mobile-chat-notice" role="status">{chatNotice}</p>}
-                  </div>
-                  <form className="mobile-chat-composer" onSubmit={submitChat}>
-                    <label htmlFor="mobile-chat-input">{t('Pesan')}</label>
-                    <textarea
-                      id="mobile-chat-input"
-                      value={chatInput}
-                      onChange={(event) => setChatInput(event.target.value)}
-                      placeholder={t('Tulis pertanyaan...')}
-                      maxLength={1000}
-                      rows={3}
-                      disabled={chatBusy}
-                    />
-                    <button className="mobile-primary-button full-width" type="submit" disabled={chatBusy || !chatInput.trim()}>
-                      {chatBusy ? t('Mengirim...') : t('Kirim pesan')} <ArrowRight size={17} />
-                    </button>
-                  </form>
-                  <div className="mobile-help-card"><MessageCircle size={18} /><div><strong>{t('Butuh bantuan langsung?')}</strong><small>{t('Hubungi admin HM MOTOR via WhatsApp.')}</small></div><a href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer" aria-label="Chat WhatsApp"><ArrowRight size={16} /></a></div>
+                      <form className="mobile-chat-composer" onSubmit={submitChat}>
+                        <label htmlFor="mobile-chat-input">{t('Pesan')}</label>
+                        <textarea
+                          id="mobile-chat-input"
+                          value={chatInput}
+                          onChange={(event) => setChatInput(event.target.value)}
+                          placeholder={t('Tulis pertanyaan...')}
+                          maxLength={1000}
+                          rows={3}
+                          disabled={chatBusy}
+                        />
+                        <button className="mobile-primary-button full-width" type="submit" disabled={chatBusy || !chatInput.trim()}>
+                          {chatBusy ? t('Mengirim...') : t('Kirim pesan')} <ArrowRight size={17} />
+                        </button>
+                      </form>
+                      <div className="mobile-help-card"><MessageCircle size={18} /><div><strong>{t('Butuh bantuan langsung?')}</strong><small>{t('Hubungi admin HM MOTOR via WhatsApp.')}</small></div><a href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer" aria-label="Chat WhatsApp"><ArrowRight size={16} /></a></div>
+                    </>
+                  )}
                 </section>
               )}
             </motion.main>
           </AnimatePresence>
 
           <nav className="mobile-tabbar" aria-label="Navigasi aplikasi">
-            <TabButton label={t('Beranda')} active={screen === 'home'} onClick={() => changeScreen('home')}><Home size={20} /></TabButton>
+            <TabButton label={t('Beranda')} active={screen === 'home' || screen === 'service'} onClick={() => changeScreen('home')}><Home size={20} /></TabButton>
             <TabButton label={t('Booking')} active={screen === 'booking'} onClick={() => changeScreen('booking')}><CalendarDays size={20} /></TabButton>
             <TabButton label={t('Riwayat')} active={screen === 'history'} onClick={() => changeScreen('history')}><Clock3 size={20} /></TabButton>
             <TabButton label={t('Chat')} active={screen === 'chat'} onClick={() => changeScreen('chat')}><MessageCircle size={20} /></TabButton>
@@ -1798,6 +2176,164 @@ function MobileApp() {
       </div>
     </MotionConfig>
   ), language)
+}
+
+function CustomerBillingProposalCard({
+  proposal,
+  booking,
+  language,
+  busy,
+  onRespond,
+  onConfirmUnpaid,
+  onSubmitProof,
+  onFilePickerStart,
+  onFilePickerEnd,
+}: {
+  proposal: BillingProposal
+  booking: Booking | undefined
+  language: 'id' | 'en'
+  busy: boolean
+  onRespond: (decision: 'accepted' | 'declined') => void
+  onConfirmUnpaid: () => void
+  onSubmitProof: (amount: string, transactionAt: string, file: File, note: string) => Promise<boolean>
+  onFilePickerStart: () => void
+  onFilePickerEnd: () => void
+}) {
+  const t = (text: string) => translateUi(text, language)
+  const locale = language === 'en' ? 'en-US' : 'id-ID'
+  const formatRupiah = (value: number) => `Rp ${Number(value).toLocaleString(locale)}`
+  const [showProofForm, setShowProofForm] = useState(false)
+  const statusLabel = proposal.status === 'sent'
+    ? t('Menunggu keputusan Anda')
+    : proposal.status === 'accepted'
+      ? t('Disetujui')
+      : proposal.status === 'declined'
+        ? t('Ditolak')
+        : proposal.status === 'invoiced'
+          ? t('Invoice resmi diterbitkan')
+          : proposal.status
+  const paymentStatusLabel = proposal.payment_status === 'pending'
+    ? t('Bukti menunggu verifikasi admin')
+    : proposal.payment_status === 'verified'
+      ? t('Pembayaran terverifikasi admin')
+      : proposal.admin_payment_status === 'paid'
+        ? t('Admin konfirmasi sudah dibayar')
+        : proposal.admin_payment_status === 'unpaid'
+          ? t('Admin konfirmasi belum dibayar')
+          : proposal.payment_status === 'rejected'
+            ? t('Bukti perlu dikirim ulang')
+            : proposal.customer_payment_status === 'unpaid'
+              ? t('Anda mengonfirmasi belum membayar')
+              : proposal.customer_payment_status === 'paid'
+                ? t('Anda mengonfirmasi sudah membayar')
+                : t('Belum ada konfirmasi pembayaran')
+  return (
+    <article className="mobile-invoice mobile-proposal-card">
+      <div className="mobile-proposal-head">
+        <div>
+          <span className="mobile-eyebrow">{t('PENAWARAN SERVIS')}</span>
+          <strong>{proposal.description}</strong>
+        </div>
+        <span className="mobile-proposal-status">{statusLabel}</span>
+      </div>
+      {booking && <small>{booking.brand} {booking.model} · {booking.plate}</small>}
+      <div className="mobile-proposal-items">
+        {(proposal.items || []).map((item, index) => (
+          <div className="mobile-proposal-item" key={`${proposal.id}-item-${index}`}>
+            <small>{item.description} · {Number(item.quantity).toLocaleString(locale)} × {formatRupiah(item.unit_price)}</small>
+            <strong>{formatRupiah(Number(item.quantity) * Number(item.unit_price))}</strong>
+          </div>
+        ))}
+      </div>
+      <div className="mobile-proposal-total">
+        <small>{t('Total penawaran')}</small>
+        <strong>{formatRupiah(proposal.amount)}</strong>
+      </div>
+      {proposal.due_at && <small>{t('Batas penawaran:')} {new Date(proposal.due_at).toLocaleDateString(locale)}</small>}
+      <small>{t('Metode')}: {proposal.payment_method === 'qris' ? 'QRIS' : t('Transfer bank')} · {paymentStatusLabel}</small>
+      {proposal.proof_object_path && (
+        <PaymentFileActions
+          fileName={proposal.proof_object_path.split('/').pop() || 'proposal-proof'}
+          contentType={contentTypeFromFileName(proposal.proof_object_path)}
+          language={language}
+          resolveUrl={async () => {
+            const { data, error } = await supabase.storage
+              .from('payment-proofs')
+              .createSignedUrl(proposal.proof_object_path as string, 60)
+            if (error) throw error
+            return data.signedUrl
+          }}
+        />
+      )}
+      {proposal.payment_instructions && <small>{proposal.payment_instructions}</small>}
+      {proposal.payment_method === 'qris' && proposal.qris_image_url && (
+        <img className="mobile-proposal-qris" src={proposal.qris_image_url} alt={t('QRIS pembayaran')} />
+      )}
+      {(proposal.attachments || []).map((attachment) => (
+        <div className="mobile-proposal-attachment" key={attachment.path}>
+          <small>{attachment.file_name}</small>
+          <PaymentFileActions
+            fileName={attachment.file_name}
+            contentType={attachment.content_type}
+            language={language}
+            resolveUrl={async () => {
+              const { data, error } = await supabase.storage
+                .from('billing-attachments')
+                .createSignedUrl(attachment.path, 60)
+              if (error) throw error
+              return data.signedUrl
+            }}
+          />
+        </div>
+      ))}
+      {proposal.reviewer_note && <p className="mobile-error" role="status">{t('Catatan admin:')} {proposal.reviewer_note}</p>}
+      {proposal.status === 'sent' && (
+        <>
+          <small>{t('Periksa rincian dan metode pembayaran sebelum menyetujui.')}</small>
+          <div className="mobile-proposal-actions">
+            <button type="button" className="mobile-secondary-button" disabled={busy} onClick={() => onRespond('declined')}>{t('Tolak')}</button>
+            <button type="button" className="mobile-primary-button" disabled={busy} onClick={() => onRespond('accepted')}>{t('Setujui penawaran')}</button>
+          </div>
+        </>
+      )}
+      {proposal.status === 'accepted' && (
+        <>
+          {proposal.admin_payment_status !== 'unconfirmed' ? (
+            <small>{t('Status pembayaran sudah dikonfirmasi admin:')} {paymentStatusLabel}.</small>
+          ) : proposal.payment_status === 'pending' ? (
+            <small>{t('Bukti sudah dikirim. Admin akan memeriksa sebelum invoice diterbitkan.')}</small>
+          ) : proposal.payment_status === 'verified' ? (
+            <small>{t('Pembayaran telah diverifikasi. Invoice resmi akan diterbitkan admin.')}</small>
+          ) : (
+            <>
+              {proposal.customer_payment_status !== 'unpaid' && (
+                <button type="button" className="mobile-secondary-button full-width" disabled={busy} onClick={onConfirmUnpaid}>{t('Konfirmasi belum dibayar')}</button>
+              )}
+              <button type="button" className="mobile-secondary-button full-width" disabled={busy} onClick={() => setShowProofForm((value) => !value)}>
+                {showProofForm ? t('Tutup kirim bukti') : t('Konfirmasi sudah dibayar · kirim bukti')}
+              </button>
+              {showProofForm && (
+                <PaymentProofForm
+                  invoiceId={proposal.id}
+                  outstanding={Number(proposal.amount)}
+                  method={proposal.payment_method}
+                  language={language}
+                  busy={busy}
+                  hasPendingProof={false}
+                  onFilePickerStart={onFilePickerStart}
+                  onFilePickerEnd={onFilePickerEnd}
+                  onSubmit={onSubmitProof}
+                />
+              )}
+            </>
+          )}
+        </>
+      )}
+      {proposal.status === 'invoiced' && (
+        <small>{t('Invoice resmi dapat dibuka pada bagian invoice di bawah.')}{proposal.invoice_id ? ` · ${proposal.invoice_id}` : ''}</small>
+      )}
+    </article>
+  )
 }
 
 function PaymentProofForm({
@@ -1930,6 +2466,23 @@ function PaymentProofForm({
         />
       </label>
       {file && <small>File siap dikirim: {file.name}</small>}
+      {file && (
+        <button
+          type="button"
+          className="mobile-secondary-button"
+          onClick={() => {
+            setFile(null)
+            setPreviewUrl('')
+            setFileDraftError('')
+            if (fileInputRef.current) fileInputRef.current.value = ''
+            void removePaymentProofDraft(draftKey).catch((error: unknown) => {
+              setFileDraftError(error instanceof Error ? error.message : 'Draft bukti tidak dapat dihapus.')
+            })
+          }}
+        >
+          Hapus file bukti
+        </button>
+      )}
       {fileDraftError && <p className="mobile-error" role="alert">{fileDraftError}</p>}
       {previewUrl && <img className="mobile-payment-proof-preview" src={previewUrl} alt="Pratinjau bukti pembayaran" />}
       {file?.type === 'application/pdf' && <small>PDF siap dikirim: {file.name}</small>}

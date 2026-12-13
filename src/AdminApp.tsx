@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { ArrowRight, Bot, CalendarDays, CircleGauge, Moon, Plus, Printer, ReceiptText, RefreshCw, Sun, Trash2 } from 'lucide-react'
+import { ArrowRight, Bot, Boxes, CalendarDays, CircleGauge, MessageCircle, Moon, Plus, Printer, ReceiptText, RefreshCw, Sun, Trash2, Users, Wallet, WalletCards } from 'lucide-react'
 import PaymentFileActions from './PaymentFileActions'
+import AdminSupportChat from './AdminSupportChat'
 import {
   contentTypeFromFileName,
   PAYMENT_FILE_MAX_BYTES,
@@ -76,6 +77,44 @@ type PaymentProof = {
   reviewer_note: string | null
   reviewed_by: string | null
   reviewed_at: string | null
+  created_at: string
+}
+
+type BillingProposalItem = {
+  item_type: string
+  description: string
+  quantity: number
+  unit_price: number
+}
+
+type BillingProposalAttachment = {
+  path: string
+  file_name: string
+  content_type: string
+}
+
+type BillingProposal = {
+  id: string
+  booking_id: string
+  customer_id: string
+  description: string
+  items: BillingProposalItem[]
+  amount: number
+  due_at: string | null
+  payment_method: string
+  payment_instructions: string
+  qris_image_url: string
+  status: string
+  customer_payment_status: string
+  payment_status: string
+  payment_amount: number
+  proof_object_path: string | null
+  attachments: BillingProposalAttachment[]
+  admin_payment_status: string
+  transaction_at: string | null
+  customer_note: string | null
+  reviewer_note: string | null
+  invoice_id: string | null
   created_at: string
 }
 
@@ -274,6 +313,205 @@ const formatReportDate = (date: string, locale = 'id-ID') =>
     year: 'numeric',
   })
 
+function AdminBillingProposalCard({
+  proposal,
+  booking,
+  locale,
+  language,
+  busy,
+  onReview,
+  onSetPaymentStatus,
+  onIssueInvoice,
+}: {
+  proposal: BillingProposal
+  booking: AdminBooking | undefined
+  locale: string
+  language: 'id' | 'en'
+  busy: boolean
+  onReview: (decision: 'verified' | 'rejected', note: string) => void
+  onSetPaymentStatus: (decision: 'paid' | 'unpaid') => void
+  onIssueInvoice: () => void
+}) {
+  const [reviewerNote, setReviewerNote] = useState('')
+  const formatRupiah = (value: number) => new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(value)
+  const statusText = proposal.status === 'sent'
+    ? 'Menunggu konfirmasi customer'
+    : proposal.status === 'accepted'
+      ? 'Disetujui customer'
+      : proposal.status === 'declined'
+        ? 'Ditolak customer'
+        : proposal.status === 'invoiced'
+          ? 'Invoice resmi diterbitkan'
+          : proposal.status
+  const paymentStateText = proposal.payment_status === 'pending'
+    ? 'Bukti menunggu verifikasi'
+    : proposal.payment_status === 'verified'
+      ? 'Pembayaran terverifikasi'
+      : proposal.admin_payment_status === 'paid'
+        ? 'Admin konfirmasi sudah dibayar'
+        : proposal.admin_payment_status === 'unpaid'
+          ? 'Admin konfirmasi belum dibayar'
+          : proposal.payment_status === 'rejected'
+            ? 'Bukti perlu dikirim ulang'
+            : proposal.customer_payment_status === 'unpaid'
+              ? 'Customer konfirmasi belum dibayar'
+              : proposal.customer_payment_status === 'paid'
+                ? 'Customer konfirmasi sudah dibayar'
+                : 'Belum ada konfirmasi pembayaran'
+  const canReview = proposal.status === 'accepted' && proposal.payment_status === 'pending'
+  const canSetPaymentStatus = proposal.status === 'accepted' &&
+    proposal.payment_status !== 'pending' && proposal.payment_status !== 'verified'
+  const canIssueInvoice = proposal.status === 'accepted' && !proposal.invoice_id && (
+    proposal.payment_status === 'verified' ||
+    (
+      (proposal.payment_status === 'unpaid' || proposal.payment_status === 'rejected') &&
+      (proposal.customer_payment_status === 'unpaid' ||
+        proposal.admin_payment_status === 'paid' ||
+        proposal.admin_payment_status === 'unpaid')
+    )
+  )
+  const paid = proposal.payment_status === 'verified' || proposal.admin_payment_status === 'paid'
+  return localizeUiNode((
+    <article className="admin-proposal-card">
+      <div className="admin-proposal-head">
+        <div>
+          <strong>{proposal.description}</strong>
+          <small>
+            {booking
+              ? `${booking.name} · ${booking.brand} ${booking.model} · ${booking.plate}`
+              : `Booking ${proposal.booking_id}`}
+          </small>
+        </div>
+        <span className={`invoice-status ${paid ? 'is-paid' : ''}`}>{statusText}</span>
+      </div>
+      <div className="admin-proposal-items">
+        {(proposal.items || []).map((item, index) => (
+          <div key={`${proposal.id}-item-${index}`}>
+            <small>{item.description} · {Number(item.quantity).toLocaleString(locale)} × {formatRupiah(Number(item.unit_price))}</small>
+            <strong>{formatRupiah(Number(item.quantity) * Number(item.unit_price))}</strong>
+          </div>
+        ))}
+      </div>
+      <div className="admin-proposal-total">
+        <span>{'Total'} {formatRupiah(Number(proposal.amount))}</span>
+        <small>{proposal.payment_method === 'qris' ? 'QRIS' : 'Transfer bank'} · {paymentStateText}</small>
+      </div>
+      {proposal.due_at && <small>{'Batas penawaran'} {new Date(proposal.due_at).toLocaleDateString(locale)}</small>}
+      {proposal.payment_instructions && <small className="admin-proposal-note">{proposal.payment_instructions}</small>}
+      {proposal.payment_method === 'qris' && proposal.qris_image_url && (
+        <img className="admin-proposal-qris" src={proposal.qris_image_url} alt="QRIS penawaran" />
+      )}
+      {proposal.proof_object_path && (
+        <PaymentFileActions
+          fileName={proposal.proof_object_path.split('/').pop() || 'proposal-proof'}
+          contentType={contentTypeFromFileName(proposal.proof_object_path)}
+          language={language}
+          resolveUrl={async () => {
+            const { data, error } = await supabase.storage
+              .from('payment-proofs')
+              .createSignedUrl(proposal.proof_object_path as string, 300)
+            if (error) throw error
+            return data.signedUrl
+          }}
+        />
+      )}
+      {(proposal.attachments || []).map((attachment) => (
+        <div className="admin-proposal-attachment" key={attachment.path}>
+          <small>{attachment.file_name}</small>
+          <PaymentFileActions
+            fileName={attachment.file_name}
+            contentType={attachment.content_type}
+            language={language}
+            resolveUrl={async () => {
+              const { data, error } = await supabase.storage
+                .from('billing-attachments')
+                .createSignedUrl(attachment.path, 300)
+              if (error) throw error
+              return data.signedUrl
+            }}
+          />
+        </div>
+      ))}
+      {proposal.customer_note && (
+        <small className="admin-proposal-note"><strong>Catatan customer</strong><br />{proposal.customer_note}</small>
+      )}
+      {proposal.reviewer_note && (
+        <small className="admin-proposal-note"><strong>Catatan admin</strong><br />{proposal.reviewer_note}</small>
+      )}
+      {canReview && (
+        <div className="admin-proposal-actions">
+          <small>{'Bukti'} {formatRupiah(Number(proposal.payment_amount))}
+            {proposal.transaction_at ? ` · ${new Date(proposal.transaction_at).toLocaleDateString(locale)}` : ''}
+          </small>
+          <input
+            value={reviewerNote}
+            onChange={(event) => setReviewerNote(event.target.value.slice(0, 500))}
+            placeholder="Catatan penolakan (wajib jika ditolak)"
+            aria-label="Catatan penolakan bukti pembayaran penawaran"
+            maxLength={500}
+          />
+          <div>
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={busy || !reviewerNote.trim()}
+              onClick={() => onReview('rejected', reviewerNote)}
+            >
+              Minta kirim ulang
+            </button>
+            <button type="button" disabled={busy} onClick={() => onReview('verified', '')}>
+              Konfirmasi sudah dibayar
+            </button>
+          </div>
+        </div>
+      )}
+      {canSetPaymentStatus && (
+        <div className="admin-proposal-actions">
+          <small>Konfirmasi status pembayaran</small>
+          <div>
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={busy || proposal.admin_payment_status === 'unpaid'}
+              onClick={() => onSetPaymentStatus('unpaid')}
+            >
+              Belum dibayar
+            </button>
+            <button
+              type="button"
+              disabled={busy || proposal.admin_payment_status === 'paid'}
+              onClick={() => onSetPaymentStatus('paid')}
+            >
+              Sudah dibayar
+            </button>
+          </div>
+        </div>
+      )}
+      {canIssueInvoice && (
+        <button type="button" className="admin-proposal-issue" disabled={busy} onClick={onIssueInvoice}>
+          {proposal.payment_status === 'verified'
+            ? <>{'Terbitkan invoice · pembayaran'} {formatRupiah(Number(proposal.payment_amount))}</>
+            : proposal.admin_payment_status === 'paid'
+              ? <>{'Terbitkan invoice · lunas'} {formatRupiah(Number(proposal.amount))}</>
+              : 'Terbitkan invoice · belum dibayar'}
+        </button>
+      )}
+      {proposal.status === 'accepted' && !canIssueInvoice && !canReview && !canSetPaymentStatus && (
+        <small className="admin-proposal-note">
+          Menunggu customer mengonfirmasi status pembayaran atau mengirim bukti.
+        </small>
+      )}
+      {proposal.status === 'invoiced' && proposal.invoice_id && (
+        <small className="admin-proposal-note">Invoice ID: {proposal.invoice_id}</small>
+      )}
+    </article>
+  ), language)
+}
+
 function AdminApp() {
   const [theme, setTheme] = useState(() => readThemePreference('hm-admin-theme'))
   const [language, setLanguage] = useState(() => readLanguagePreference('hm-admin-language'))
@@ -338,6 +576,11 @@ function AdminApp() {
   const [invoicePayments, setInvoicePayments] = useState<InvoicePayment[]>([])
   const [paymentProofs, setPaymentProofs] = useState<PaymentProof[]>([])
   const [proofReviewBusyId, setProofReviewBusyId] = useState<string | null>(null)
+  const [billingProposals, setBillingProposals] = useState<BillingProposal[]>([])
+  const [proposalBusyId, setProposalBusyId] = useState('')
+  const [proposalNotice, setProposalNotice] = useState('')
+  const [proposalError, setProposalError] = useState('')
+  const [proposalFormBusy, setProposalFormBusy] = useState(false)
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
@@ -363,6 +606,37 @@ function AdminApp() {
   const [adminRefreshToken, setAdminRefreshToken] = useState(0)
   const [archiveBusy, setArchiveBusy] = useState(false)
   const [archiveNotice, setArchiveNotice] = useState('')
+  const [activeAdminSection, setActiveAdminSection] = useState('overview')
+
+  useEffect(() => {
+    if (!session || !staffRole) return
+    const sectionIds = [
+      'admin-bookings',
+      'admin-finance',
+      'admin-inventory',
+      'admin-billing-proposals',
+      'admin-support-chat',
+      'admin-staff',
+      'ai-agent-settings',
+    ]
+    const onScroll = () => {
+      let current = 'overview'
+      let bestTop = -Infinity
+      for (const id of sectionIds) {
+        const element = document.getElementById(id)
+        if (!element) continue
+        const top = element.getBoundingClientRect().top
+        if (top <= 160 && top > bestTop) {
+          bestTop = top
+          current = id
+        }
+      }
+      setActiveAdminSection(current)
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [session, staffRole])
 
   useEffect(() => {
     saveThemePreference('hm-admin-theme', theme)
@@ -406,6 +680,9 @@ function AdminApp() {
         setDailyReport([])
         setDailyReportError('')
         setDailyReportLoading(false)
+        setBillingProposals([])
+        setProposalNotice('')
+        setProposalError('')
       }
     })
 
@@ -501,7 +778,7 @@ function AdminApp() {
       setDailyReportError('')
       setDailyReportLoading(isFinanceStaffRole(role.role))
       setStaffRole(role.role)
-      const [bookingResult, invoiceResult, itemResult, paymentResult, proofResult, expenseResult, inventoryResult, supplierResult, movementResult, paymentSettingsResult] = await Promise.all([
+      const [bookingResult, invoiceResult, itemResult, paymentResult, proofResult, proposalResult, expenseResult, inventoryResult, supplierResult, movementResult, paymentSettingsResult] = await Promise.all([
         supabase
           .from('bookings')
           .select('id, name, phone, brand, model, plate, service, date, time, status, customer_id')
@@ -521,6 +798,10 @@ function AdminApp() {
         supabase
           .from('payment_proofs')
           .select('id, invoice_id, customer_id, object_path, amount, payment_method, transaction_at, status, customer_note, reviewer_note, reviewed_by, reviewed_at, created_at')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('billing_proposals')
+          .select('id, booking_id, customer_id, description, items, amount, due_at, payment_method, payment_instructions, qris_image_url, status, customer_payment_status, payment_status, payment_amount, proof_object_path, attachments, admin_payment_status, transaction_at, customer_note, reviewer_note, invoice_id, created_at')
           .order('created_at', { ascending: false }),
         supabase
           .from('expenses')
@@ -572,6 +853,10 @@ function AdminApp() {
         setAdminError(proofResult.error.message)
         setPaymentProofs([])
       } else setPaymentProofs(proofResult.data || [])
+      if (proposalResult.error) {
+        setProposalError(proposalResult.error.message)
+        setBillingProposals([])
+      } else setBillingProposals((proposalResult.data as BillingProposal[] | null) || [])
       if (expenseResult.error) {
         setAdminError(expenseResult.error.message)
         setExpenses([])
@@ -639,6 +924,19 @@ function AdminApp() {
       setPaymentProofs(data || [])
     }
 
+    const refreshBillingProposals = async () => {
+      const { data, error } = await supabase
+        .from('billing_proposals')
+        .select('id, booking_id, customer_id, description, items, amount, due_at, payment_method, payment_instructions, qris_image_url, status, customer_payment_status, payment_status, payment_amount, proof_object_path, attachments, admin_payment_status, transaction_at, customer_note, reviewer_note, invoice_id, created_at')
+        .order('created_at', { ascending: false })
+      if (!active) return
+      if (error) {
+        setProposalError(error.message)
+        return
+      }
+      setBillingProposals((data as BillingProposal[] | null) || [])
+    }
+
     const channel = supabase
       .channel(`admin-payment-proofs-${realtimeUserId}`)
       .on('postgres_changes', {
@@ -646,14 +944,21 @@ function AdminApp() {
         schema: 'public',
         table: 'payment_proofs',
       }, () => { void refreshPaymentProofs() })
+      // No billing_proposals binding: the table is not in the realtime
+      // publication; proposals refresh via the 15s poll below.
       .subscribe((status) => {
         if (active && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) {
           setAdminError('Pembaruan bukti transaksi tidak tersambung. Muat ulang aplikasi.')
         }
       })
 
+    const proposalPoll = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refreshBillingProposals()
+    }, 15000)
+
     return () => {
       active = false
+      window.clearInterval(proposalPoll)
       void supabase.removeChannel(channel)
     }
   }, [realtimeUserId, staffRole])
@@ -1075,6 +1380,192 @@ function AdminApp() {
       setInvoiceLines([newInvoiceLine()])
     }
     setInvoiceBusy(false)
+  }
+
+  const reloadBillingProposals = async () => {
+    const { data, error } = await supabase
+      .from('billing_proposals')
+      .select('id, booking_id, customer_id, description, items, amount, due_at, payment_method, payment_instructions, qris_image_url, status, customer_payment_status, payment_status, payment_amount, proof_object_path, attachments, admin_payment_status, transaction_at, customer_note, reviewer_note, invoice_id, created_at')
+      .order('created_at', { ascending: false })
+    if (error) throw error
+    setBillingProposals((data as BillingProposal[] | null) || [])
+  }
+
+  const createBillingProposal = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
+    const bookingId = String(form.get('proposalBookingId') || '')
+    const booking = adminBookings.find((item) => item.id === bookingId && item.customer_id)
+    const description = String(form.get('proposalDescription') || '').trim()
+    const lineDescription = String(form.get('proposalLineDescription') || '').trim()
+    const quantity = Number(form.get('proposalQuantity') || 0)
+    const unitPrice = Number(form.get('proposalUnitPrice') || 0)
+    const dueDate = String(form.get('proposalDueDate') || '')
+    const paymentMethod = String(form.get('proposalPaymentMethod') || '')
+    const attachmentEntry = form.get('proposalAttachment')
+    const attachment = attachmentEntry && typeof attachmentEntry !== 'string' && attachmentEntry.size > 0
+      ? attachmentEntry
+      : null
+    const adminId = session?.user.id
+
+    if (!adminId) {
+      setProposalError('Sesi admin berakhir. Silakan masuk kembali.')
+      return
+    }
+    if (!booking) {
+      setProposalError('Pilih booking pelanggan yang sudah terhubung ke akun.')
+      return
+    }
+    if (!description || description.length > 500 || !lineDescription || lineDescription.length > 250 ||
+      !Number.isFinite(quantity) || quantity <= 0 || quantity > 999999 ||
+      !Number.isFinite(unitPrice) || unitPrice <= 0 || unitPrice > 9_999_999_999) {
+      setProposalError('Lengkapi judul, rincian, jumlah, dan harga penawaran yang valid.')
+      return
+    }
+    const total = Math.round(quantity * unitPrice * 100) / 100
+    if (!Number.isFinite(total) || total <= 0 || total > 9_999_999_999 || !Number.isInteger(total)) {
+      setProposalError('Total penawaran harus berupa rupiah utuh dan tidak melebihi batas sistem.')
+      return
+    }
+    if (!['bank_transfer', 'qris'].includes(paymentMethod)) {
+      setProposalError('Pilih metode pembayaran transfer bank atau QRIS.')
+      return
+    }
+    if (dueDate && Number.isNaN(new Date(`${dueDate}T23:59:59`).getTime())) {
+      setProposalError('Gunakan tanggal batas penawaran yang valid.')
+      return
+    }
+    let attachmentContentType: string | null = null
+    let attachmentExtension: string | null = null
+    if (attachment) {
+      attachmentContentType = paymentUploadContentType(attachment.type, attachment.name)
+      attachmentExtension = attachmentContentType ? paymentFileExtension(attachmentContentType) : null
+      if (!attachmentContentType || !attachmentExtension || attachment.size > PAYMENT_FILE_MAX_BYTES) {
+        setProposalError('Lampiran harus JPG, PNG, atau PDF dan maksimal 5 MB.')
+        return
+      }
+    }
+
+    setProposalFormBusy(true)
+    setProposalError('')
+    setProposalNotice('')
+    let attachmentPath: string | null = null
+    try {
+      const attachments: BillingProposalAttachment[] = []
+      if (attachment && attachmentContentType && attachmentExtension) {
+        attachmentPath = `${adminId}/${crypto.randomUUID()}.${attachmentExtension}`
+        const { error: uploadError } = await supabase.storage
+          .from('billing-attachments')
+          .upload(attachmentPath, attachment, { contentType: attachmentContentType, upsert: false })
+        if (uploadError) throw uploadError
+        attachments.push({
+          path: attachmentPath,
+          file_name: attachment.name.slice(0, 250),
+          content_type: attachmentContentType,
+        })
+      }
+      const { error } = await supabase.rpc('create_billing_proposal_with_attachments', {
+        p_booking_id: booking.id,
+        p_description: description,
+        p_items: [{
+          item_type: 'service',
+          description: lineDescription,
+          quantity,
+          unit_price: unitPrice,
+        }],
+        p_due_at: dueDate ? new Date(`${dueDate}T23:59:59`).toISOString() : null,
+        p_payment_method: paymentMethod,
+        p_attachments: attachments,
+      })
+      if (error) {
+        if (attachmentPath) {
+          const { error: cleanupError } = await supabase.storage.from('billing-attachments').remove([attachmentPath])
+          if (cleanupError) console.error('Could not clean up an unsubmitted proposal attachment.', cleanupError)
+        }
+        throw error
+      }
+      await reloadBillingProposals()
+      formElement.reset()
+      setProposalNotice(`Penawaran ${total.toLocaleString(locale)} dikirim ke customer.`)
+    } catch (error) {
+      setProposalError(error instanceof Error ? error.message : 'Penawaran tagihan gagal dikirim.')
+    } finally {
+      setProposalFormBusy(false)
+    }
+  }
+
+  const reviewProposalPayment = async (
+    proposal: BillingProposal,
+    decision: 'verified' | 'rejected',
+    note: string,
+  ) => {
+    if (proposalBusyId) return
+    if (decision === 'rejected' && !note.trim()) {
+      setProposalError('Catatan wajib diisi saat meminta customer mengirim ulang bukti.')
+      return
+    }
+    setProposalBusyId(proposal.id)
+    setProposalError('')
+    setProposalNotice('')
+    try {
+      const { error } = await supabase.rpc('review_billing_proposal_payment', {
+        p_proposal_id: proposal.id,
+        p_decision: decision,
+        p_reviewer_note: note.trim() || null,
+      })
+      if (error) throw error
+      await reloadBillingProposals()
+      setProposalNotice(decision === 'verified'
+        ? 'Pembayaran penawaran diverifikasi.'
+        : 'Customer diminta mengirim ulang bukti pembayaran.')
+    } catch (error) {
+      setProposalError(error instanceof Error ? error.message : 'Bukti pembayaran penawaran gagal ditinjau.')
+    } finally {
+      setProposalBusyId('')
+    }
+  }
+
+  const setProposalPaymentStatus = async (proposal: BillingProposal, decision: 'paid' | 'unpaid') => {
+    if (proposalBusyId) return
+    setProposalBusyId(proposal.id)
+    setProposalError('')
+    setProposalNotice('')
+    try {
+      const { error } = await supabase.rpc('admin_set_billing_proposal_payment_status', {
+        p_proposal_id: proposal.id,
+        p_decision: decision,
+      })
+      if (error) throw error
+      await reloadBillingProposals()
+      setProposalNotice(decision === 'paid'
+        ? 'Status pembayaran ditandai sudah dibayar.'
+        : 'Status pembayaran ditandai belum dibayar.')
+    } catch (error) {
+      setProposalError(error instanceof Error ? error.message : 'Status pembayaran penawaran gagal disimpan.')
+    } finally {
+      setProposalBusyId('')
+    }
+  }
+
+  const issueProposalInvoice = async (proposal: BillingProposal) => {
+    if (proposalBusyId) return
+    setProposalBusyId(proposal.id)
+    setProposalError('')
+    setProposalNotice('')
+    try {
+      const { error } = await supabase.rpc('issue_invoice_from_billing_proposal', {
+        p_proposal_id: proposal.id,
+      })
+      if (error) throw error
+      await reloadBillingProposals()
+      setAdminRefreshToken((current) => current + 1)
+      setProposalNotice('Invoice resmi diterbitkan dari penawaran tagihan.')
+    } catch (error) {
+      setProposalError(error instanceof Error ? error.message : 'Invoice penawaran gagal diterbitkan.')
+    } finally {
+      setProposalBusyId('')
+    }
   }
 
   const recordPayment = async (event: FormEvent<HTMLFormElement>) => {
@@ -1838,10 +2329,19 @@ function AdminApp() {
             <span className="brand-lockup"><span className="brand-name"><strong>HM</strong><b>MOTOR</b></span><small>AUTOMOTIVE CARE</small></span>
           </a>
           <nav className="admin-nav" aria-label={language === 'en' ? 'Admin navigation' : 'Navigasi admin'}>
-            <button className="active" onClick={() => { setAdminError(''); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><CircleGauge size={18} /> {t('Overview')}</button>
-            <button onClick={() => { setAdminError(''); document.querySelector('.admin-table-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}><CalendarDays size={18} /> {t('Booking')}</button>
+            <button className={activeAdminSection === 'overview' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('overview'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><CircleGauge size={18} /> {t('Overview')}</button>
+            <button className={activeAdminSection === 'admin-bookings' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('admin-bookings'); document.getElementById('admin-bookings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}><CalendarDays size={18} /> {t('Booking')}</button>
+            {isFinanceStaffRole(staffRole) && (
+              <button className={activeAdminSection === 'admin-billing-proposals' ? 'active' : ''} onClick={() => { setProposalError(''); setActiveAdminSection('admin-billing-proposals'); document.getElementById('admin-billing-proposals')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}><WalletCards size={18} /> {t('Penawaran')}</button>
+            )}
+            <button className={activeAdminSection === 'admin-support-chat' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('admin-support-chat'); document.getElementById('admin-support-chat')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}><MessageCircle size={18} /> {t('Chat pelanggan')}</button>
+            <button className={activeAdminSection === 'admin-finance' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('admin-finance'); document.getElementById('admin-finance')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}><Wallet size={18} /> {t('Keuangan')}</button>
+            <button className={activeAdminSection === 'admin-inventory' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('admin-inventory'); document.getElementById('admin-inventory')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}><Boxes size={18} /> {t('Stok')}</button>
             {staffRole === 'super_admin' && (
-              <button onClick={() => { setAdminError(''); document.getElementById('ai-agent-settings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
+              <button className={activeAdminSection === 'admin-staff' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('admin-staff'); document.getElementById('admin-staff')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}><Users size={18} /> {t('Staf')}</button>
+            )}
+            {staffRole === 'super_admin' && (
+              <button className={activeAdminSection === 'ai-agent-settings' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('ai-agent-settings'); document.getElementById('ai-agent-settings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
                 <Bot size={18} /> AI Agent
               </button>
             )}
@@ -1997,8 +2497,10 @@ function AdminApp() {
               <article><span>Piutang invoice</span><strong>{money(adminInvoices.reduce((sum, invoice) => sum + Math.max(0, Number(invoice.amount) - paidForInvoice(invoice)), 0))}</strong></article>
             </section>
 
+            <AdminSupportChat staffId={session.user.id} t={t} locale={locale} />
+
             {isFinanceStaffRole(staffRole) && (
-              <section className="admin-table-card daily-report-card">
+              <section className="admin-table-card daily-report-card" id="admin-finance">
                 <div className="admin-table-heading daily-report-heading">
                   <div>
                     <h2><CalendarDays size={18} /> {t('Laporan pendapatan harian')}</h2>
@@ -2300,7 +2802,7 @@ function AdminApp() {
             )}
 
             {staffRole === 'super_admin' && (
-              <section className="admin-table-card">
+              <section className="admin-table-card" id="admin-staff">
                 <div className="admin-table-heading"><h2>Kelola akun staf</h2><span>Khusus super admin</span></div>
                 <form className="admin-invoice-form" onSubmit={(event) => { void inviteStaff(event) }}>
                   <div className="admin-invoice-amounts">
@@ -2411,7 +2913,7 @@ function AdminApp() {
                       <PaymentFileActions
                         fileName="QRIS pembayaran"
                         contentType="image/jpeg"
-                        language="id"
+                        language={language}
                         resolveUrl={() => paymentSettings.qris_image_url}
                       />
                     </div>
@@ -2422,6 +2924,78 @@ function AdminApp() {
                     {paymentSettingsBusy ? 'Menyimpan...' : 'Simpan pengaturan pembayaran'} <ArrowRight size={17} />
                   </button>
                 </form>
+              </section>
+            )}
+
+            {isFinanceStaffRole(staffRole) && (
+              <section className="admin-table-card admin-billing-proposals" id="admin-billing-proposals">
+                <div className="admin-table-heading">
+                  <h2><WalletCards size={18} /> Penawaran tagihan customer</h2>
+                  <span>{`${billingProposals.length} penawaran`}</span>
+                </div>
+                <p className="admin-empty">
+                  Customer menyetujui penawaran dan mengirim bukti sebelum invoice resmi diterbitkan.
+                </p>
+                <form className="admin-proposal-form" onSubmit={(event) => { void createBillingProposal(event) }}>
+                  <label>Booking pelanggan
+                    <select name="proposalBookingId" required defaultValue="">
+                      <option value="" disabled>Pilih pelanggan dan booking</option>
+                      {adminBookings.filter((booking) => booking.customer_id).map((booking) => (
+                        <option key={booking.id} value={booking.id}>{booking.name} · {booking.brand} {booking.model} · {booking.id}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>Judul / keterangan penawaran
+                    <input name="proposalDescription" maxLength={500} required placeholder="Contoh: Servis berkala dan ganti oli" />
+                  </label>
+                  <label>Rincian jasa / suku cadang
+                    <input name="proposalLineDescription" maxLength={250} required placeholder="Contoh: Ganti oli mesin sintetik" />
+                  </label>
+                  <div className="admin-proposal-grid">
+                    <label>Jumlah
+                      <input name="proposalQuantity" type="number" min="1" max="999999" step="1" defaultValue="1" required />
+                    </label>
+                    <label>Harga satuan (Rp)
+                      <input name="proposalUnitPrice" type="number" min="1" max="9999999999" step="1" required />
+                    </label>
+                    <label>Batas penawaran (opsional)
+                      <input name="proposalDueDate" type="date" />
+                    </label>
+                    <label>Metode pembayaran
+                      <select name="proposalPaymentMethod" defaultValue="bank_transfer">
+                        <option value="bank_transfer">Transfer bank</option>
+                        <option value="qris">QRIS</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label>Lampiran gambar atau PDF (opsional)
+                    <input name="proposalAttachment" type="file" accept="image/jpeg,image/png,application/pdf" />
+                  </label>
+                  <button type="submit" disabled={proposalFormBusy || adminBookings.every((booking) => !booking.customer_id)}>
+                    {proposalFormBusy ? 'Mengirim penawaran...' : 'Kirim penawaran ke customer'}
+                  </button>
+                </form>
+                {proposalNotice && <p className="account-notice" role="status">{proposalNotice}</p>}
+                {proposalError && <p className="admin-error" role="alert">{proposalError}</p>}
+                {billingProposals.length === 0 ? (
+                  <div className="admin-empty">Belum ada penawaran tagihan.</div>
+                ) : (
+                  <div className="admin-proposal-list">
+                    {billingProposals.map((proposal) => (
+                      <AdminBillingProposalCard
+                        key={proposal.id}
+                        proposal={proposal}
+                        booking={adminBookings.find((booking) => booking.id === proposal.booking_id)}
+                        locale={locale}
+                        language={language}
+                        busy={proposalBusyId === proposal.id}
+                        onReview={(decision, note) => { void reviewProposalPayment(proposal, decision, note) }}
+                        onSetPaymentStatus={(decision) => { void setProposalPaymentStatus(proposal, decision) }}
+                        onIssueInvoice={() => { void issueProposalInvoice(proposal) }}
+                      />
+                    ))}
+                  </div>
+                )}
               </section>
             )}
 
@@ -2738,7 +3312,7 @@ function AdminApp() {
                               <PaymentFileActions
                                 fileName={proof.object_path.split('/').pop() || 'payment-proof'}
                                 contentType={contentTypeFromFileName(proof.object_path)}
-                                language="id"
+                                language={language}
                                 resolveUrl={async () => {
                                   const { data, error } = await supabase.storage
                                     .from('payment-proofs')
@@ -2823,7 +3397,7 @@ function AdminApp() {
               <article><span>Pemasok aktif</span><strong>{suppliers.length}</strong></article>
             </section>
 
-            <section className="admin-table-card">
+            <section className="admin-table-card" id="admin-inventory">
               <div className="admin-table-heading"><h2>Inventaris dan pergerakan stok</h2><span>{inventoryItems.length} barang</span></div>
               {canManageInventory && (
                 <>
@@ -2940,7 +3514,7 @@ function AdminApp() {
               </section>
             )}
 
-            <section className="admin-table-card">
+            <section className="admin-table-card" id="admin-bookings">
               <div className="admin-table-heading"><h2>Permintaan booking</h2><span>{adminBookings.length} data</span></div>
               {adminBookings.length === 0 ? (
                 <div className="admin-empty">Belum ada booking yang diterima.</div>

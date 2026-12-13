@@ -1,3 +1,6 @@
+# Local MCP/tool configuration (machine-specific, not project source)
+.mcp.json
+
 # Logs
 logs
 *.log

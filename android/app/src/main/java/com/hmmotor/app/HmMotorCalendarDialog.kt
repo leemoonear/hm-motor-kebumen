@@ -24,6 +24,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -111,13 +112,13 @@ internal fun HmMotorCalendarDialog(
                         onClick = { visibleMonth = visibleMonth.minusMonths(1) },
                         enabled = canGoBack
                     ) {
-                        Icon(Icons.Filled.ChevronLeft, contentDescription = "Bulan sebelumnya", tint = Ink)
+                        Icon(Icons.Filled.ChevronLeft, contentDescription = localizedUiText("Bulan sebelumnya"), tint = Ink)
                     }
                     IconButton(
                         onClick = { visibleMonth = visibleMonth.plusMonths(1) },
                         enabled = canGoForward
                     ) {
-                        Icon(Icons.Filled.ChevronRight, contentDescription = "Bulan berikutnya", tint = Ink)
+                        Icon(Icons.Filled.ChevronRight, contentDescription = localizedUiText("Bulan berikutnya"), tint = Ink)
                     }
                 }
 
@@ -172,7 +173,7 @@ internal fun HmMotorCalendarDialog(
                                     text = day.dayOfMonth.toString(),
                                     color = when {
                                         !enabled -> Muted.copy(alpha = 0.4f)
-                                        selected -> Color.White
+                                        selected -> MaterialTheme.colorScheme.onPrimary
                                         else -> Ink
                                     },
                                     fontSize = 13.sp,
