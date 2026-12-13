@@ -138,4 +138,5 @@
 - Removed dead `billing_proposals` realtime bindings (table is not in the realtime publication); the 15s visible-tab poll remains the proposal refresh mechanism.
 - Added missing EN localization keys (refresh labels, admin note, proposal placeholders/aria-label, proof-draft errors, dynamic proposal-sent notice) and the Android `Segarkan data` entry; calendar/refresh content descriptions are localized.
 - Landing service-detail dialog traps Tab, takes initial focus, and returns focus on close; admin sections share scroll-margin.
+- Android `versionName` bumped to `1.1` / `versionCode 2` for this release (previous APKs were `1.0` / `1`).
 - Validation: `npm run lint`, `npx tsc -b`, `npm run build`, Android unit tests + lint (both flavors, debug) and release assembly (both flavors) pass. Web deployed to Cloudflare Pages production (`master` branch deployment; `/`, `/app`, `/admin` HTTP 200 with asset hashes matching `dist`). Release APKs (debug-certificate signed, unchanged signer) are in the project root as `HM-MOTOR-CUSTOMER-release.apk` and `HM-MOTOR-ADMIN-release.apk`. Physical-device runtime and live authenticated backend writes remain unverified.
