@@ -553,10 +553,14 @@ function MobileApp() {
     let active = true
     const refresh = async () => {
       const [bookingResult, invoiceResult, itemResult, paymentResult, proofResult, proposalResult, profileResult] = await Promise.all([
-        supabase
-        .from('bookings')
-        .select('id, name, phone, vehicle_type, brand, model, plate, year, service, complaint, date, time, status, booking_code')
-        .order('created_at', { ascending: false }),
+        // booking_code exists only after the master-fix migration; fall
+        // back to the pre-migration column list so older databases still work.
+        (async () => {
+          const cols = 'id, name, phone, vehicle_type, brand, model, plate, year, service, complaint, date, time, status'
+          const withCode = await supabase.from('bookings').select(`${cols}, booking_code`).order('created_at', { ascending: false })
+          if (!withCode.error) return withCode
+          return supabase.from('bookings').select(cols).order('created_at', { ascending: false })
+        })(),
         supabase
           .from('invoices')
           .select('id, invoice_number, description, amount, deposit_amount, payment_status, due_at, snap_redirect_url, payment_method')
@@ -586,7 +590,7 @@ function MobileApp() {
       if (bookingResult.error) setAccountError(bookingResult.error.message)
       else setBookings((bookingResult.data || []).map((item) => ({
         id: item.id,
-        booking_code: item.booking_code ?? null,
+        booking_code: (item as unknown as { booking_code?: string | null }).booking_code ?? null,
         name: item.name,
         phone: item.phone,
         vehicleType: item.vehicle_type,

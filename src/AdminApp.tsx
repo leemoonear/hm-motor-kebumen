@@ -845,10 +845,14 @@ function AdminApp() {
       setDailyReportLoading(isFinanceStaffRole(role.role))
       setStaffRole(role.role)
       const [bookingResult, invoiceResult, itemResult, paymentResult, proofResult, proposalResult, expenseResult, inventoryResult, supplierResult, movementResult, paymentSettingsResult] = await Promise.all([
-        supabase
-          .from('bookings')
-          .select('id, name, phone, brand, model, plate, service, date, time, status, customer_id, booking_code')
-          .order('created_at', { ascending: false }),
+        // booking_code exists only after the master-fix migration; fall
+        // back to the pre-migration column list so older databases still work.
+        (async () => {
+          const cols = 'id, name, phone, brand, model, plate, service, date, time, status, customer_id'
+          const withCode = await supabase.from('bookings').select(`${cols}, booking_code`).order('created_at', { ascending: false })
+          if (!withCode.error) return withCode
+          return supabase.from('bookings').select(cols).order('created_at', { ascending: false })
+        })(),
         supabase
           .from('invoices')
           .select('id, invoice_number, description, booking_id, amount, deposit_amount, payment_status, due_at, created_at, created_by, customer_name_snapshot, customer_phone_snapshot, customer_address_snapshot, vehicle_brand_snapshot, vehicle_model_snapshot, vehicle_plate_snapshot, cancelled_at, cancellation_reason')
