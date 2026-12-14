@@ -38,7 +38,9 @@ manual state navigation, no NavHost, no ViewModel), Supabase (29 migrations,
   → `401 Invalid access token`; `SUPABASE_ACCESS_TOKEN`/`SUPABASE_DB_PASSWORD`
   unset). Execution still requires: verified backup → counts review →
   explicit approval → run → verify dashboard zeros + auth still works.
-- **Domain**: decided by the user 2026-12-15 → **newrajawalimotor.id**.
+- **Domain**: superseded — after first choosing `newrajawalimotor.id`, the
+  user decided the same day to stay on `*.pages.dev` (free, already live);
+  the `.id` preparation was reverted (see completion note below).
   Existing `hm-motor-kebumen-app-3hh.pages.dev` stays operational until
   DNS + the Pages custom domain are verified. Prepared: redirect URLs for
   the new domain (incl. clean `/app`/`/admin`) added to
@@ -226,3 +228,9 @@ on Android), softer alpha. Original artwork untouched.
   `site_url`/`VITE_PUBLIC_SITE_URL`.
 - Still external: Midtrans merchant activation + server key secrets
   (sandbox first), Android release signing keystore.
+
+- Update after completion: user chose to stay on `*.pages.dev` permanently
+  for now (no domain purchase). The `newrajawalimotor.id` redirect entries
+  were removed from `supabase/config.toml` and the Auth config re-pushed;
+  local `VITE_PUBLIC_SITE_URL` restored to the pages.dev URL. Production
+  canonical/OG already pointed at pages.dev, so no redeploy was needed.
