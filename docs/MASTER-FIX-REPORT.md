@@ -38,14 +38,14 @@ manual state navigation, no NavHost, no ViewModel), Supabase (29 migrations,
   → `401 Invalid access token`; `SUPABASE_ACCESS_TOKEN`/`SUPABASE_DB_PASSWORD`
   unset). Execution still requires: verified backup → counts review →
   explicit approval → run → verify dashboard zeros + auth still works.
-- **Domain**: not migrated. Existing `hm-motor-kebumen-app-3hh.pages.dev`
-  stays operational; public URL is env-driven (`VITE_PUBLIC_SITE_URL`,
-  `vite.config.ts` fallback kept deliberately until a domain is chosen).
-  Recommended candidates for a later decision (not purchased/assumed):
-  `newrajawalimotor.id`, `rajawalimotor.id`, `newrajawalimotor.com`.
-  When chosen: set `VITE_PUBLIC_SITE_URL`, Cloudflare custom domain,
-  Supabase Auth redirect URLs (add clean `/app`, `/admin` too), and email
-  templates — then remove the fallback.
+- **Domain**: decided by the user 2026-12-15 → **newrajawalimotor.id**.
+  Existing `hm-motor-kebumen-app-3hh.pages.dev` stays operational until
+  DNS + the Pages custom domain are verified. Prepared: redirect URLs for
+  the new domain (incl. clean `/app`/`/admin`) added to
+  `supabase/config.toml` alongside the old ones, local
+  `VITE_PUBLIC_SITE_URL` pointed at the new domain for future builds.
+  Remaining: register/point the domain, add it as Pages custom domain,
+  switch `site_url`, set production build env, remove the vite fallback.
 - **Payments**: no credentials invented. Sandbox/production stays controlled
   by Supabase secrets `MIDTRANS_SERVER_KEY` + `MIDTRANS_IS_PRODUCTION`;
   BCA/VA are enabled only as Midtrans `enabled_payments` channels

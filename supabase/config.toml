@@ -1,10 +1,21 @@
 [auth]
+# Final domain decided 2026-12-15: https://newrajawalimotor.id
+# site_url switches to the new domain only after DNS + the Pages custom
+# domain are verified live; the pages.dev URL stays valid throughout.
 site_url = "https://hm-motor-kebumen-app-3hh.pages.dev"
 additional_redirect_urls = [
   "https://hm-motor-kebumen-app-3hh.pages.dev",
   "https://hm-motor-kebumen-app-3hh.pages.dev/",
+  "https://hm-motor-kebumen-app-3hh.pages.dev/app",
+  "https://hm-motor-kebumen-app-3hh.pages.dev/admin",
   "https://hm-motor-kebumen-app-3hh.pages.dev/app.html",
   "https://hm-motor-kebumen-app-3hh.pages.dev/admin.html",
+  "https://newrajawalimotor.id",
+  "https://newrajawalimotor.id/",
+  "https://newrajawalimotor.id/app",
+  "https://newrajawalimotor.id/admin",
+  "https://newrajawalimotor.id/app.html",
+  "https://newrajawalimotor.id/admin.html",
   "com.hmmotor.app://auth/callback",
 ]
 
