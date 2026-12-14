@@ -505,6 +505,11 @@ fun HmMotorNativeApp(activity: Activity) {
         )
     }
     var serviceDetailId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Hoisted here (never leaves the composition) so the home scroll position
+    // survives opening a service detail and switching tabs. Keeping it inside
+    // HomeScreen lost the position on return, because rememberSaveable only
+    // restores across activity recreation, not branch exit/re-entry.
+    val homeListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     var draft by rememberSaveable(stateSaver = bookingDraftSaver) {
         mutableStateOf(BookingDraft(date = todayIsoDate()))
     }
@@ -815,6 +820,7 @@ fun HmMotorNativeApp(activity: Activity) {
                             )
                         } else {
                             HomeScreen(
+                                homeListState = homeListState,
                                 name = email.substringBefore("@"),
                                 latestBooking = bookings.firstOrNull(),
                                 paymentSettings = paymentSettings,
@@ -1535,6 +1541,7 @@ private fun ServiceDetailScreen(
 
 @Composable
 private fun HomeScreen(
+    homeListState: LazyListState,
     name: String,
     latestBooking: BookingRecord?,
     paymentSettings: PaymentSettingsRecord,
@@ -1545,7 +1552,6 @@ private fun HomeScreen(
     onHistory: () -> Unit,
     onContact: () -> Unit
 ) {
-    val homeListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     LazyColumn(
         state = homeListState,
         modifier = Modifier.fillMaxSize(),
@@ -1688,15 +1694,25 @@ private fun HomeScreen(
                                 Modifier.padding(15.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    service.icon,
-                                    contentDescription = null,
-                                    tint = BrandRed,
-                                    modifier = Modifier.size(24.dp).graphicsLayer {
-                                        scaleX = iconScale
-                                        scaleY = iconScale
-                                    }
-                                )
+                                // Animated illustration drawn directly on the
+                                // card surface (no stage background); falls back
+                                // to the static icon inside ServiceCardVisual
+                                // for unknown service ids.
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(56.dp)
+                                        .graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        }
+                                ) {
+                                    ServiceCardVisual(
+                                        serviceId = service.id,
+                                        fallbackIcon = service.icon,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
                                 Text(service.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(service.note, fontSize = 12.sp, color = Muted)
                             }

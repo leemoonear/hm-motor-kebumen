@@ -35,8 +35,8 @@ android {
         applicationId "com.hmmotor.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "1.1"
+        versionCode 3
+        versionName "1.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField "String", "SUPABASE_URL", buildConfigString(readLocalEnv('VITE_SUPABASE_URL'))
         buildConfigField "String", "SUPABASE_PUBLISHABLE_KEY", buildConfigString(readLocalEnv('VITE_SUPABASE_PUBLISHABLE_KEY'))
