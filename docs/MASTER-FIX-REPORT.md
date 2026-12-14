@@ -250,7 +250,9 @@ on Android), softer alpha. Original artwork untouched.
   `hm-motor-kebumen-app` project was deleted. Old HM-named APK/ZIP files
   in repo root, Documents and Documents/MY deleted; fresh debug APKs
   copied as `NEW-RAJAWALI-MOTOR-{CUSTOMER,ADMIN}-debug.apk`.
-  Manual remainder: a Google Android OAuth client for the new package
-  `com.rajawalimotor.app` (original SHA-1s) is required for native Google
-  sign-in; email/password auth is unaffected. Historical migration files
+  Google sign-in was switched from Credential Manager (which would need a
+  registered Android OAuth client for the new package + SHA-1) to the
+  Supabase browser OAuth flow (`getOAuthUrl` + deep-link callback already
+  registered in Auth config), so no Google Cloud Console client is needed;
+  both APK flavors rebuild successfully with it. Historical migration files
   and git history retain the old identifiers by design.
