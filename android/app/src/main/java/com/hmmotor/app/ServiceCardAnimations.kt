@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.hmmotor.app.designsystem.BlueAccent
 import com.hmmotor.app.designsystem.BrandRed
 import com.hmmotor.app.designsystem.HmMotionEnabled
 import com.hmmotor.app.designsystem.Ink
@@ -74,7 +76,8 @@ private data class AnimPalette(
     val ink: Color,
     val muted: Color,
     val soft: Color,
-    val panel: Color
+    val panel: Color,
+    val blue: Color
 )
 
 // Monochrome brand palette only: main is pale in dark theme and deep green
@@ -86,7 +89,8 @@ private fun rememberAnimPalette(): AnimPalette {
         ink = Ink,
         muted = Muted,
         soft = MaterialTheme.colorScheme.surfaceVariant,
-        panel = MaterialTheme.colorScheme.surface
+        panel = MaterialTheme.colorScheme.surface,
+        blue = BlueAccent
     )
 }
 
@@ -103,6 +107,9 @@ internal fun ServiceCardVisual(
             "tune-up" -> TuneUpGaugeAnimation(palette, Modifier.fillMaxSize())
             "ganti-oli" -> OilPourAnimation(palette, Modifier.fillMaxSize())
             "rem-transmisi" -> BrakeAnimation(palette, Modifier.fillMaxSize())
+            "ac-service" -> AcAnimation(palette, Modifier.fillMaxSize())
+            "car-modification" -> ModificationAnimation(palette, Modifier.fillMaxSize())
+            "body-repainting" -> BodyPaintAnimation(palette, Modifier.fillMaxSize())
             "kelistrikan" -> ElectricalAnimation(palette, Modifier.fillMaxSize())
             "kaki-kaki" -> SuspensionAnimation(palette, Modifier.fillMaxSize())
             else -> Icon(
@@ -495,6 +502,218 @@ private fun BrakeAnimation(palette: AnimPalette, modifier: Modifier = Modifier) 
 }
 
 // ---------------------------------------------------------------------------
+// Servis AC Mobil: fan behind a vent grille blowing wavy cold airflow
+// streams with travelling particles to the right.
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun AcAnimation(palette: AnimPalette, modifier: Modifier = Modifier) {
+    val clock = rememberAnimClock("ac-fan", staticPhase = 0.3f)
+    Canvas(modifier) {
+        val t = clock.current
+        withDesign {
+            val fanCenter = Offset(78f, 62f)
+            // Housing
+            drawRoundRect(
+                palette.soft, Offset(28f, 28f), Size(100f, 68f), CornerRadius(16f)
+            )
+            drawRoundRect(
+                palette.ink, Offset(28f, 28f), Size(100f, 68f), CornerRadius(16f),
+                style = Stroke(3.5f)
+            )
+            // Fan ring and rotating blades
+            drawCircle(palette.panel, 30f, fanCenter)
+            drawCircle(palette.ink, 30f, fanCenter, style = Stroke(3f))
+            for (k in 0 until 3) {
+                withTransform({ rotate(t * 720f + k * 120f, fanCenter) }) {
+                    drawOval(
+                        palette.blue.copy(alpha = 0.85f),
+                        Offset(fanCenter.x - 10f, fanCenter.y - 27f), Size(20f, 27f)
+                    )
+                }
+            }
+            drawCircle(palette.ink, 7f, fanCenter)
+            drawCircle(palette.panel, 3f, fanCenter)
+            // Grille bars over the fan
+            for (dx in listOf(-20f, -10f, 0f, 10f, 20f)) {
+                drawLine(
+                    palette.muted.copy(alpha = 0.7f),
+                    Offset(fanCenter.x + dx, fanCenter.y - 27f),
+                    Offset(fanCenter.x + dx, fanCenter.y + 27f), 2f
+                )
+            }
+            // Cold airflow: three wavy streams with travelling particles
+            for (row in 0 until 3) {
+                val baseY = 42f + row * 20f
+                val phase = -t * (4.0 * PI).toFloat() + row * 1.3f
+                val stream = Path().apply {
+                    moveTo(140f, baseY + 5f * sin(140f * 0.09f + phase))
+                    var x = 146f
+                    while (x <= 246f) {
+                        lineTo(x, baseY + 5f * sin(x * 0.09f + phase))
+                        x += 6f
+                    }
+                }
+                drawPath(stream, palette.blue.copy(alpha = 0.75f), style = Stroke(3f, cap = StrokeCap.Round))
+                for (k in 0 until 3) {
+                    val frac = (t * 1.5f + k / 3f + row * 0.13f) % 1f
+                    val x = 142f + frac * 100f
+                    val y = baseY + 5f * sin(x * 0.09f + phase)
+                    drawCircle(palette.blue.copy(alpha = 1f - frac * 0.4f), 2.6f, Offset(x, y))
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Modifikasi Mobil: parked car silhouette, headlight beams pulsing, a
+// shine band sweeping the body, soft underglow.
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun ModificationAnimation(palette: AnimPalette, modifier: Modifier = Modifier) {
+    val clock = rememberAnimClock("car-modification", staticPhase = 0.35f)
+    Canvas(modifier) {
+        val t = clock.current
+        withDesign {
+            val pulse = 0.5f + 0.5f * sin(4.0 * PI * t).toFloat()
+            // Underglow pool
+            drawOval(
+                palette.blue.copy(alpha = 0.20f + 0.10f * pulse),
+                Offset(34f, 100f), Size(192f, 10f)
+            )
+            val body = Path().apply {
+                moveTo(26f, 78f)
+                quadraticTo(30f, bodyY0(54f), 62f, bodyY0(44f))
+                quadraticTo(88f, bodyY0(27f), 116f, bodyY0(29f))
+                quadraticTo(142f, bodyY0(31f), 160f, bodyY0(47f))
+                quadraticTo(198f, bodyY0(52f), 222f, bodyY0(60f))
+                quadraticTo(236f, bodyY0(66f), 234f, bodyY0(79f))
+                lineTo(210f, bodyY0(79f))
+                quadraticTo(192f, bodyY0(58f), 174f, bodyY0(79f))
+                lineTo(86f, bodyY0(79f))
+                quadraticTo(66f, bodyY0(58f), 42f, bodyY0(79f))
+                close()
+            }
+            drawPath(body, palette.blue.copy(alpha = 0.28f))
+            drawPath(body, palette.ink, style = Stroke(3.5f, join = StrokeJoin.Round))
+            // Shine band sweeping across the body (clipped to the silhouette)
+            clipPath(body) {
+                val sweepX = -60f + (t % 1f) * 320f
+                withTransform({
+                    translate(sweepX, 0f)
+                    rotate(18f, Offset.Zero)
+                }) {
+                    drawRect(palette.blue.copy(alpha = 0.22f), Offset(-18f, 0f), Size(36f, 120f))
+                }
+            }
+            // Glasshouse
+            val glass = Path().apply {
+                moveTo(74f, bodyY0(42f)); lineTo(96f, bodyY0(32f))
+                lineTo(118f, bodyY0(33f)); lineTo(140f, bodyY0(46f)); lineTo(88f, bodyY0(46f)); close()
+            }
+            drawPath(glass, palette.panel.copy(alpha = 0.85f))
+            drawLine(palette.muted, Offset(118f, bodyY0(42f)), Offset(118f, bodyY0(60f)), 2.2f)
+            // Headlight beam pulsing from the nose
+            val beam = Path().apply {
+                moveTo(230f, 60f); lineTo(254f, 50f); lineTo(254f, 74f); lineTo(230f, 70f); close()
+            }
+            drawPath(beam, palette.main.copy(alpha = 0.12f + 0.25f * pulse))
+            drawCircle(palette.main.copy(alpha = 0.35f + 0.45f * pulse), 6f, Offset(228f, 64f))
+            drawCircle(palette.ink, 3f, Offset(228f, 64f))
+            // Parked wheels
+            for (cx in listOf(66f, 192f)) {
+                val c = Offset(cx, 84f)
+                drawCircle(TireDark, 17f, c)
+                drawCircle(palette.panel, 9f, c)
+                drawCircle(palette.ink, 9f, c, style = Stroke(2.5f))
+                drawCircle(palette.main, 3.5f, c)
+            }
+        }
+    }
+}
+
+private fun bodyY0(y: Float): Float = y
+
+// ---------------------------------------------------------------------------
+// Body Repair & Cat: polishing pad travelling over a body panel with
+// shine sparkles appearing where it passes.
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun BodyPaintAnimation(palette: AnimPalette, modifier: Modifier = Modifier) {
+    val clock = rememberAnimClock("body-paint", staticPhase = 0.3f)
+    Canvas(modifier) {
+        val t = clock.current
+        withDesign {
+            // Ground line and simple body panel silhouette
+            drawLine(palette.muted.copy(alpha = 0.7f), Offset(16f, 108f), Offset(244f, 108f), 3.5f, StrokeCap.Round)
+            val body = Path().apply {
+                moveTo(28f, 84f)
+                quadraticTo(32f, 56f, 66f, 46f)
+                quadraticTo(94f, bodyY0(30f), 124f, bodyY0(32f))
+                quadraticTo(152f, bodyY0(34f), 172f, bodyY0(52f))
+                quadraticTo(206f, bodyY0(58f), 226f, bodyY0(66f))
+                quadraticTo(234f, bodyY0(72f), 232f, bodyY0(86f))
+                lineTo(212f, 86f)
+                quadraticTo(192f, 62f, 174f, 86f)
+                lineTo(88f, 86f)
+                quadraticTo(66f, 62f, 46f, 86f)
+                close()
+            }
+            drawPath(body, palette.blue.copy(alpha = 0.18f))
+            drawPath(body, palette.ink, style = Stroke(3.5f, join = StrokeJoin.Round))
+            drawLine(palette.muted.copy(alpha = 0.6f), Offset(58f, 76f), Offset(202f, 76f), 2.2f)
+
+            // Polishing pad travelling left/right over the panel
+            val padX = 128f + 52f * sin(2.0 * PI * t).toFloat()
+            val padY = 60f + 7f * cos(4.0 * PI * t).toFloat()
+            val padCenter = Offset(padX, padY)
+            withTransform({ rotate(t * 720f, padCenter) }) {
+                drawCircle(palette.main.copy(alpha = 0.9f), 16f, padCenter)
+                drawCircle(palette.ink, 16f, padCenter, style = Stroke(3f))
+                for (k in 0 until 3) {
+                    val a = (k * 120f) * (PI / 180.0).toFloat()
+                    drawCircle(palette.panel, 3f, polar(padCenter, 9f, a))
+                }
+            }
+            drawCircle(palette.ink, 4f, padCenter)
+            // Pad handle
+            drawLine(palette.ink, Offset(padX - 4f, padY - 14f), Offset(padX + 10f, padY - 26f), 5f, StrokeCap.Round)
+
+            // Shine sparkles at fixed panel points, strongest as pad passes
+            val sparkPoints = listOf(Offset(72f, 48f), Offset(128f, 40f), Offset(184f, 54f))
+            sparkPoints.forEachIndexed { idx, point ->
+                val proximity = 1f - (kotlin.math.abs(padX - point.x) / 70f).coerceIn(0f, 1f)
+                val twinkle = 0.5f + 0.5f * sin(2.0 * PI * t * 3.0 + idx * 2.1f).toFloat()
+                val intensity = (proximity * twinkle).coerceIn(0f, 1f)
+                if (intensity > 0.08f) {
+                    val len = 4f + 6f * intensity
+                    for (k in 0 until 4) {
+                        val a = (k * PI / 2.0).toFloat()
+                        drawLine(
+                            palette.blue.copy(alpha = intensity),
+                            Offset(point.x - cos(a) * len, point.y - sin(a) * len),
+                            Offset(point.x + cos(a) * len, point.y + sin(a) * len),
+                            2.4f, StrokeCap.Round
+                        )
+                    }
+                }
+            }
+            // Wheels
+            for (cx in listOf(66f, 192f)) {
+                val c = Offset(cx, 92f)
+                drawCircle(TireDark, 15f, c)
+                drawCircle(palette.panel, 8f, c)
+                drawCircle(palette.ink, 8f, c, style = Stroke(2.2f))
+                drawCircle(palette.main, 3f, c)
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Kelistrikan: plug slides into its socket, current dots run to the bulb,
 // the bulb glows, then the plug pulls out again.
 // ---------------------------------------------------------------------------
@@ -540,11 +759,11 @@ private fun ElectricalAnimation(palette: AnimPalette, modifier: Modifier = Modif
                 for (k in 0 until 3) {
                     val frac = (t * 3f + k / 3f) % 1f
                     drawCircle(
-                        palette.main.copy(alpha = glow), 3.2f,
+                        palette.blue.copy(alpha = glow), 3.2f,
                         Offset(88f + frac * (plugLeft - 84f).coerceAtLeast(6f), wireY)
                     )
                     drawCircle(
-                        palette.main.copy(alpha = glow), 3.2f,
+                        palette.blue.copy(alpha = glow), 3.2f,
                         Offset(140f + frac * 68f, wireY)
                     )
                 }

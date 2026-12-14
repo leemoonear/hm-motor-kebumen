@@ -11,6 +11,7 @@ import {
   paymentUploadContentType,
 } from './lib/payment-files'
 import { supabase } from './lib/supabase'
+import { CUSTOMER_SERVICE_DISPLAY_NUMBER } from './lib/contact'
 import { calculatePaidForInvoice } from './lib/payment'
 import { emptyPaymentSettings, normalizeWhatsappNumber, type PaymentSettings } from './lib/payment-settings'
 import { readThemePreference, saveThemePreference } from './lib/theme'
@@ -40,6 +41,15 @@ type AdminInvoice = {
   payment_status: string
   due_at: string | null
   created_at: string
+  created_by?: string | null
+  customer_name_snapshot?: string | null
+  customer_phone_snapshot?: string | null
+  customer_address_snapshot?: string | null
+  vehicle_brand_snapshot?: string | null
+  vehicle_model_snapshot?: string | null
+  vehicle_plate_snapshot?: string | null
+  cancelled_at?: string | null
+  cancellation_reason?: string | null
 }
 
 type InvoiceItem = {
@@ -50,6 +60,8 @@ type InvoiceItem = {
   quantity: number
   unit_price: number
   line_total: number
+  category: string | null
+  unit: string | null
 }
 
 type InvoicePayment = {
@@ -62,6 +74,9 @@ type InvoicePayment = {
   reference: string | null
   receipt_object_path: string | null
   created_at: string
+  transaction_number?: string | null
+  paid_at?: string | null
+  notes?: string | null
 }
 
 type PaymentProof = {
@@ -85,6 +100,8 @@ type BillingProposalItem = {
   description: string
   quantity: number
   unit_price: number
+  category?: string | null
+  unit?: string | null
 }
 
 type BillingProposalAttachment = {
@@ -125,7 +142,44 @@ type Expense = {
   amount: number
   payment_method: string
   incurred_at: string
+  transaction_number?: string | null
+  supplier_id?: string | null
+  recipient_name?: string | null
+  attachment_path?: string | null
+  status?: string
+  payment_status?: string
+  notes?: string | null
+  void_reason?: string | null
 }
+
+type FinancialDashboard = {
+  income_cash: number
+  expense_total: number
+  net_total: number
+  receivable_total: number
+  payable_total: number
+  cash_balance: number
+  bank_balance: number
+  qris_balance: number
+  ewallet_balance: number
+  other_balance: number
+  income_by_method: Record<string, number>
+  revenue_by_category: Record<string, number>
+  expense_by_category: Record<string, number>
+}
+
+const EXPENSE_CATEGORIES = [
+  'Sparepart', 'Perlengkapan Bengkel', 'Peralatan', 'Perawatan Peralatan',
+  'Gaji Karyawan', 'Insentif Staf', 'Listrik', 'Air', 'Internet', 'Sewa',
+  'Transportasi', 'Operasional Kendaraan', 'Marketing', 'Iklan',
+  'Administrasi', 'Pajak & Retribusi', 'Pembayaran Supplier',
+  'Perawatan Operasional', 'Lainnya',
+]
+
+const INCOME_CATEGORIES = [
+  'Servis Umum', 'Servis Mesin', 'Servis AC', 'Modifikasi', 'Body & Cat',
+  'Kelistrikan', 'Sparepart', 'Aksesori', 'Jasa Tenaga Kerja', 'Lainnya',
+]
 
 type DailyFinancialRow = {
   report_date: string
@@ -179,6 +233,8 @@ type InvoiceLineDraft = {
   description: string
   quantity: string
   unit_price: string
+  category: string
+  unit: string
 }
 
 type AiAgentSettings = {
@@ -266,6 +322,8 @@ const newInvoiceLine = (): InvoiceLineDraft => ({
   description: '',
   quantity: '1',
   unit_price: '',
+  category: '',
+  unit: '',
 })
 
 const bookingStatuses = [
@@ -602,6 +660,9 @@ function AdminApp() {
   const [dailyReport, setDailyReport] = useState<DailyFinancialRow[]>([])
   const [dailyReportLoading, setDailyReportLoading] = useState(false)
   const [dailyReportError, setDailyReportError] = useState('')
+  const [financialDashboard, setFinancialDashboard] = useState<FinancialDashboard | null>(null)
+  const [financialDashboardError, setFinancialDashboardError] = useState('')
+  const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(null)
   const [financePrint, setFinancePrint] = useState(false)
   const [adminRefreshToken, setAdminRefreshToken] = useState(0)
   const [archiveBusy, setArchiveBusy] = useState(false)
@@ -785,15 +846,15 @@ function AdminApp() {
           .order('created_at', { ascending: false }),
         supabase
           .from('invoices')
-          .select('id, invoice_number, description, booking_id, amount, deposit_amount, payment_status, due_at, created_at')
+          .select('id, invoice_number, description, booking_id, amount, deposit_amount, payment_status, due_at, created_at, created_by, customer_name_snapshot, customer_phone_snapshot, customer_address_snapshot, vehicle_brand_snapshot, vehicle_model_snapshot, vehicle_plate_snapshot, cancelled_at, cancellation_reason')
           .order('created_at', { ascending: false }),
         supabase
           .from('invoice_items')
-          .select('id, invoice_id, item_type, description, quantity, unit_price, line_total')
+          .select('id, invoice_id, item_type, description, quantity, unit_price, line_total, category, unit')
           .order('created_at'),
         supabase
           .from('invoice_payments')
-          .select('id, invoice_id, amount, payment_method, status, provider, reference, receipt_object_path, created_at')
+          .select('id, invoice_id, amount, payment_method, status, provider, reference, receipt_object_path, created_at, transaction_number, paid_at, notes')
           .order('created_at', { ascending: false }),
         supabase
           .from('payment_proofs')
@@ -805,7 +866,7 @@ function AdminApp() {
           .order('created_at', { ascending: false }),
         supabase
           .from('expenses')
-          .select('id, category, description, amount, payment_method, incurred_at')
+          .select('id, category, description, amount, payment_method, incurred_at, transaction_number, supplier_id, recipient_name, attachment_path, status, payment_status, notes, void_reason')
           .order('incurred_at', { ascending: false }),
         supabase
           .from('inventory_items')
@@ -1017,6 +1078,23 @@ function AdminApp() {
           income_count: Number(row.income_count),
           expense_count: Number(row.expense_count),
         })))
+        try {
+          const { data: dashData, error: dashError } = await supabase.rpc('get_financial_dashboard', {
+            p_start_date: dailyReportRange.start,
+            p_end_date: dailyReportRange.end,
+          })
+          if (!active) return
+          if (dashError) {
+            setFinancialDashboard(null)
+            setFinancialDashboardError('Dashboard keuangan v2 belum tersedia sampai migration keuangan diterapkan.')
+          } else {
+            const row = (Array.isArray(dashData) ? dashData[0] : dashData) as FinancialDashboard | null
+            setFinancialDashboard(row ?? null)
+            setFinancialDashboardError('')
+          }
+        } catch {
+          if (active) setFinancialDashboardError('Dashboard keuangan v2 belum tersedia sampai migration keuangan diterapkan.')
+        }
       } catch (error) {
         if (active) {
           setDailyReportError(error instanceof Error ? error.message : 'Laporan keuangan tidak dapat dimuat.')
@@ -1030,6 +1108,44 @@ function AdminApp() {
 
     return () => { active = false }
   }, [session, staffRole, dailyReportRange.start, dailyReportRange.end, dailyReportRefresh])
+
+  const applyReportPreset = (kind: 'today' | 'yesterday' | 'week' | 'month' | 'prevMonth' | 'year') => {
+    const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const now = new Date()
+    const daysAgo = (n: number) => { const d = new Date(now); d.setDate(d.getDate() - n); return d }
+    const range =
+      kind === 'today' ? { start: fmt(now), end: fmt(now) } :
+      kind === 'yesterday' ? { start: fmt(daysAgo(1)), end: fmt(daysAgo(1)) } :
+      kind === 'week' ? { start: fmt(daysAgo((now.getDay() + 6) % 7)), end: fmt(now) } :
+      kind === 'prevMonth' ? { start: fmt(new Date(now.getFullYear(), now.getMonth() - 1, 1)), end: fmt(new Date(now.getFullYear(), now.getMonth(), 0)) } :
+      kind === 'year' ? { start: fmt(new Date(now.getFullYear(), 0, 1)), end: fmt(now) } :
+      { start: fmt(new Date(now.getFullYear(), now.getMonth(), 1)), end: fmt(now) }
+    setDailyRange(range)
+    setDailyReportRange(range)
+    setDailyReportRefresh((current) => current + 1)
+  }
+
+  const exportFinancialCsv = () => {
+    const esc = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`
+    const lines = ['Jenis,Tanggal,Nomor,Invoice,Kategori,Metode,Status,Nominal,Catatan']
+    const inRange = (iso: string) => {
+      const date = iso.slice(0, 10)
+      return date >= dailyReportRange.start && date <= dailyReportRange.end
+    }
+    invoicePayments
+      .filter((payment) => payment.status === 'paid' && inRange(payment.paid_at || payment.created_at))
+      .forEach((payment) => lines.push(['Pemasukan', payment.paid_at || payment.created_at, payment.transaction_number || '', adminInvoices.find((i) => i.id === payment.invoice_id)?.invoice_number || '', '', payment.payment_method, payment.status, payment.amount, payment.notes || payment.reference || ''].map(esc).join(',')))
+    expenses
+      .filter((expense) => expense.status !== 'voided' && inRange(expense.incurred_at))
+      .forEach((expense) => lines.push(['Pengeluaran', expense.incurred_at, expense.transaction_number || '', '', expense.category, expense.payment_method, expense.payment_status || 'paid', expense.amount, expense.notes || expense.description].map(esc).join(',')))
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `laporan-keuangan-${dailyReportRange.start}-${dailyReportRange.end}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
 
   const showDailyReport = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -1069,6 +1185,11 @@ function AdminApp() {
   const adminLogout = async () => {
     const { error } = await supabase.auth.signOut()
     if (error) setAdminError(error.message)
+    setAdminDisplayName('')
+    setAdminAvatarUrl('')
+    setAdminAvatarPath('')
+    setPendingAdminAvatar(null)
+    setPendingAdminAvatarUrl('')
   }
 
   const saveAdminProfile = async (event: FormEvent<HTMLFormElement>) => {
@@ -1298,6 +1419,45 @@ function AdminApp() {
     )
   }
 
+  const startEditInvoice = (invoice: AdminInvoice) => {
+    setEditingInvoiceId(invoice.id)
+    const existing = invoiceItems.filter((item) => item.invoice_id === invoice.id)
+    setInvoiceLines(existing.length > 0
+      ? existing.map((item) => ({
+          item_type: item.item_type as InvoiceLineDraft['item_type'],
+          description: item.description,
+          quantity: String(item.quantity),
+          unit_price: String(item.unit_price),
+          category: item.category ?? '',
+          unit: item.unit ?? '',
+        }))
+      : [newInvoiceLine()])
+    window.requestAnimationFrame(() => {
+      const form = document.getElementById('admin-invoice-form') as HTMLFormElement | null
+      if (form) {
+        const setField = (name: string, value: string) => {
+          const el = form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | null
+          if (el) el.value = value
+        }
+        setField('bookingId', invoice.booking_id ?? '')
+        setField('description', invoice.description)
+        setField('dueDate', invoice.due_at ? invoice.due_at.slice(0, 10) : '')
+      }
+      document.getElementById('admin-invoice-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
+
+  const cancelInvoice = async (invoice: AdminInvoice) => {
+    const reason = window.prompt(`Alasan pembatalan invoice ${invoice.invoice_number} wajib diisi:`)
+    if (!reason?.trim()) return
+    const { error } = await supabase.rpc('cancel_invoice', { p_invoice_id: invoice.id, p_reason: reason.trim() })
+    if (error) {
+      setAdminError(error.message)
+      return
+    }
+    setAdminInvoices((current) => current.map((item) => item.id === invoice.id ? { ...item, payment_status: 'Dibatalkan', cancellation_reason: reason.trim() } : item))
+  }
+
   const createInvoice = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const formElement = event.currentTarget
@@ -1314,11 +1474,59 @@ function AdminApp() {
       description: item.description.trim(),
       quantity: Number(item.quantity),
       unit_price: Number(item.unit_price),
+      category: item.category || null,
+      unit: item.unit.trim() || null,
     }))
     const total = parsedItems.reduce((sum, item) => {
       const lineTotal = Math.round(item.quantity * item.unit_price * 100) / 100
       return sum + (item.item_type === 'discount' ? -lineTotal : lineTotal)
     }, 0)
+    if (editingInvoiceId) {
+      if (!description || description.length > 500 || parsedItems.length === 0 ||
+        parsedItems.some((item) =>
+          !item.description || item.description.length > 250 ||
+          !Number.isFinite(item.quantity) || item.quantity <= 0 ||
+          !Number.isFinite(item.unit_price) || item.unit_price < 0 ||
+          item.unit_price > 9_999_999_999.99
+        ) || !Number.isFinite(total) || total <= 0 || total > 9_999_999_999.99 || !Number.isInteger(total)) {
+        setAdminError('Periksa uraian, rincian pekerjaan/suku cadang, dan total draf invoice.')
+        return
+      }
+      setInvoiceBusy(true)
+      setAdminError('')
+      const { error: updateError } = await supabase.rpc('update_invoice_draft', {
+        p_invoice_id: editingInvoiceId,
+        p_description: description,
+        p_items: parsedItems,
+        p_due_at: dueDate ? new Date(`${dueDate}T23:59:59`).toISOString() : null,
+        p_payment_method: paymentMethod || null,
+      })
+      if (updateError) {
+        setAdminError(updateError.message)
+      } else {
+        const [invoiceResult, itemResult] = await Promise.all([
+          supabase
+            .from('invoices')
+            .select('id, invoice_number, description, booking_id, amount, deposit_amount, payment_status, due_at, created_at, created_by, customer_name_snapshot, customer_phone_snapshot, customer_address_snapshot, vehicle_brand_snapshot, vehicle_model_snapshot, vehicle_plate_snapshot, cancelled_at, cancellation_reason')
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('invoice_items')
+            .select('id, invoice_id, item_type, description, quantity, unit_price, line_total, category, unit')
+            .order('created_at'),
+        ])
+        if (invoiceResult.error || itemResult.error) {
+          setAdminError('Draf invoice tersimpan, tetapi data turunannya gagal dimuat ulang.')
+        } else {
+          setAdminInvoices(invoiceResult.data || [])
+          setInvoiceItems(itemResult.data || [])
+        }
+        setEditingInvoiceId(null)
+        formElement.reset()
+        setInvoiceLines([newInvoiceLine()])
+      }
+      setInvoiceBusy(false)
+      return
+    }
     if (!booking?.customer_id) {
       setAdminError('Pilih booking pelanggan yang sudah terhubung ke akun.')
       return
@@ -1353,15 +1561,15 @@ function AdminApp() {
       const [invoiceResult, itemResult, paymentResult] = await Promise.all([
         supabase
           .from('invoices')
-          .select('id, invoice_number, description, booking_id, amount, deposit_amount, payment_status, due_at, created_at')
+          .select('id, invoice_number, description, booking_id, amount, deposit_amount, payment_status, due_at, created_at, created_by, customer_name_snapshot, customer_phone_snapshot, customer_address_snapshot, vehicle_brand_snapshot, vehicle_model_snapshot, vehicle_plate_snapshot, cancelled_at, cancellation_reason')
           .order('created_at', { ascending: false }),
         supabase
           .from('invoice_items')
-          .select('id, invoice_id, item_type, description, quantity, unit_price, line_total')
+          .select('id, invoice_id, item_type, description, quantity, unit_price, line_total, category, unit')
           .order('created_at'),
         supabase
           .from('invoice_payments')
-          .select('id, invoice_id, amount, payment_method, status, provider, reference, receipt_object_path, created_at')
+          .select('id, invoice_id, amount, payment_method, status, provider, reference, receipt_object_path, created_at, transaction_number, paid_at, notes')
           .order('created_at', { ascending: false }),
       ])
       if (invoiceResult.error || itemResult.error || paymentResult.error) {
@@ -1576,6 +1784,7 @@ function AdminApp() {
     const amount = Number(form.get('paymentAmount'))
     const paymentMethod = String(form.get('recordPaymentMethod') || '')
     const reference = String(form.get('paymentReference') || '').trim()
+    const paymentNotes = String(form.get('paymentNotes') || '').trim()
     const receiptEntry = form.get('paymentReceipt')
     const receiptFile = receiptEntry && typeof receiptEntry !== 'string' && receiptEntry.size > 0
       ? receiptEntry
@@ -1627,6 +1836,7 @@ function AdminApp() {
         reference: reference || null,
         received_by: uploaderId,
         receipt_object_path: receiptPath,
+        notes: paymentNotes || null,
       })
       if (insertError) throw insertError
       paymentSaved = true
@@ -1634,11 +1844,11 @@ function AdminApp() {
       const [invoiceResult, paymentResult] = await Promise.all([
         supabase
           .from('invoices')
-          .select('id, invoice_number, description, booking_id, amount, deposit_amount, payment_status, due_at, created_at')
+          .select('id, invoice_number, description, booking_id, amount, deposit_amount, payment_status, due_at, created_at, created_by, customer_name_snapshot, customer_phone_snapshot, customer_address_snapshot, vehicle_brand_snapshot, vehicle_model_snapshot, vehicle_plate_snapshot, cancelled_at, cancellation_reason')
           .order('created_at', { ascending: false }),
         supabase
           .from('invoice_payments')
-          .select('id, invoice_id, amount, payment_method, status, provider, reference, receipt_object_path, created_at')
+          .select('id, invoice_id, amount, payment_method, status, provider, reference, receipt_object_path, created_at, transaction_number, paid_at, notes')
           .order('created_at', { ascending: false }),
       ])
       if (invoiceResult.error) throw invoiceResult.error
@@ -1782,7 +1992,7 @@ function AdminApp() {
           .order('created_at', { ascending: false }),
         supabase
           .from('invoice_payments')
-          .select('id, invoice_id, amount, payment_method, status, provider, reference, receipt_object_path, created_at')
+          .select('id, invoice_id, amount, payment_method, status, provider, reference, receipt_object_path, created_at, transaction_number, paid_at, notes')
           .order('created_at', { ascending: false }),
         supabase
           .from('invoices')
@@ -1992,6 +2202,18 @@ function AdminApp() {
     }
   }
 
+  const voidExpense = async (expense: Expense) => {
+    const reason = window.prompt('Alasan void pengeluaran ini wajib diisi:')
+    if (!reason?.trim()) return
+    const { error } = await supabase.rpc('void_expense', { p_expense_id: expense.id, p_reason: reason.trim() })
+    if (error) {
+      setAdminError(error.message)
+      return
+    }
+    setExpenses((current) => current.map((item) => item.id === expense.id ? { ...item, status: 'voided', void_reason: reason.trim() } : item))
+    setDailyReportRefresh((current) => current + 1)
+  }
+
   const recordExpense = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const formElement = event.currentTarget
@@ -2002,7 +2224,12 @@ function AdminApp() {
     const paymentMethod = String(form.get('expensePaymentMethod') || '')
     const incurredAt = String(form.get('incurredAt') || '')
     const reference = String(form.get('expenseReference') || '').trim()
-    if (!category || category.length > 100 || !description || description.length > 500 ||
+    const recipientName = String(form.get('expenseRecipient') || '').trim()
+    const supplierId = String(form.get('expenseSupplier') || '')
+    const paymentStatus = String(form.get('expensePaymentStatus') || 'paid')
+    const notes = String(form.get('expenseNotes') || '').trim()
+    const attachmentFile = form.get('expenseAttachment')
+    if (!EXPENSE_CATEGORIES.includes(category) || !description || description.length > 500 ||
       !Number.isSafeInteger(amount) || amount <= 0 ||
       !paymentMethods.some(([value]) => value === paymentMethod)) {
       setAdminError('Periksa kategori, uraian, nominal, dan metode pembayaran pengeluaran.')
@@ -2010,6 +2237,28 @@ function AdminApp() {
     }
     setExpenseBusy(true)
     setAdminError('')
+    let attachmentPath: string | null = null
+    if (attachmentFile instanceof File && attachmentFile.size > 0) {
+      if (!session) {
+        setAdminError('Sesi admin berakhir. Silakan masuk kembali.')
+        setExpenseBusy(false)
+        return
+      }
+      const allowed = ['image/jpeg', 'image/png', 'application/pdf']
+      if (!allowed.includes(attachmentFile.type) || attachmentFile.size > 5_000_000) {
+        setAdminError('Bukti pengeluaran harus JPG/PNG/PDF maksimal 5 MB.')
+        setExpenseBusy(false)
+        return
+      }
+      const ext = (attachmentFile.name.split('.').pop() || 'bin').toLowerCase()
+      attachmentPath = `${session.user.id}/${crypto.randomUUID()}.${ext}`
+      const { error: uploadError } = await supabase.storage.from('expense-receipts').upload(attachmentPath, attachmentFile)
+      if (uploadError) {
+        setAdminError(uploadError.message)
+        setExpenseBusy(false)
+        return
+      }
+    }
     const { data, error } = await supabase.from('expenses').insert({
       category,
       description,
@@ -2017,8 +2266,14 @@ function AdminApp() {
       payment_method: paymentMethod,
       incurred_at: incurredAt ? new Date(`${incurredAt}T12:00:00`).toISOString() : undefined,
       reference: reference || null,
-    }).select('id, category, description, amount, payment_method, incurred_at').single()
+      recipient_name: recipientName || null,
+      supplier_id: supplierId || null,
+      attachment_path: attachmentPath,
+      payment_status: paymentStatus === 'unpaid' ? 'unpaid' : 'paid',
+      notes: notes || null,
+    }).select('id, category, description, amount, payment_method, incurred_at, transaction_number, supplier_id, recipient_name, attachment_path, status, payment_status, notes, void_reason').single()
     if (error) {
+      if (attachmentPath) void supabase.storage.from('expense-receipts').remove([attachmentPath])
       setAdminError(error.message)
     } else {
       setExpenses((current) => [data, ...current])
@@ -2163,6 +2418,16 @@ function AdminApp() {
   const selectedPreviewPayments = selectedPreview
     ? invoicePayments.filter((payment) => payment.invoice_id === selectedPreview.id && payment.status === 'paid')
     : []
+  const printSubtotal = selectedPreviewItems
+    .filter((item) => !['discount', 'tax'].includes(item.item_type))
+    .reduce((sum, item) => sum + Number(item.line_total), 0)
+  const printDiscount = Math.abs(selectedPreviewItems
+    .filter((item) => item.item_type === 'discount')
+    .reduce((sum, item) => sum + Number(item.line_total), 0))
+  const printTax = selectedPreviewItems
+    .filter((item) => item.item_type === 'tax')
+    .reduce((sum, item) => sum + Number(item.line_total), 0)
+  const printPaidLedger = selectedPreviewPayments.reduce((sum, payment) => sum + Number(payment.amount), 0)
   const monthlyRevenue = adminInvoices.reduce((sum, invoice) => {
     const thisMonth = invoicePayments.filter((payment) =>
       payment.invoice_id === invoice.id &&
@@ -2325,8 +2590,7 @@ function AdminApp() {
       {!isLoading && session && staffRole && (
         <aside className="admin-sidebar">
           <a className="brand admin-brand" href="/" aria-label="NEW RAJAWALI MOTOR beranda">
-            <span className="brand-mark"><img src="/logo/rajawali-head.png" alt="" /></span>
-            <span className="brand-lockup"><span className="brand-name"><strong>NEW RAJAWALI</strong><b>MOTOR</b></span><small>AUTOMOTIVE WORKSHOP</small></span>
+            <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
           </a>
           <nav className="admin-nav" aria-label={language === 'en' ? 'Admin navigation' : 'Navigasi admin'}>
             <button className={activeAdminSection === 'overview' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('overview'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><CircleGauge size={18} /> {t('Overview')}</button>
@@ -2356,7 +2620,7 @@ function AdminApp() {
         ) : !session ? (
           <section className="admin-login">
             <div className="admin-login-card">
-              <span className="brand-mark"><img src="/logo/rajawali-head.png" alt="NEW RAJAWALI MOTOR" /></span>
+              <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
               <select
                 className="admin-language-select"
                 aria-label={t('Pilih bahasa')}
@@ -2384,7 +2648,7 @@ function AdminApp() {
         ) : !staffRole ? (
           <section className="admin-login">
             <div className="admin-login-card">
-              <span className="brand-mark"><img src="/logo/rajawali-head.png" alt="NEW RAJAWALI MOTOR" /></span>
+              <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
               <div className="section-label">{t('Akses admin')}</div>
               <h1>{t('Akun staf diperlukan')}</h1>
               <p>{adminError || t('Akun ini tidak memiliki akses ke dashboard admin.')}</p>
@@ -2427,6 +2691,17 @@ function AdminApp() {
                   <span>{t('Pulihkan arsip')}</span>
                 </button>
               )}
+              <button
+                className="admin-header-profile"
+                type="button"
+                aria-label={t('Profil staf')}
+                onClick={() => document.getElementById('admin-profile')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              >
+                {adminAvatarUrl
+                  ? <img src={adminAvatarUrl} alt="" />
+                  : <span aria-hidden="true">{adminDisplayName.trim().charAt(0).toUpperCase() || (session?.user.email?.charAt(0).toUpperCase() ?? 'S')}</span>}
+                <span>{adminDisplayName.trim() || session?.user.email || ''}</span>
+              </button>
               <select
                 className="admin-language-select"
                 aria-label={t('Pilih bahasa')}
@@ -2451,7 +2726,7 @@ function AdminApp() {
 
             {adminError && <div className="admin-error" role="alert">{adminError}</div>}
 
-            <section className="admin-table-card admin-profile-card">
+            <section className="admin-table-card admin-profile-card" id="admin-profile">
               <div className="admin-profile-avatar">
                 {pendingAdminAvatarUrl
                   ? <img src={pendingAdminAvatarUrl} alt="Pratinjau avatar staf" />
@@ -2537,6 +2812,47 @@ function AdminApp() {
                     <article><span>Arus kas bersih</span><strong>{money(dailyReportTotals.net)}</strong></article>
                     <article><span>Jumlah transaksi</span><strong>{dailyReportTotals.incomeCount + dailyReportTotals.expenseCount}</strong></article>
                   </div>
+                  <div className="finance-presets" role="group" aria-label="Preset periode laporan">
+                    {([['today', 'Hari ini'], ['yesterday', 'Kemarin'], ['week', 'Minggu ini'], ['month', 'Bulan ini'], ['prevMonth', 'Bulan lalu'], ['year', 'Tahun ini']] as const).map(([kind, label]) => (
+                      <button key={kind} type="button" className="secondary-button" onClick={() => applyReportPreset(kind)}>{label}</button>
+                    ))}
+                    <button type="button" className="secondary-button" onClick={exportFinancialCsv} disabled={dailyReportLoading}>Ekspor CSV</button>
+                  </div>
+                  {financialDashboardError && <p className="daily-report-error" role="alert">{financialDashboardError}</p>}
+                  {financialDashboard && (
+                    <>
+                      <div className="daily-report-totals finance-dashboard-totals">
+                        <article><span>Pemasukan kas</span><strong>{money(Number(financialDashboard.income_cash))}</strong></article>
+                        <article><span>Net kas periode</span><strong>{money(Number(financialDashboard.net_total))}</strong></article>
+                        <article><span>Piutang pelanggan</span><strong>{money(Number(financialDashboard.receivable_total))}</strong></article>
+                        <article><span>Utang supplier</span><strong>{money(Number(financialDashboard.payable_total))}</strong></article>
+                        <article><span>Saldo kas</span><strong>{money(Number(financialDashboard.cash_balance))}</strong></article>
+                        <article><span>Saldo bank</span><strong>{money(Number(financialDashboard.bank_balance))}</strong></article>
+                        <article><span>Saldo QRIS</span><strong>{money(Number(financialDashboard.qris_balance))}</strong></article>
+                        <article><span>Saldo e-wallet</span><strong>{money(Number(financialDashboard.ewallet_balance))}</strong></article>
+                      </div>
+                      {([
+                        ['Pendapatan per kategori', financialDashboard.revenue_by_category],
+                        ['Pemasukan per metode', financialDashboard.income_by_method],
+                        ['Pengeluaran per kategori', financialDashboard.expense_by_category],
+                      ] as [string, Record<string, number>][]).map(([title, breakdown]) => {
+                        const entries = Object.entries((breakdown ?? {}) as Record<string, number>).sort((a, b) => Number(b[1]) - Number(a[1]))
+                        const max = Math.max(1, ...entries.map(([, value]) => Math.abs(Number(value))))
+                        return (
+                          <div className="finance-breakdown" key={String(title)}>
+                            <strong>{title}</strong>
+                            {entries.length === 0 ? <span>Tidak ada data.</span> : entries.map(([label, value]) => (
+                              <div className="finance-breakdown-row" key={label}>
+                                <span>{label}</span>
+                                <i><b style={{ width: `${Math.max(3, (Math.abs(Number(value)) / max) * 100)}%` }} /></i>
+                                <em>{money(Number(value))}</em>
+                              </div>
+                            ))}
+                          </div>
+                        )
+                      })}
+                    </>
+                  )}
                   <button
                     className="secondary-button"
                     type="button"
@@ -2591,7 +2907,7 @@ function AdminApp() {
                       </table>
                       <h2>Rincian pengeluaran, gaji, dan belanja</h2>
                       <table>
-                        <thead><tr><th>Tanggal</th><th>Kategori</th><th>Uraian</th><th>Metode</th><th>Nominal</th></tr></thead>
+                        <thead><tr><th>Tanggal</th><th>Kode</th><th>Kategori</th><th>Uraian</th><th>Penerima</th><th>Metode</th><th>Status</th><th>Nominal</th><th>Aksi</th></tr></thead>
                         <tbody>{reportExpenses.map((expense) => (
                           <tr key={expense.id}>
                             <td>{new Date(expense.incurred_at).toLocaleString(locale, { timeZone: 'Asia/Jakarta' })}</td>
@@ -3004,9 +3320,9 @@ function AdminApp() {
               {!canManageInvoices ? (
                 <div className="admin-empty">Akses penerbitan invoice hanya untuk admin.</div>
               ) : (
-                <form className="admin-invoice-form" onSubmit={(event) => { void createInvoice(event) }}>
+                <form className="admin-invoice-form" id="admin-invoice-form" onSubmit={(event) => { void createInvoice(event) }}>
                   <label>Booking pelanggan
-                    <select name="bookingId" required defaultValue="">
+                    <select name="bookingId" required={!editingInvoiceId} defaultValue="">
                       <option value="" disabled>Pilih pelanggan dan booking</option>
                       {adminBookings.filter((booking) => booking.customer_id).map((booking) => (
                         <option key={booking.id} value={booking.id}>{booking.name} · {booking.brand} {booking.model} · {booking.id}</option>
@@ -3073,6 +3389,27 @@ function AdminApp() {
                             ))}
                           />
                         </label>
+                        <label>Kategori
+                          <select
+                            value={item.category}
+                            onChange={(event) => setInvoiceLines((current) => current.map((line, lineIndex) =>
+                              lineIndex === index ? { ...line, category: event.target.value } : line,
+                            ))}
+                          >
+                            <option value="">Tanpa kategori</option>
+                            {INCOME_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
+                          </select>
+                        </label>
+                        <label>Satuan
+                          <input
+                            maxLength={30}
+                            value={item.unit}
+                            onChange={(event) => setInvoiceLines((current) => current.map((line, lineIndex) =>
+                              lineIndex === index ? { ...line, unit: event.target.value } : line,
+                            ))}
+                            placeholder="pcs"
+                          />
+                        </label>
                         <button
                           className="icon-button"
                           type="button"
@@ -3087,18 +3424,35 @@ function AdminApp() {
                   </div>
                   <div className="admin-invoice-amounts">
                     <div className="invoice-total-preview"><span>Total invoice</span><strong>{money(Math.max(0, draftTotal))}</strong></div>
-                    <label>Sudah diterima (Rp)<input name="initialPayment" type="number" min="0" step="1" defaultValue="0" required /></label>
-                    <label>Metode pembayaran awal
-                      <select name="paymentMethod" defaultValue="cash">
-                        {paymentMethods.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                      </select>
-                    </label>
-                    <label>Referensi pembayaran<input name="paymentReference" maxLength={160} placeholder="Opsional: nomor bukti transfer" /></label>
+                    {!editingInvoiceId && (
+                      <>
+                        <label>Sudah diterima (Rp)<input name="initialPayment" type="number" min="0" step="1" defaultValue="0" required /></label>
+                        <label>Metode pembayaran awal
+                          <select name="paymentMethod" defaultValue="cash">
+                            {paymentMethods.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                          </select>
+                        </label>
+                        <label>Referensi pembayaran<input name="paymentReference" maxLength={160} placeholder="Opsional: nomor bukti transfer" /></label>
+                      </>
+                    )}
                     <label>Jatuh tempo<input name="dueDate" type="date" /></label>
                   </div>
-                  <button className="primary-button" type="submit" disabled={invoiceBusy || !adminBookings.some((booking) => booking.customer_id)}>
-                    {invoiceBusy ? 'Menerbitkan invoice...' : 'Terbitkan invoice'} <ArrowRight size={17} />
+                  <button className="primary-button" type="submit" disabled={invoiceBusy || (!editingInvoiceId && !adminBookings.some((booking) => booking.customer_id))}>
+                    {invoiceBusy ? (editingInvoiceId ? 'Menyimpan draf...' : 'Menerbitkan invoice...') : editingInvoiceId ? 'Simpan perubahan draf' : 'Terbitkan invoice'} <ArrowRight size={17} />
                   </button>
+                  {editingInvoiceId && (
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      onClick={(event) => {
+                        setEditingInvoiceId(null)
+                        setInvoiceLines([newInvoiceLine()])
+                        event.currentTarget.closest('form')?.reset()
+                      }}
+                    >
+                      Batal edit
+                    </button>
+                  )}
                   {!adminBookings.some((booking) => booking.customer_id) && <p className="admin-empty">Belum ada booking yang terhubung ke akun pelanggan. Invoice bisa diterbitkan untuk booking akun yang sudah terdaftar.</p>}
                 </form>
               )}
@@ -3119,7 +3473,15 @@ function AdminApp() {
                         <td>{money(Number(invoice.amount))}<small>Terbayar {money(paidAmount)}</small></td>
                         <td><span className={`invoice-status ${invoice.payment_status === 'Dibayar' ? 'is-paid' : ''}`}>{invoice.payment_status}</span></td>
                         <td>{invoice.due_at ? new Date(invoice.due_at).toLocaleDateString(locale) : '—'}</td>
-                        <td><button className="secondary-button" type="button" onClick={() => setPreviewInvoiceId(invoice.id)}><Printer size={15} /> Cetak / PDF</button></td>
+                        <td>
+                          <button className="secondary-button" type="button" onClick={() => setPreviewInvoiceId(invoice.id)}><Printer size={15} /> Cetak / PDF</button>
+                          {invoice.payment_status === 'Draft' && (
+                            <button className="secondary-button" type="button" onClick={() => startEditInvoice(invoice)}>Edit draf</button>
+                          )}
+                          {invoice.payment_status !== 'Dibatalkan' && (
+                            <button className="secondary-button" type="button" onClick={() => { void cancelInvoice(invoice) }}>Batalkan</button>
+                          )}
+                        </td>
                       </tr>
                     })}</tbody>
                   </table>
@@ -3147,23 +3509,36 @@ function AdminApp() {
                   </div>
                 </div>
                 <div className="invoice-print-content">
-                  <div className="invoice-print-brand"><strong>NEW RAJAWALI MOTOR</strong><span>INVOICE SERVIS</span></div>
+                  <div className="invoice-print-brand">
+                    <img className="invoice-print-logo" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" />
+                    <div>
+                      <strong>NEW RAJAWALI MOTOR</strong>
+                      <span>INVOICE SERVIS</span>
+                      <small>Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia</small>
+                      <small>WhatsApp {CUSTOMER_SERVICE_DISPLAY_NUMBER}</small>
+                    </div>
+                  </div>
                   <div className="invoice-print-meta">
                     <div><span>Nomor invoice</span><strong>{selectedPreview.invoice_number}</strong></div>
                     <div><span>Tanggal terbit</span><strong>{new Date(selectedPreview.created_at).toLocaleDateString(locale)}</strong></div>
                     <div><span>Jatuh tempo</span><strong>{selectedPreview.due_at ? new Date(selectedPreview.due_at).toLocaleDateString(locale) : '—'}</strong></div>
+                    <div><span>Booking</span><strong>{selectedPreview.booking_id ?? '—'}</strong></div>
                   </div>
                   <div className="invoice-print-customer">
                     <span>Ditagihkan kepada</span>
-                    <strong>{selectedPreviewBooking?.name ?? 'Pelanggan'}</strong>
-                    <span>{selectedPreviewBooking ? `${selectedPreviewBooking.brand} ${selectedPreviewBooking.model} · ${selectedPreviewBooking.plate}` : 'Data booking tidak tersedia'}</span>
+                    <strong>{selectedPreview.customer_name_snapshot || selectedPreviewBooking?.name || 'Pelanggan'}</strong>
+                    <span>{selectedPreview.customer_phone_snapshot || selectedPreviewBooking?.phone || ''}</span>
+                    {selectedPreview.customer_address_snapshot && <span>{selectedPreview.customer_address_snapshot}</span>}
+                    <span>{selectedPreview.vehicle_brand_snapshot || selectedPreviewBooking?.brand || ''} {selectedPreview.vehicle_model_snapshot || selectedPreviewBooking?.model || ''} · {selectedPreview.vehicle_plate_snapshot || selectedPreviewBooking?.plate || ''}</span>
                   </div>
                   <p>{selectedPreview.description}</p>
                   <table className="invoice-print-table">
-                    <thead><tr><th>Rincian</th><th>Jumlah</th><th>Harga</th><th>Total</th></tr></thead>
+                    <thead><tr><th>Rincian</th><th>Kategori</th><th>Satuan</th><th>Jumlah</th><th>Harga satuan</th><th>Total</th></tr></thead>
                     <tbody>{selectedPreviewItems.map((item) => (
                       <tr key={item.id}>
                         <td>{item.description}<small>{item.item_type}</small></td>
+                        <td>{item.category || '—'}</td>
+                        <td>{item.unit || '—'}</td>
                         <td>{Number(item.quantity).toLocaleString(locale)}</td>
                         <td>{money(Number(item.unit_price))}</td>
                         <td>{money(Number(item.line_total))}</td>
@@ -3171,7 +3546,12 @@ function AdminApp() {
                     ))}</tbody>
                   </table>
                   <div className="invoice-print-summary">
-                    <div><span>Total</span><strong>{money(Number(selectedPreview.amount))}</strong></div>
+                    <div><span>Subtotal</span><strong>{money(printSubtotal)}</strong></div>
+                    <div><span>Diskon</span><strong>-{money(printDiscount)}</strong></div>
+                    <div><span>Pajak</span><strong>{money(printTax)}</strong></div>
+                    <div><span>Total tagihan</span><strong>{money(Number(selectedPreview.amount))}</strong></div>
+                    <div><span>Uang muka</span><strong>{money(Number(selectedPreview.deposit_amount))}</strong></div>
+                    <div><span>Pembayaran tercatat</span><strong>{money(printPaidLedger)}</strong></div>
                     <div><span>Sudah dibayar</span><strong>{money(paidForInvoice(selectedPreview))}</strong></div>
                     <div><span>Sisa tagihan</span><strong>{money(Math.max(0, Number(selectedPreview.amount) - paidForInvoice(selectedPreview)))}</strong></div>
                     <div><span>Status</span><strong>{selectedPreview.payment_status}</strong></div>
@@ -3180,12 +3560,19 @@ function AdminApp() {
                     <strong>Riwayat pembayaran</strong>
                     {selectedPreviewPayments.length === 0 ? <span>Belum ada pembayaran tercatat.</span> : selectedPreviewPayments.map((payment) => (
                       <span key={payment.id}>
-                        {new Date(payment.created_at).toLocaleDateString(locale)} · {money(Number(payment.amount))} · {paymentMethods.find(([value]) => value === payment.payment_method)?.[1] ?? payment.payment_method}
+                        {new Date(payment.paid_at || payment.created_at).toLocaleDateString(locale)} · {payment.transaction_number ? `${payment.transaction_number} · ` : ''}{money(Number(payment.amount))} · {paymentMethods.find(([value]) => value === payment.payment_method)?.[1] ?? payment.payment_method}
                         {payment.reference ? ` · ${payment.reference}` : ''}
+                        {payment.notes ? ` · ${payment.notes}` : ''}
                       </span>
                     ))}
                   </div>
-                  <p className="invoice-print-footer">Terima kasih telah mempercayakan perawatan kendaraan kepada NEW RAJAWALI MOTOR.</p>
+                  <p className="invoice-print-footer">
+                    {paymentSettings.bank_name || paymentSettings.qris_image_url
+                      ? `Pembayaran: ${[paymentSettings.bank_name, paymentSettings.bank_account_number, paymentSettings.bank_account_name].filter(Boolean).join(' ')}${paymentSettings.qris_image_url ? ' · QRIS tersedia di aplikasi' : ''}. `
+                      : ''}
+                    {paymentSettings.instructions ? `${paymentSettings.instructions} ` : ''}
+                    Terima kasih telah mempercayakan perawatan kendaraan kepada NEW RAJAWALI MOTOR. Hubungi kami via WhatsApp {CUSTOMER_SERVICE_DISPLAY_NUMBER} untuk bantuan pembayaran.
+                  </p>
                 </div>
               </section>
             )}
@@ -3210,6 +3597,7 @@ function AdminApp() {
                       </select>
                     </label>
                     <label>Referensi<input name="paymentReference" maxLength={160} placeholder="Nomor transaksi / catatan" /></label>
+                    <label>Catatan pembayaran<input name="paymentNotes" maxLength={500} placeholder="Opsional" /></label>
                     <label>Bukti transaksi untuk pelanggan (opsional, maks. 5 MB; JPG/PNG/PDF)
                       <input
                         name="paymentReceipt"
@@ -3356,7 +3744,12 @@ function AdminApp() {
                 <div className="admin-table-heading"><h2>Pengeluaran operasional</h2><span>{expenses.length} catatan</span></div>
                 <form className="admin-invoice-form" onSubmit={(event) => { void recordExpense(event) }}>
                   <div className="admin-invoice-amounts">
-                    <label>Kategori<input name="expenseCategory" maxLength={100} required placeholder="Contoh: Pembelian alat" /></label>
+                    <label>Kategori
+                      <select name="expenseCategory" required defaultValue="">
+                        <option value="" disabled>Pilih kategori</option>
+                        {EXPENSE_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
+                      </select>
+                    </label>
                     <label>Uraian<input name="expenseDescription" maxLength={500} required placeholder="Catatan pengeluaran" /></label>
                     <label>Nominal (Rp)<input name="expenseAmount" type="number" min="1" step="1" required /></label>
                     <label>Metode
@@ -3366,6 +3759,29 @@ function AdminApp() {
                     </label>
                     <label>Tanggal<input name="incurredAt" type="date" /></label>
                     <label>Referensi<input name="expenseReference" maxLength={160} placeholder="Opsional" /></label>
+                    <label>Pemasok
+                      <select name="expenseSupplier" defaultValue="">
+                        <option value="">Tanpa pemasok</option>
+                        {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+                      </select>
+                    </label>
+                    <label>Penerima<input name="expenseRecipient" maxLength={160} placeholder="Nama penerima / toko" /></label>
+                    <label>Status pembayaran
+                      <select name="expensePaymentStatus" defaultValue="paid">
+                        <option value="paid">Sudah dibayar</option>
+                        <option value="unpaid">Belum dibayar</option>
+                      </select>
+                    </label>
+                    <label>Catatan<input name="expenseNotes" maxLength={500} placeholder="Opsional" /></label>
+                    <label>Bukti pengeluaran (opsional, maks. 5 MB; JPG/PNG/PDF)
+                      <input
+                        name="expenseAttachment"
+                        type="file"
+                        accept="image/jpeg,image/png,application/pdf"
+                        onClick={startAdminFilePicker}
+                        onChange={releaseAdminFilePicker}
+                      />
+                    </label>
                   </div>
                   <button className="primary-button" type="submit" disabled={expenseBusy}>
                     {expenseBusy ? 'Menyimpan pengeluaran...' : 'Catat pengeluaran'}
@@ -3378,10 +3794,18 @@ function AdminApp() {
                       <tbody>{expenses.map((expense) => (
                         <tr key={expense.id}>
                           <td>{new Date(expense.incurred_at).toLocaleDateString(locale)}</td>
+                          <td>{expense.transaction_number || '—'}</td>
                           <td>{expense.category}</td>
-                          <td>{expense.description}</td>
+                          <td>{expense.description}{expense.notes ? <small>{expense.notes}</small> : null}</td>
+                          <td>{expense.recipient_name || suppliers.find((supplier) => supplier.id === expense.supplier_id)?.name || '—'}</td>
                           <td>{paymentMethods.find(([value]) => value === expense.payment_method)?.[1] ?? expense.payment_method}</td>
+                          <td>{expense.status === 'voided' ? `Void: ${expense.void_reason || ''}` : expense.payment_status === 'unpaid' ? 'Belum dibayar' : 'Lunas'}</td>
                           <td>{money(Number(expense.amount))}</td>
+                          <td>
+                            {expense.status !== 'voided' && ['super_admin', 'owner', 'manager', 'admin'].includes(staffRole) && (
+                              <button type="button" className="secondary-button" onClick={() => { void voidExpense(expense) }}>Void</button>
+                            )}
+                          </td>
                         </tr>
                       ))}</tbody>
                     </table>

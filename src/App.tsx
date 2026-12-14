@@ -48,7 +48,23 @@ const servicePartIcons: Record<ServicePart, LucideIcon> = {
 
 function ServiceIcon({ part, size = 22 }: { part: ServicePart; size?: number }) {
   const Icon = servicePartIcons[part]
-  return <Icon size={size} />
+  // Gentle per-service loop on cards and the detail hero; the root
+  // MotionConfig reducedMotion="user" disables this under reduced motion.
+  const motionProps =
+    part === 'brake-disc' || part === 'ac'
+      ? { animate: { rotate: 360 }, transition: { duration: part === 'ac' ? 7 : 2.4, repeat: Infinity, ease: 'linear' as const } }
+      : part === 'battery' || part === 'spark-plug'
+        ? { animate: { scale: [1, 1.15, 1] }, transition: { duration: 1.4, repeat: Infinity, ease: 'easeInOut' as const } }
+        : part === 'shock'
+          ? { animate: { scaleY: [1, 0.82, 1] }, transition: { duration: 1.4, repeat: Infinity, ease: 'easeInOut' as const } }
+          : part === 'modification' || part === 'paint'
+            ? { animate: { rotate: [-3, 3, -3] }, transition: { duration: 2.2, repeat: Infinity, ease: 'easeInOut' as const } }
+            : { animate: { y: [0, -3, 0] }, transition: { duration: part === 'piston' ? 1 : 1.8, repeat: Infinity, ease: 'easeInOut' as const } }
+  return (
+    <motion.span style={{ display: 'inline-flex' }} {...motionProps}>
+      <Icon size={size} />
+    </motion.span>
+  )
 }
 
 type Booking = {
@@ -837,8 +853,7 @@ function App() {
     <div className={`app ${darkMode ? 'theme-dark' : 'theme-light'}`}>
       <header className="header">
         <a className="brand" href="#" aria-label="NEW RAJAWALI MOTOR beranda">
-          <span className="brand-mark"><img src="/logo/rajawali-head.png" alt="" /></span>
-          <span className="brand-lockup"><span className="brand-name"><strong>NEW RAJAWALI</strong><b>MOTOR</b></span><small>AUTOMOTIVE WORKSHOP · KEBUMEN</small></span>
+          <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
         </a>
         <nav className={menuOpen ? 'nav nav-open' : 'nav'} aria-label="Navigasi utama">
           <button onClick={() => scrollTo('beranda')}>Beranda</button>
@@ -859,7 +874,14 @@ function App() {
           setAccountError('')
           setAccountNotice('')
         }}>
-          {customerEmail ? 'Portal Saya' : 'Masuk'}
+          {customerEmail ? (
+            <>
+              {customerAvatarUrl
+                ? <img className="account-trigger-avatar" src={customerAvatarUrl} alt="" />
+                : <span className="account-trigger-initial" aria-hidden="true">{customerName.trim().charAt(0).toUpperCase() || customerEmail.charAt(0).toUpperCase()}</span>}
+              <span>{customerName.trim() || 'Portal Saya'}</span>
+            </>
+          ) : 'Masuk'}
         </button>
         <button className="header-cta" onClick={openBooking}>
           Booking Sekarang <ArrowRight size={17} />
@@ -1109,8 +1131,9 @@ function App() {
       </main>
 
       <footer>
-        <a className="brand brand-footer" href="#"><span className="brand-mark"><img src="/logo/rajawali-head.png" alt="" /></span><span className="brand-lockup"><span className="brand-name"><strong>NEW RAJAWALI</strong><b>MOTOR</b></span><small>AUTOMOTIVE WORKSHOP · KEBUMEN</small></span></a>
+        <a className="brand brand-footer" href="#"><span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span></a>
         <p>Profesional dalam Perawatan, Terpercaya dalam Pelayanan.</p>
+        <p>Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia · WhatsApp {customerServiceDisplayNumber}</p>
         <p>Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia · WhatsApp {customerServiceDisplayNumber}</p>
         <span>© {currentYear} NEW RAJAWALI MOTOR</span>
       </footer>

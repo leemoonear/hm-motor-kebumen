@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -89,6 +90,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.realtime.PostgresAction
@@ -101,6 +103,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -118,6 +122,7 @@ import com.hmmotor.app.designsystem.Muted
 import com.hmmotor.app.designsystem.Page
 import com.hmmotor.app.designsystem.PaleRed
 import com.hmmotor.app.designsystem.Panel
+import com.hmmotor.app.designsystem.BlueAccent
 import com.hmmotor.app.designsystem.PanelSoft
 import com.hmmotor.app.designsystem.SuccessTint
 import com.hmmotor.app.designsystem.RajawaliLogo
@@ -736,7 +741,58 @@ fun HmMotorAdminApp() {
                             invoiceBusy = false
                         }
                     },
-                    onRecordPayment = { invoiceId, amount, method, reference, receiptUri ->
+                    onUpdateInvoice = { invoiceId, description, items, dueDate, paymentMethod ->
+                        invoiceBusy = true
+                        dataError = ""
+                        try {
+                            AdminData.updateInvoiceDraft(invoiceId, description, items, dueDate, paymentMethod)
+                            refreshAdminData()
+                            true
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            Log.e("HmMotorAdmin", "Could not update invoice draft.", error)
+                            dataError = error.toCustomerError()
+                            false
+                        } finally {
+                            invoiceBusy = false
+                        }
+                    },
+                    onCancelInvoice = { invoiceId, reason ->
+                        invoiceBusy = true
+                        dataError = ""
+                        try {
+                            AdminData.cancelInvoice(invoiceId, reason)
+                            refreshAdminData()
+                            true
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            Log.e("HmMotorAdmin", "Could not cancel invoice.", error)
+                            dataError = error.toCustomerError()
+                            false
+                        } finally {
+                            invoiceBusy = false
+                        }
+                    },
+                    onVoidExpense = { expenseId, reason ->
+                        expenseBusy = true
+                        dataError = ""
+                        try {
+                            AdminData.voidExpense(expenseId, reason)
+                            refreshAdminData()
+                            true
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            Log.e("HmMotorAdmin", "Could not void expense.", error)
+                            dataError = error.toCustomerError()
+                            false
+                        } finally {
+                            expenseBusy = false
+                        }
+                    },
+                    onRecordPayment = { invoiceId, amount, method, reference, receiptUri, notes ->
                         paymentBusy = true
                         dataError = ""
                         try {
@@ -747,7 +803,8 @@ fun HmMotorAdminApp() {
                                 amount,
                                 method,
                                 reference,
-                                receiptUri
+                                receiptUri,
+                                notes
                             )
                             refreshAdminData()
                             true
@@ -810,11 +867,27 @@ fun HmMotorAdminApp() {
                             paymentSettingsBusy = false
                         }
                     },
-                    onRecordExpense = { category, description, amount, method, reference, incurredAt ->
+                    onRecordExpense = { category, description, amount, method, reference, incurredAt, supplierId, recipient, notes, paymentStatus, attachmentUri ->
                         expenseBusy = true
                         dataError = ""
                         try {
-                            AdminData.createExpense(category, description, amount, method, reference, incurredAt)
+                            val attachmentPath = attachmentUri?.let { uri ->
+                                AdminData.uploadExpenseReceipt(context, userId.orEmpty(), uri)
+                            }
+                            try {
+                                AdminData.createExpense(
+                                    category, description, amount, method, reference, incurredAt,
+                                    supplierId, recipient, notes, paymentStatus, attachmentPath
+                                )
+                            } catch (error: Exception) {
+                                if (attachmentPath != null) {
+                                    try {
+                                        SupabaseBackend.client.storage.from("expense-receipts").delete(attachmentPath)
+                                    } catch (_: Exception) {
+                                    }
+                                }
+                                throw error
+                            }
                             refreshAdminData()
                             true
                         } catch (error: CancellationException) {
@@ -933,7 +1006,8 @@ private fun AdminLoginScreen(
         RajawaliLogo(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .size(132.dp)
+                .width(260.dp)
+                .height(87.dp)
         )
         Spacer(Modifier.height(12.dp))
         Text("Panel Operasional", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -1042,11 +1116,14 @@ private fun AdminDashboard(
     onIssueBillingProposalInvoice: suspend (BillingProposalRecord) -> Boolean,
     onInviteStaff: suspend (String, String) -> Boolean,
     onCreateInvoice: suspend (BookingRecord, String, List<InvoiceDraftItem>, Double, String, String) -> Boolean,
-    onRecordPayment: suspend (String, Long, String, String?, Uri?) -> Boolean,
+    onUpdateInvoice: suspend (String, String, List<InvoiceDraftItem>, String, String) -> Boolean,
+    onCancelInvoice: suspend (String, String) -> Boolean,
+    onVoidExpense: suspend (String, String) -> Boolean,
+    onRecordPayment: suspend (String, Long, String, String?, Uri?, String?) -> Boolean,
     onSavePaymentSettings: suspend (PaymentSettingsRecord) -> Boolean,
     onSaveCustomerServiceWhatsapp: suspend (String) -> Boolean,
     onUploadPaymentQris: suspend (Uri) -> String?,
-    onRecordExpense: suspend (String, String, Long, String, String?, String) -> Boolean,
+    onRecordExpense: suspend (String, String, Long, String, String?, String, String?, String?, String?, String, Uri?) -> Boolean,
     onCreateSupplier: suspend (String, String?) -> Boolean,
     onCreateInventoryItem: suspend (String, String, String, String, Double, Long, Long, String?) -> Boolean,
     onRecordInventoryMovement: suspend (String, String, Double, String, String?) -> Boolean,
@@ -1128,6 +1205,9 @@ private fun AdminDashboard(
     var dailyReport by remember { mutableStateOf<List<DailyFinancialSummaryRecord>>(emptyList()) }
     var dailyReportLoading by remember { mutableStateOf(false) }
     var dailyReportError by remember { mutableStateOf("") }
+    var financialDashboard by remember { mutableStateOf<FinancialDashboardRecord?>(null) }
+    var financialDashboardError by remember { mutableStateOf("") }
+    var editingInvoiceId by rememberSaveable { mutableStateOf<String?>(null) }
     var supportConversations by remember { mutableStateOf<List<SupportConversationRecord>>(emptyList()) }
     var selectedSupportConversationId by rememberSaveable { mutableStateOf<String?>(null) }
     var supportMessages by remember { mutableStateOf<List<SupportMessageRecord>>(emptyList()) }
@@ -1190,6 +1270,37 @@ private fun AdminDashboard(
         }
     }
 
+    fun applyReportPreset(kind: String) {
+        val today = LocalDate.now(ZoneId.of("Asia/Jakarta"))
+        val range = when (kind) {
+            "yesterday" -> today.minusDays(1).let { it to it }
+            "week" -> today.minusDays((today.dayOfWeek.value - 1).toLong()) to today
+            "prevMonth" -> today.withDayOfMonth(1).minusMonths(1).let { it to it.withDayOfMonth(it.lengthOfMonth()) }
+            "year" -> today.withDayOfYear(1) to today
+            "month" -> today.withDayOfMonth(1) to today
+            else -> today to today
+        }
+        reportStartDate = range.first.toString()
+        reportEndDate = range.second.toString()
+    }
+
+    fun buildFinancialCsv(): String {
+        fun esc(value: Any?): String = "\"" + value.toString().replace("\"", "\"\"") + "\""
+        val lines = mutableListOf("Jenis,Tanggal,Nomor,Invoice,Kategori,Metode,Status,Nominal,Catatan")
+        invoicePayments
+            .filter { it.status == "paid" && ((it.paidAt ?: it.createdAt).take(10) in reportStartDate..reportEndDate) }
+            .forEach { payment ->
+                val invoice = invoices.firstOrNull { it.id == payment.invoiceId }
+                lines += listOf("Pemasukan", payment.paidAt ?: payment.createdAt, payment.transactionNumber ?: "", invoice?.invoiceNumber ?: "", "", payment.paymentMethod, payment.status, payment.amount, payment.notes ?: payment.reference ?: "").joinToString(",") { esc(it) }
+            }
+        expenses
+            .filter { it.status != "voided" && it.incurredAt.take(10) in reportStartDate..reportEndDate }
+            .forEach { expense ->
+                lines += listOf("Pengeluaran", expense.incurredAt, expense.transactionNumber ?: "", "", expense.category, expense.paymentMethod, expense.paymentStatus ?: "paid", expense.amount, expense.notes ?: expense.description).joinToString(",") { esc(it) }
+            }
+        return lines.joinToString("\n")
+    }
+
     LaunchedEffect(canReadFinance, reportStartDate, reportEndDate) {
         if (!canReadFinance) return@LaunchedEffect
         val start = runCatching { LocalDate.parse(reportStartDate) }.getOrNull()
@@ -1204,6 +1315,15 @@ private fun AdminDashboard(
         dailyReportLoading = true
         try {
             dailyReport = AdminData.dailyFinancialSummary(reportStartDate, reportEndDate)
+            try {
+                financialDashboard = AdminData.getFinancialDashboard(reportStartDate, reportEndDate)
+                financialDashboardError = ""
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                financialDashboard = null
+                financialDashboardError = "Dashboard keuangan v2 belum tersedia sampai migration keuangan diterapkan."
+            }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -1262,11 +1382,12 @@ private fun AdminDashboard(
         if (!imeVisible && selectedTab != "chat") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RajawaliLogo(
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier
+                        .width(132.dp)
+                        .height(44.dp)
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("NEW RAJAWALI MOTOR · BENGKEL", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text("Operasional bengkel", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("${profile?.fullName?.takeIf(String::isNotBlank) ?: email} · ${role.replaceFirstChar(Char::uppercase)}", color = Muted, fontSize = 11.sp)
                 }
@@ -1473,6 +1594,10 @@ private fun AdminDashboard(
                                         error = dailyReportError,
                                         onStartDateChange = { reportStartDate = it },
                                         onEndDateChange = { reportEndDate = it },
+                                        dashboard = financialDashboard,
+                                        dashboardError = financialDashboardError,
+                                        onPreset = { applyReportPreset(it) },
+                                        onExportCsv = { buildFinancialCsv() },
                                         onPrint = {
                                             printFinancialReportPdf(
                                                 context = context,
@@ -1547,7 +1672,11 @@ private fun AdminDashboard(
                                     AdminInvoiceForm(
                                         bookings = bookings.filter { it.customerId != null },
                                         busy = invoiceBusy,
-                                        onCreate = onCreateInvoice
+                                        onCreate = onCreateInvoice,
+                                        editingInvoice = invoices.firstOrNull { it.id == editingInvoiceId },
+                                        editingItems = invoiceItems.filter { it.invoiceId == editingInvoiceId },
+                                        onUpdate = onUpdateInvoice,
+                                        onClearEditing = { editingInvoiceId = null }
                                     )
                                 }
                                 val pendingProofs = paymentProofs.filter { it.status == "pending" }
@@ -1583,9 +1712,19 @@ private fun AdminDashboard(
                                                 invoice = invoice,
                                                 booking = bookings.find { it.id == invoice.bookingId },
                                                 items = invoiceItems.filter { it.invoiceId == invoice.id },
-                                                paidAmount = paidForInvoice(invoice, invoicePayments.filter { it.invoiceId == invoice.id })
+                                                paidAmount = paidForInvoice(invoice, invoicePayments.filter { it.invoiceId == invoice.id }),
+                                                payments = invoicePayments.filter { it.invoiceId == invoice.id },
+                                                bankLabel = listOfNotNull(
+                                                    paymentSettings.bankName.takeIf(String::isNotBlank),
+                                                    paymentSettings.bankAccountNumber.takeIf(String::isNotBlank),
+                                                    paymentSettings.bankAccountName.takeIf(String::isNotBlank)?.let { "a.n. $it" }
+                                                ).joinToString(" "),
+                                                instructions = paymentSettings.instructions,
+                                                issuerName = profile?.fullName?.takeIf(String::isNotBlank) ?: email
                                             )
-                                        }
+                                        },
+                                        onEdit = { editingInvoiceId = invoice.id },
+                                        onCancel = { reason -> scope.launch { onCancelInvoice(invoice.id, reason) } }
                                     )
                                 }
                             }
@@ -1658,13 +1797,21 @@ private fun AdminDashboard(
                                     item {
                                         AdminExpenseForm(
                                             busy = expenseBusy,
+                                            suppliers = suppliers,
                                             onSubmit = onRecordExpense
                                         )
                                     }
                                     item { AdminSectionTitle("PENGELUARAN", "${visibleExpenses.size} catatan") }
                                     if (visibleExpenses.isEmpty()) item { AdminEmptyCard("Belum ada pengeluaran.") }
                                     items(visibleExpenses.take(20), key = { "expense-${it.id}" }) { expense ->
-                                        AdminExpenseCard(expense)
+                                        AdminExpenseCard(
+                                            expense = expense,
+                                            supplierName = suppliers.firstOrNull { it.id == expense.supplierId }?.name,
+                                            canVoid = role in listOf("super_admin", "owner", "manager", "admin"),
+                                            onVoid = { expenseId, reason ->
+                                                scope.launch { onVoidExpense(expenseId, reason) }
+                                            }
+                                        )
                                     }
                                 }
                             }
@@ -1818,23 +1965,26 @@ private data class InvoiceLineForm(
     val itemType: String,
     val description: String,
     val quantity: String,
-    val unitPrice: String
+    val unitPrice: String,
+    val category: String = "",
+    val unit: String = ""
 )
 
 private val invoiceLinesSaver = listSaver<List<InvoiceLineForm>, String>(
     save = { lines ->
         lines.flatMap { line ->
-            listOf(line.itemType, line.description, line.quantity, line.unitPrice)
+            listOf(line.itemType, line.description, line.quantity, line.unitPrice, line.category, line.unit)
         }
     },
     restore = { saved ->
-        saved.chunked(4).map { values ->
-            InvoiceLineForm(
-                itemType = values[0],
-                description = values[1],
-                quantity = values[2],
-                unitPrice = values[3]
-            )
+        if (saved.size % 6 == 0 && saved.isNotEmpty()) {
+            saved.chunked(6).map { values ->
+                InvoiceLineForm(values[0], values[1], values[2], values[3], values[4], values[5])
+            }
+        } else {
+            saved.chunked(4).filter { it.size == 4 }.map { values ->
+                InvoiceLineForm(values[0], values[1], values[2], values[3])
+            }
         }
     }
 )
@@ -2966,8 +3116,26 @@ private fun AdminDailyFinancialReport(
     error: String,
     onStartDateChange: (String) -> Unit,
     onEndDateChange: (String) -> Unit,
-    onPrint: () -> Unit
+    onPrint: () -> Unit,
+    dashboard: FinancialDashboardRecord? = null,
+    dashboardError: String = "",
+    onPreset: (String) -> Unit = {},
+    onExportCsv: () -> String = { "" }
 ) {
+    val reportContext = LocalContext.current
+    val reportScope = rememberCoroutineScope()
+    var pendingCsv by remember { mutableStateOf<String?>(null) }
+    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) {
+            val csv = pendingCsv
+            reportScope.launch {
+                runCatching {
+                    reportContext.contentResolver.openOutputStream(uri)?.use { it.write(csv.orEmpty().toByteArray()) }
+                }
+            }
+            pendingCsv = null
+        }
+    }
     val incomeTotal = rows.sumOf(DailyFinancialSummaryRecord::incomeTotal)
     val expenseTotal = rows.sumOf(DailyFinancialSummaryRecord::expenseTotal)
     val transactionCount = rows.sumOf { it.incomeCount + it.expenseCount }
@@ -2979,9 +3147,30 @@ private fun AdminDailyFinancialReport(
                 NativeDatePickerButton("Dari", startDate, onStartDateChange, Modifier.weight(1f))
                 NativeDatePickerButton("Sampai", endDate, onEndDateChange, Modifier.weight(1f))
             }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                listOf("today" to "Hari ini", "yesterday" to "Kemarin", "week" to "Minggu ini", "month" to "Bulan ini", "prevMonth" to "Bulan lalu", "year" to "Tahun ini").forEach { (kind, label) ->
+                    FilterChip(
+                        selected = false,
+                        onClick = { onPreset(kind) },
+                        label = { Text(label, fontSize = 10.sp) }
+                    )
+                }
+            }
             if (!loading && error.isBlank()) {
                 OutlinedButton(onClick = onPrint, modifier = Modifier.fillMaxWidth()) {
                     Text("Cetak / Simpan laporan PDF")
+                }
+                OutlinedButton(
+                    onClick = {
+                        pendingCsv = onExportCsv()
+                        csvLauncher.launch("laporan-keuangan.csv")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Ekspor CSV")
                 }
             }
             if (error.isNotBlank()) {
@@ -2996,6 +3185,26 @@ private fun AdminDailyFinancialReport(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     AdminReportTotal("Arus kas bersih", formatRupiah(incomeTotal - expenseTotal), Modifier.weight(1f))
                     AdminReportTotal("Transaksi", transactionCount.toString(), Modifier.weight(1f))
+                }
+                if (dashboardError.isNotBlank()) {
+                    Text(dashboardError, color = DangerTint, fontSize = 12.sp)
+                }
+                dashboard?.let { dash ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        AdminReportTotal("Saldo kas", formatRupiah(dash.cashBalance), Modifier.weight(1f))
+                        AdminReportTotal("Saldo bank", formatRupiah(dash.bankBalance), Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        AdminReportTotal("Saldo QRIS", formatRupiah(dash.qrisBalance), Modifier.weight(1f))
+                        AdminReportTotal("Saldo e-wallet", formatRupiah(dash.ewalletBalance), Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        AdminReportTotal("Piutang pelanggan", formatRupiah(dash.receivableTotal), Modifier.weight(1f))
+                        AdminReportTotal("Utang supplier", formatRupiah(dash.payableTotal), Modifier.weight(1f))
+                    }
+                    AdminBreakdownRows("Pendapatan per kategori", dash.revenueByCategory)
+                    AdminBreakdownRows("Pemasukan per metode", dash.incomeByMethod)
+                    AdminBreakdownRows("Pengeluaran per kategori", dash.expenseByCategory)
                 }
                 if (rows.isEmpty()) {
                     Text("Tidak ada transaksi pada rentang tanggal ini.", color = Muted, fontSize = 12.sp)
@@ -3019,6 +3228,45 @@ private fun AdminDailyFinancialReport(
                         if (row != rows.last()) HorizontalDivider(color = PanelSoft)
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminBreakdownRows(title: String, values: kotlinx.serialization.json.JsonObject) {
+    val entries = values.entries
+        .map { (label, value) -> label to (value.jsonPrimitive.doubleOrNull ?: 0.0) }
+        .sortedByDescending { it.second }
+    val max = entries.maxOfOrNull { kotlin.math.abs(it.second) } ?: 1.0
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(title, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+        if (entries.isEmpty()) {
+            Text("Tidak ada data.", color = Muted, fontSize = 11.sp)
+        }
+        entries.forEach { (label, value) ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(label, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(PanelSoft)
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth((kotlin.math.abs(value) / max).toFloat().coerceIn(0.03f, 1f))
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(BlueAccent)
+                    )
+                }
+                Text(formatRupiah(value), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -3066,27 +3314,57 @@ private fun AdminReportTotal(label: String, value: String, modifier: Modifier = 
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun AdminInvoiceForm(
     bookings: List<BookingRecord>,
     busy: Boolean,
-    onCreate: suspend (BookingRecord, String, List<InvoiceDraftItem>, Double, String, String) -> Boolean
+    onCreate: suspend (BookingRecord, String, List<InvoiceDraftItem>, Double, String, String) -> Boolean,
+    editingInvoice: InvoiceRecord? = null,
+    editingItems: List<InvoiceItemRecord> = emptyList(),
+    onUpdate: (suspend (String, String, List<InvoiceDraftItem>, String, String) -> Boolean)? = null,
+    onClearEditing: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
-    var selectedBookingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val bringIntoViewRequester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    LaunchedEffect(editingInvoice?.id) {
+        if (editingInvoice != null) {
+            scope.launch { runCatching { bringIntoViewRequester.bringIntoView() } }
+        }
+    }
+    var selectedBookingId by rememberSaveable(editingInvoice?.id) { mutableStateOf(editingInvoice?.bookingId) }
     val selectedBooking = bookings.firstOrNull { it.id == selectedBookingId }
     var bookingMenuOpen by remember { mutableStateOf(false) }
-    var description by rememberSaveable { mutableStateOf("") }
-    var lines by rememberSaveable(stateSaver = invoiceLinesSaver) {
-        mutableStateOf(listOf(InvoiceLineForm("service", "", "1", "")))
+    var description by rememberSaveable(editingInvoice?.id) { mutableStateOf(editingInvoice?.description.orEmpty()) }
+    var lines by rememberSaveable(editingInvoice?.id, stateSaver = invoiceLinesSaver) {
+        mutableStateOf(
+            if (editingInvoice != null && editingItems.isNotEmpty()) {
+                editingItems.map { item ->
+                    InvoiceLineForm(
+                        itemType = item.itemType,
+                        description = item.description,
+                        quantity = item.quantity.toString(),
+                        unitPrice = item.unitPrice.toLong().toString(),
+                        category = item.category.orEmpty(),
+                        unit = item.unit.orEmpty()
+                    )
+                }
+            } else {
+                listOf(InvoiceLineForm("service", "", "1", ""))
+            }
+        )
     }
     var receivedAmount by rememberSaveable { mutableStateOf("0") }
-    var dueDate by rememberSaveable { mutableStateOf("") }
+    var dueDate by rememberSaveable(editingInvoice?.id) { mutableStateOf(editingInvoice?.dueAt?.take(10).orEmpty()) }
     var paymentMethod by rememberSaveable { mutableStateOf("cash") }
     var paymentMethodMenuOpen by remember { mutableStateOf(false) }
     var validationError by remember { mutableStateOf("") }
-    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        modifier = Modifier.bringIntoViewRequester(bringIntoViewRequester)
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            Text("BUAT INVOICE SERVIS", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(if (editingInvoice != null) "EDIT DRAF INVOICE" else "BUAT INVOICE SERVIS", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Text("Rincian tagihan diisi oleh admin.", fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Box {
                 OutlinedButton(onClick = { bookingMenuOpen = true }, modifier = Modifier.fillMaxWidth(), enabled = bookings.isNotEmpty()) {
@@ -3179,6 +3457,30 @@ private fun AdminInvoiceForm(
                                 modifier = Modifier.weight(1f)
                             )
                         }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.weight(1f)) {
+                                NativeDropdown(
+                                    "Kategori ${index + 1}",
+                                    line.category,
+                                    listOf("" to "Tanpa kategori") + INCOME_CATEGORIES.map { it to it }
+                                ) { selected ->
+                                    lines = lines.mapIndexed { lineIndex, current ->
+                                        if (lineIndex == index) current.copy(category = selected) else current
+                                    }
+                                }
+                            }
+                            OutlinedTextField(
+                                value = line.unit,
+                                onValueChange = { value ->
+                                    lines = lines.mapIndexed { lineIndex, current ->
+                                        if (lineIndex == index) current.copy(unit = value.take(30)) else current
+                                    }
+                                },
+                                label = { Text("Satuan") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         if (lines.size > 1) {
                             OutlinedButton(
                                 onClick = { lines = lines.filterIndexed { lineIndex, _ -> lineIndex != index } },
@@ -3245,7 +3547,9 @@ private fun AdminInvoiceForm(
                             itemType = line.itemType,
                             description = line.description.trim(),
                             quantity = line.quantity.toDoubleOrNull() ?: Double.NaN,
-                            unitPrice = line.unitPrice.toLongOrNull()?.toDouble() ?: Double.NaN
+                            unitPrice = line.unitPrice.toLongOrNull()?.toDouble() ?: Double.NaN,
+                            category = line.category.takeIf(String::isNotBlank),
+                            unit = line.unit.trim().takeIf(String::isNotBlank)
                         )
                     }
                     val totalIsValid = total.isFinite() &&
@@ -3261,25 +3565,37 @@ private fun AdminInvoiceForm(
                                 !it.unitPrice.isFinite() || it.unitPrice < 0
                         } -> "Periksa semua rincian, jumlah, dan harga satuan."
                         !totalIsValid -> "Total invoice harus positif dan berupa rupiah utuh."
-                        alreadyReceived == null || alreadyReceived < 0 || alreadyReceived > total -> "Pembayaran awal tidak boleh melebihi total tagihan."
+                        editingInvoice == null && (alreadyReceived == null || alreadyReceived < 0 || alreadyReceived > total) -> "Pembayaran awal tidak boleh melebihi total tagihan."
                         dueDate.isNotBlank() && !Regex("""\d{4}-\d{2}-\d{2}""").matches(dueDate) -> "Gunakan format tanggal YYYY-MM-DD."
                         else -> ""
                     }
                     if (validationError.isBlank()) {
                         scope.launch {
-                            if (onCreate(
+                            val success = if (editingInvoice != null && onUpdate != null) {
+                                onUpdate(
+                                    editingInvoice.id,
+                                    description.trim(),
+                                    parsedLines,
+                                    dueDate,
+                                    paymentMethod
+                                )
+                            } else {
+                                onCreate(
                                     requireNotNull(selectedBooking),
                                     description.trim(),
                                     parsedLines,
                                     requireNotNull(alreadyReceived),
                                     dueDate,
                                     paymentMethod
-                                )) {
+                                )
+                            }
+                            if (success) {
                                 description = ""
-                                    lines = listOf(InvoiceLineForm("service", "", "1", ""))
+                                lines = listOf(InvoiceLineForm("service", "", "1", ""))
                                 receivedAmount = "0"
                                 dueDate = ""
                                 selectedBookingId = null
+                                onClearEditing()
                             }
                         }
                     }
@@ -3288,7 +3604,20 @@ private fun AdminInvoiceForm(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
-                else Text("Terbitkan invoice")
+                else Text(if (editingInvoice != null) "Simpan perubahan draf" else "Terbitkan invoice")
+            }
+            if (editingInvoice != null) {
+                OutlinedButton(
+                    onClick = {
+                        onClearEditing()
+                        selectedBookingId = null
+                        description = ""
+                        lines = listOf(InvoiceLineForm("service", "", "1", ""))
+                        dueDate = ""
+                        receivedAmount = "0"
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Batal edit") }
             }
         }
     }
@@ -3300,8 +3629,12 @@ private fun AdminInvoiceCard(
     booking: BookingRecord?,
     items: List<InvoiceItemRecord>,
     payments: List<InvoicePaymentRecord>,
-    onPrint: () -> Unit
+    onPrint: () -> Unit,
+    onEdit: () -> Unit = {},
+    onCancel: (String) -> Unit = {}
 ) {
+    var showCancelDialog by rememberSaveable(invoice.id) { mutableStateOf(false) }
+    var cancelReason by rememberSaveable(invoice.id) { mutableStateOf("") }
     Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(invoice.invoiceNumber, fontWeight = FontWeight.Bold)
@@ -3309,7 +3642,8 @@ private fun AdminInvoiceCard(
             Text(booking?.let { "${it.name} · ${it.brand} ${it.model}" } ?: "Pelanggan", color = Muted, fontSize = 12.sp)
             items.forEach { item ->
                 Text(
-                    "${item.description} · ${item.quantity} × ${formatRupiah(item.unitPrice)}",
+                    "${item.description} · ${item.quantity} ${item.unit.orEmpty()} × ${formatRupiah(item.unitPrice)}" +
+                        (item.category?.let { " · $it" } ?: ""),
                     color = Muted,
                     fontSize = 11.sp
                 )
@@ -3323,7 +3657,45 @@ private fun AdminInvoiceCard(
                 Spacer(Modifier.width(8.dp))
                 Text("Cetak / Simpan PDF")
             }
+            if (invoice.paymentStatus == "Draft") {
+                OutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) {
+                    Text("Edit draf")
+                }
+            }
+            if (invoice.paymentStatus != "Dibatalkan") {
+                OutlinedButton(onClick = { showCancelDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Batalkan invoice")
+                }
+            }
         }
+    }
+    if (showCancelDialog) {
+        AlertDialog(
+            onDismissRequest = { showCancelDialog = false },
+            title = { Text("Batalkan invoice ${invoice.invoiceNumber}") },
+            text = {
+                OutlinedTextField(
+                    value = cancelReason,
+                    onValueChange = { cancelReason = it.take(500) },
+                    label = { Text("Alasan pembatalan (wajib)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (cancelReason.isNotBlank()) {
+                            onCancel(cancelReason.trim())
+                            showCancelDialog = false
+                        }
+                    },
+                    enabled = cancelReason.isNotBlank()
+                ) { Text("Batalkan invoice") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCancelDialog = false }) { Text("Kembali") }
+            }
+        )
     }
 }
 
@@ -3400,7 +3772,7 @@ private fun AdminPaymentForm(
     invoices: List<InvoiceRecord>,
     payments: List<InvoicePaymentRecord>,
     busy: Boolean,
-    onSubmit: suspend (String, Long, String, String?, Uri?) -> Boolean
+    onSubmit: suspend (String, Long, String, String?, Uri?, String?) -> Boolean
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -3411,6 +3783,7 @@ private fun AdminPaymentForm(
     var amount by rememberSaveable { mutableStateOf("") }
     var method by rememberSaveable { mutableStateOf("cash") }
     var reference by rememberSaveable { mutableStateOf("") }
+    var paymentNotes by rememberSaveable { mutableStateOf("") }
     var receiptUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var validationError by remember { mutableStateOf("") }
     val receiptPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -3460,6 +3833,13 @@ private fun AdminPaymentForm(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedTextField(
+                    value = paymentNotes,
+                    onValueChange = { paymentNotes = it.take(500) },
+                    label = { Text("Catatan pembayaran (opsional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 OutlinedButton(
                     onClick = { receiptPicker.launch(arrayOf("image/jpeg", "image/png", "application/pdf")) },
                     enabled = !busy,
@@ -3486,7 +3866,8 @@ private fun AdminPaymentForm(
                                     requireNotNull(received),
                                     method,
                                     reference,
-                                    receiptUri
+                                    receiptUri,
+                                    paymentNotes.trim().ifBlank { null }
                                 )
                                 if (ok) {
                                     amount = ""
@@ -3604,7 +3985,8 @@ private fun AdminPaymentCard(
 @Composable
 private fun AdminExpenseForm(
     busy: Boolean,
-    onSubmit: suspend (String, String, Long, String, String?, String) -> Boolean
+    suppliers: List<SupplierRecord>,
+    onSubmit: suspend (String, String, Long, String, String?, String, String?, String?, String?, String, Uri?) -> Boolean
 ) {
     val scope = rememberCoroutineScope()
     var category by rememberSaveable { mutableStateOf("") }
@@ -3612,6 +3994,18 @@ private fun AdminExpenseForm(
     var amount by rememberSaveable { mutableStateOf("") }
     var method by rememberSaveable { mutableStateOf("cash") }
     var reference by rememberSaveable { mutableStateOf("") }
+    var supplierId by rememberSaveable { mutableStateOf("") }
+    var recipient by rememberSaveable { mutableStateOf("") }
+    var paymentStatus by rememberSaveable { mutableStateOf("paid") }
+    var notes by rememberSaveable { mutableStateOf("") }
+    var attachmentUri by remember { mutableStateOf<Uri?>(null) }
+    val expenseContext = LocalContext.current
+    val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            retainDocumentPermission(expenseContext, uri)
+            attachmentUri = uri
+        }
+    }
     var validationError by remember { mutableStateOf("") }
     val methods = listOf(
         "cash" to "Tunai",
@@ -3624,7 +4018,7 @@ private fun AdminExpenseForm(
     Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("CATAT PENGELUARAN", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            OutlinedTextField(category, { category = it.take(100) }, label = { Text("Kategori") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            NativeDropdown("Kategori", category, EXPENSE_CATEGORIES.map { it to it }) { category = it }
             OutlinedTextField(description, { description = it.take(500) }, label = { Text("Uraian") }, minLines = 2, maxLines = 3, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(
                 amount,
@@ -3636,6 +4030,25 @@ private fun AdminExpenseForm(
             )
             NativeDropdown("Metode pembayaran", method, methods) { method = it }
             OutlinedTextField(reference, { reference = it.take(160) }, label = { Text("Referensi (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            NativeDropdown(
+                "Pemasok",
+                supplierId,
+                listOf("" to "Tanpa supplier") + suppliers.map { it.id to it.name }
+            ) { supplierId = it }
+            OutlinedTextField(recipient, { recipient = it.take(160) }, label = { Text("Penerima (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            NativeDropdown(
+                "Status pembayaran",
+                paymentStatus,
+                listOf("paid" to "Sudah dibayar", "unpaid" to "Belum dibayar")
+            ) { paymentStatus = it }
+            OutlinedTextField(notes, { notes = it.take(500) }, label = { Text("Catatan (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedButton(
+                onClick = { attachmentPicker.launch(arrayOf("image/jpeg", "image/png", "application/pdf")) },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (attachmentUri == null) "Pilih bukti pengeluaran (opsional)" else "Bukti pengeluaran dipilih")
+            }
             if (validationError.isNotBlank()) Text(validationError, color = DangerTint, fontSize = 12.sp)
             Button(
                 onClick = {
@@ -3654,12 +4067,22 @@ private fun AdminExpenseForm(
                                     requireNotNull(parsedAmount),
                                     method,
                                     reference.trim().ifBlank { null },
-                                    java.time.Instant.now().toString()
+                                    java.time.Instant.now().toString(),
+                                    supplierId.ifBlank { null },
+                                    recipient.trim().ifBlank { null },
+                                    notes.trim().ifBlank { null },
+                                    paymentStatus,
+                                    attachmentUri
                                 )) {
                                 category = ""
                                 description = ""
                                 amount = ""
                                 reference = ""
+                                supplierId = ""
+                                recipient = ""
+                                notes = ""
+                                paymentStatus = "paid"
+                                attachmentUri = null
                             }
                         }
                     }
@@ -3675,7 +4098,14 @@ private fun AdminExpenseForm(
 }
 
 @Composable
-private fun AdminExpenseCard(expense: ExpenseRecord) {
+private fun AdminExpenseCard(
+    expense: ExpenseRecord,
+    supplierName: String? = null,
+    canVoid: Boolean = false,
+    onVoid: (String, String) -> Unit = { _, _ -> }
+) {
+    var showVoidDialog by rememberSaveable(expense.id) { mutableStateOf(false) }
+    var voidReason by rememberSaveable(expense.id) { mutableStateOf("") }
     Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
         Row(
             Modifier.fillMaxWidth().padding(15.dp),
@@ -3685,10 +4115,53 @@ private fun AdminExpenseCard(expense: ExpenseRecord) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(expense.category, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Text(expense.description, color = Muted, fontSize = 11.sp)
-                Text("${expense.paymentMethod} · ${expense.incurredAt.take(10)}", color = Muted, fontSize = 11.sp)
+                Text(
+                    listOfNotNull(
+                        expense.transactionNumber,
+                        expense.recipientName ?: supplierName,
+                        "${expense.paymentMethod} · ${expense.incurredAt.take(10)}",
+                        when {
+                            expense.status == "voided" -> "Void: ${expense.voidReason.orEmpty()}"
+                            expense.paymentStatus == "unpaid" -> "Belum dibayar"
+                            else -> "Lunas"
+                        }
+                    ).joinToString(" · "),
+                    color = Muted, fontSize = 11.sp
+                )
+                if (canVoid && expense.status != "voided") {
+                    OutlinedButton(onClick = { showVoidDialog = true }) { Text("Void") }
+                }
             }
             Text(formatRupiah(expense.amount), fontWeight = FontWeight.Bold, color = BrandRed, fontSize = 13.sp)
         }
+    }
+    if (showVoidDialog) {
+        AlertDialog(
+            onDismissRequest = { showVoidDialog = false },
+            title = { Text("Void pengeluaran") },
+            text = {
+                OutlinedTextField(
+                    value = voidReason,
+                    onValueChange = { voidReason = it.take(500) },
+                    label = { Text("Alasan void (wajib)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (voidReason.isNotBlank()) {
+                            onVoid(expense.id, voidReason.trim())
+                            showVoidDialog = false
+                        }
+                    },
+                    enabled = voidReason.isNotBlank()
+                ) { Text("Voidkan") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showVoidDialog = false }) { Text("Batal") }
+            }
+        )
     }
 }
 

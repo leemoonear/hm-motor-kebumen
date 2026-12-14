@@ -1,125 +1,86 @@
-# NEW RAJAWALI MOTOR — cutover & data-reset runbook
+# NEW RAJAWALI MOTOR — staging, cutover & data-safety runbook
 
-Status: **prepared, not executed.** Execute only after the rebranded builds are
-deployed and verified, in a maintenance window, with (a) a fresh explicit
-confirmation from the owner and (b) a working Supabase CLI login
-(`supabase login` — the stored token on the dev machine expired 2026-12-14).
+Status: **prepared, not executed.** This supersedes the earlier total-reset
+draft. Current policy (master prompt final, Section 14/23): production data
+is **not** indiscriminately truncated; the pitching environment is a separate
+staging Supabase project. Any production record deletion requires explicit
+record criteria, a backup/recovery point, counts, and separate approval.
 
-Owner decisions this runbook implements: total reset including accounts,
-production target, **no backup** (permanent deletion).
+Prerequisite for every step below: a fresh `supabase login` (the stored CLI
+token on the dev machine returned 401 on 2026-12-14).
 
-## Order of operations
+## 1. Staging / pitching environment (recommended path)
 
-1. Announce maintenance; stop taking new bookings on the old build.
-2. Ship rebranded web (Cloudflare Pages production), Edge Functions
-   (`telegram-ops`, `payment-create`, `ai-chat`), and Android 2.0 APKs.
-3. Apply the rebrand migration:
-   `supabase db push` (adds `RJW-` booking lookup regex, `RJW-` invoice
-   numbering in `create_invoice`, new CS WhatsApp default, Rajawali AI prompt).
-4. Snapshot row counts per table (counts only, for the cutover log).
-5. Reset data (below). After this point there is no rollback.
-6. Bootstrap the new `super_admin`, configure `payment_settings`
-   (WhatsApp `6281213429736`; bank/QRIS/methods left empty until the admin
-   fills them), re-enter AI/Telegram secrets in the admin **AI Agent** tab,
-   re-bind Telegram admin IDs.
-7. Smoke test: fresh sign-up, booking with detail preselection, support chat
-   first message, empty history/profile states, invoice number format `RJW-…`.
+1. Create a new Supabase project for pitching (separate from production).
+2. Apply all migrations in order (`supabase db push --linked` against the
+   staging project ref), including
+   `20261214094429_rajawali_rebrand_prefixes.sql` and
+   `20261214134346_rajawali_finance_upgrade.sql`.
+3. Deploy Edge Functions to staging (`ai-chat`, `ai-agent-config`,
+   `staff-management`, `payment-create`, `payment-notification`,
+   `telegram-ops --no-verify-jwt`) with staging secrets only (Midtrans
+   sandbox if payment demos are needed; AI keys optional — FAQ fallback works
+   without them).
+4. Bootstrap one pitching `super_admin` (Auth → Add user, then insert the
+   `staff_roles` row). Configure `payment_settings` for the demo
+   (WhatsApp `6281213429736`; bank/QRIS left blank until the demo admin sets
+   them) and upload the official QRIS image if a payment demo needs it.
+5. Build web with staging `VITE_SUPABASE_URL` / publishable key and deploy to
+   a Cloudflare preview/staging deployment on the
+   **saefulmunir704@gmail.com** account; build demo APKs against the staging
+   project (`android/app/build.gradle` reads `../.env.local`).
+6. Verify the pitching targets: income Rp0, expenses Rp0, net Rp0,
+   receivables Rp0, transaction count 0, empty booking/chat/payment history.
 
-## Data reset (SQL, single transaction where possible)
+## 2. Production deployment (no data deletion)
 
-```sql
-begin;
-truncate table
-  public.support_messages,
-  public.support_conversations,
-  public.telegram_ops_commands,
-  public.history_archive_entries,
-  public.history_archive_batches,
-  public.inventory_movements,
-  public.invoice_payments,
-  public.payment_proofs,
-  public.billing_proposals,
-  public.invoice_items,
-  public.invoices,
-  public.payment_transactions,
-  public.expenses,
-  public.inventory_items,
-  public.suppliers,
-  public.bookings,
-  public.vehicles,
-  public.customer_profiles,
-  public.staff_profiles,
-  public.staff_roles
-restart identity cascade;
+1. Merge the feature branch, apply `db push` on production, deploy the
+   changed functions (`ai-chat`, `payment-create`, `telegram-ops`), deploy
+   web production (`--branch master`), publish Android 2.0 APKs.
+2. Confirm `RJW-` booking lookup and invoice numbering with one real
+   booking and one invoice before announcing.
 
-alter sequence public.invoice_number_seq restart with 1;
+## 3. Targeted production cleanup (only if explicitly approved later)
 
-update public.payment_settings
-set bank_name = null, bank_account_number = null, bank_account_name = null,
-    qris_image_url = null, instructions = '',
-    enabled_methods = '{}', customer_service_whatsapp = '6281213429736'
-where id = true;
+Preconditions, all mandatory:
 
--- Reset AI/Telegram configuration to factory defaults (secrets are removed
--- from Vault separately in step "Storage & secrets" below).
-update private.ai_agent_settings
-set enabled = false, telegram_enabled = false,
-    telegram_admin_bindings = '{}'::jsonb,
-    system_prompt = 'Kamu adalah asisten layanan pelanggan NEW RAJAWALI MOTOR. Jawab dalam Bahasa Indonesia dengan ramah dan singkat. Bantu pertanyaan umum tentang servis, booking, pembayaran, dan penggunaan aplikasi. Jangan mengarang harga, jam operasional, ketersediaan slot, status kendaraan, atau data transaksi; arahkan pelanggan menghubungi admin melalui WhatsApp untuk informasi spesifik. Jangan meminta kata sandi, OTP, nomor kartu, atau data sensitif. Kamu tidak memiliki akses atau izin untuk mengubah data booking, pembayaran, atau operasional.',
-    updated_by = null
-where id = 1;
-commit;
-```
+- Owner supplies explicit record criteria (for example: specific auth user
+  UUIDs/emails of demo accounts, booking codes, or a date range). The schema
+  has **no demo flag**, so criteria cannot be inferred from the data alone.
+- Backup/recovery point created first (logical dump via the Supabase CLI
+  `db dump` against the linked project, stored outside the repo) and row
+  counts per affected table recorded.
+- Deletion order respects FKs (`support_messages` before conversations;
+  payment proofs/proposals/payments before invoices; invoice items cascade;
+  inventory movements before items; archive entries before batches).
+  Targeted `DELETE … WHERE <approved criteria>` inside one transaction per
+  entity group — never unrestricted `TRUNCATE … CASCADE` on production.
+- Storage objects are deleted only when their owning records are deleted,
+  after checking every DB reference (`proof_object_path`,
+  `receipt_object_path`, proposal attachment paths, `avatar_path`,
+  `expenses.attachment_path`, and the QRIS URL in `payment_settings`).
+  Official QRIS and logo assets are preserved.
+- Administrator/staff accounts, business settings, catalog-related code,
+  roles, schema, RLS, payment gateway and storage configuration are
+  preserved.
 
-Notes:
-- `payment_transactions` is a dormant v1 table (all revoked, unused); included
-  for completeness.
-- AI chat itself stores nothing server-side; "chat history" lives in
-  `support_conversations`/`support_messages` (truncated above) and in client
-  memory only.
+## 4. Domain migration (separate decision, not yet selected)
 
-## Storage & secrets
+Keep serving the current `*.pages.dev` deployment. When a domain is chosen
+(candidate recommendation: `newrajawalimotor.com`, availability checked via
+Verisign RDAP 404 on 2026-12-14; `.id` availability must be re-verified at a
+PANDI registrar), follow this order: attach domain in Cloudflare → add new
+origin entries to Supabase Auth URL configuration (dashboard is
+authoritative; mirror in `supabase/config.toml`) → preview-test OAuth/reset
+→ flip `site_url` → smoke-test signup confirmation, staff invite, and
+Android password-reset emails → only then retire old entries.
 
-- Empty every object in buckets `payment-proofs`, `billing-attachments`,
-  `payment-qris`, `profile-avatars` via Dashboard → Storage (or the Storage
-  API with the service key from the server environment only). Deleting rows
-  from `storage.objects` with SQL alone does **not** remove the underlying
-  files.
-- Delete the Vault secrets used by the AI/Telegram integration from
-  Dashboard → Vault (names are the legacy `hm_*` ones in
-  `20261204044112_admin_ai_agent_settings.sql`); they are re-entered by the
-  super admin in the AI Agent tab. The names themselves are internal and are
-  intentionally left unchanged in code to avoid breaking the integration.
-
-## Accounts
-
-After the truncate above, delete every user in Dashboard → Authentication →
-Users (customers and staff). Then create the new super admin:
-
-1. Dashboard → Authentication → Users → Add user (email + password, auto-confirm).
-2. SQL Editor:
-   ```sql
-   insert into public.staff_roles (user_id, role)
-   values ('<NEW_SUPER_ADMIN_UUID>', 'super_admin');
-   ```
-
-Old customer accounts and their Google sign-ins do not carry over; customers
-register again under NEW RAJAWALI MOTOR.
-
-## Client-side leftovers
-
-- Web guest bookings (`localStorage`) and payment-proof drafts (IndexedDB)
-  use new storage keys in the rebranded build (`rajawali-motor-*`), so old
-  HM-era local data is ignored rather than resurrected.
-- Android SharedPreferences hold only theme/language/tab preferences and the
-  auth session; after the account reset, old sessions fail closed and users
-  sign in again.
-
-## Verification queries (counts must be 0 unless noted)
+## 5. Verification queries (counts/examples, no data values)
 
 ```sql
 select 'bookings', count(*) from public.bookings
 union all select 'support_messages', count(*) from public.support_messages
 union all select 'invoices', count(*) from public.invoices
-union all select 'staff_roles', count(*) from public.staff_roles; -- 1 after bootstrap
+union all select 'invoice_payments_paid', count(*) from public.invoice_payments where status = 'paid'
+union all select 'expenses_recorded', count(*) from public.expenses where status = 'recorded';
 ```

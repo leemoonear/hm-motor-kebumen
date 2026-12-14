@@ -17,6 +17,7 @@
   --mobile-accent: #E00027;
   --mobile-accent-text: #E00027;
   --hm-danger: #FF6B6B;
+  --hm-blue: #3B9BFF;
   --mobile-green: #E00027;
   --mobile-on-accent: #FFFFFF;
 }
@@ -161,7 +162,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .service-part-art .part-halo { fill: rgba(197,225,173,.08); stroke: rgba(255,255,255,.07); }
 .service-part-art .part-shell { fill: #25272e; stroke: #9296a0; }
 .service-part-art .part-metal { stroke: #bdc1ca; }
-.service-part-art .part-accent { stroke: #fa655a; }
+.service-part-art .part-accent { stroke: var(--hm-blue, #3B9BFF); }
 .service-part-art .part-accent-fill { fill: var(--mobile-accent); stroke: var(--hm-pale); }
 .home-service-part { position: absolute; z-index: 0; right: 6px; bottom: 3px; width: 48px; height: 48px; opacity: .34; transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .2s ease; }
 .mobile-service-card:hover .home-service-part, .mobile-service-card:active .home-service-part { transform: rotate(-8deg) scale(1.1); opacity: .66; }
@@ -583,6 +584,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     --hm-on-accent: #FFFFFF;
     --hm-text-muted: #A3A3A3;
     --hm-danger: #FF6B6B;
+  --hm-blue: #3B9BFF;
     background: var(--hm-abyss);
     color: var(--hm-pale);
   }
@@ -607,6 +609,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     --mobile-accent: var(--hm-accent);
     --mobile-accent-text: var(--hm-accent);
     --hm-danger: #FF6B6B;
+  --hm-blue: #3B9BFF;
     --mobile-on-accent: #FFFFFF;
     --mobile-highlight: var(--hm-highlight);
     --mobile-green: var(--hm-accent);
@@ -630,6 +633,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     --mobile-accent: var(--hm-accent);
     --mobile-accent-text: #C40023;
     --hm-danger: #DC2626;
+    --hm-blue: #004FAB;
     --mobile-on-accent: #FFFFFF;
     --mobile-green: #C40023;
   }
@@ -759,7 +763,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .mobile-app .service-part-art { color: var(--mobile-accent); }
   .mobile-app .service-part-art .part-shell { fill: var(--hm-evergreen); stroke: var(--hm-pale); }
   .mobile-app .service-part-art .part-metal { stroke: var(--hm-pale); }
-  .mobile-app .service-part-art .part-accent,
+  .mobile-app .service-part-art .part-accent { fill: none; stroke: var(--hm-blue); }
   .mobile-app .service-part-art .part-accent-fill { fill: var(--mobile-accent); stroke: var(--hm-pale); }
   .mobile-app .service-icon-wrap,
   .mobile-app .empty-booking-icon,
@@ -850,11 +854,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   .mobile-app .mobile-error { color: #FF9A8B; border-color: color-mix(in srgb, #FF9A8B 25%, transparent); background: color-mix(in srgb, #FF9A8B 12%, transparent); }
   .mobile-app.theme-light .mobile-error { color: #8C2F24; background: color-mix(in srgb, #8C2F24 9%, transparent); }
-  .mobile-app .mobile-notice { color: var(--mobile-accent); background: color-mix(in srgb, var(--mobile-accent) 12%, transparent); }
+  .mobile-app .mobile-notice { color: var(--hm-blue); background: color-mix(in srgb, var(--mobile-accent) 12%, transparent); }
   .mobile-app.theme-light .mobile-notice { color: var(--hm-evergreen); background: color-mix(in srgb, var(--mobile-accent) 18%, transparent); }
   .mobile-app .mobile-contact svg { color: var(--mobile-accent); }
   .mobile-app .review-stars { color: var(--mobile-accent); }
-  .mobile-app .booking-status-badge { color: var(--mobile-accent-text); background: color-mix(in srgb, var(--mobile-accent) 9%, transparent); border-color: color-mix(in srgb, var(--mobile-accent) 20%, transparent); }
+  .mobile-app .booking-status-badge { color: var(--hm-blue); background: color-mix(in srgb, var(--mobile-accent) 9%, transparent); border-color: color-mix(in srgb, var(--mobile-accent) 20%, transparent); }
   .mobile-app .booking-status-badge i { background: var(--mobile-accent); box-shadow: 0 0 8px color-mix(in srgb, var(--mobile-accent) 55%, transparent); }
   .mobile-app .booking-status { color: var(--mobile-accent-text); }
   .mobile-app .hero-glow-one { background: color-mix(in srgb, var(--mobile-accent) 13%, transparent); }
@@ -1015,4 +1019,45 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .brand-logo-dark { display: none; }
 .theme-light .brand-logo-dark { display: block; }
 .theme-light .brand-logo-light { display: none; }
-.mobile-brand-mark { background: transparent; box-shadow: none; }
+.mobile-brand-mark { width: auto; height: 38px; flex: 0 0 auto; background: transparent; box-shadow: none; }
+.mobile-brand-mark img { height: 100%; width: auto; }
+
+/* Per-service artwork motion (portal cards + detail hero). Static under
+   prefers-reduced-motion by construction (no-preference guard only). */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .svc-part-piston { animation: svcBob 1s ease-in-out infinite alternate; }
+  .svc-part-oil-filter { animation: svcBob 1.8s ease-in-out infinite alternate; }
+  .svc-part-brake-disc { animation: svcSpin 2.4s linear infinite; }
+  .svc-part-spark-plug { animation: svcPulse 1.2s ease-in-out infinite alternate; }
+  .svc-part-battery .part-accent-fill { animation: svcFlicker 1.6s ease-in-out infinite; }
+  .svc-part-shock { animation: svcCompress 1.4s ease-in-out infinite alternate; }
+  .svc-part-ac { animation: svcSpin 7s linear infinite; }
+  .svc-part-modification { animation: svcGlow 2s ease-in-out infinite alternate; }
+  .svc-part-paint { animation: svcSway 2.2s ease-in-out infinite alternate; }
+}
+@keyframes svcBob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+@keyframes svcSpin { to { transform: rotate(360deg); } }
+@keyframes svcCompress { from { transform: scaleY(1); } to { transform: scaleY(.82); } }
+@keyframes svcFlicker { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes svcPulse { from { transform: scale(1); } to { transform: scale(1.08); } }
+@keyframes svcSway { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
+@keyframes svcGlow { from { opacity: .8; } to { opacity: 1; } }
+
+/* Rajawali logo shine sweep, right -> left, masked to the artwork */
+.mobile-brand-mark { position: relative; overflow: hidden; }
+.mobile-brand-mark::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, transparent 35%, rgba(255,255,255,.5) 50%, transparent 65%);
+  background-size: 260% 100%; background-position: 120% 0;
+  -webkit-mask-image: url('/logo/rajawali-logo-dark.png'); mask-image: url('/logo/rajawali-logo-dark.png');
+  -webkit-mask-size: contain; mask-size: contain;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+}
+.theme-light .mobile-brand-mark::after {
+  -webkit-mask-image: url('/logo/rajawali-logo.png'); mask-image: url('/logo/rajawali-logo.png');
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .mobile-brand-mark::after { animation: rajawaliLogoShine 3.8s ease-in-out infinite; }
+}
+@keyframes rajawaliLogoShine { 0% { background-position: 120% 0; } 45%, 100% { background-position: -120% 0; } }

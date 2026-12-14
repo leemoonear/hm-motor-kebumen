@@ -1424,8 +1424,7 @@ function MobileApp() {
         <div className="mobile-app-content">
           <header className="mobile-topbar">
             <a className="mobile-brand" href="/app.html" aria-label={`NEW RAJAWALI MOTOR ${t('Beranda')}`}>
-              <span className="mobile-brand-mark"><img src="/logo/rajawali-head.png" alt="" /></span>
-              <span className="mobile-brand-lockup"><span className="mobile-brand-name"><strong>NEW RAJAWALI</strong><b>MOTOR</b></span><small>AUTOMOTIVE WORKSHOP</small></span>
+              <span className="mobile-brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
             </a>
             <select
               className="mobile-language-select"
@@ -1499,40 +1498,40 @@ function MobileApp() {
                       <svg viewBox="0 0 360 190" role="img" aria-hidden="true">
                         <defs>
                           <linearGradient id="hm-car-paint" x1="0" y1="0" x2="1" y2="1">
-                            <stop offset="0" stopColor="#F1F5EF" />
-                            <stop offset=".48" stopColor="#D7EBC4" />
-                            <stop offset="1" stopColor="#C5E1AD" />
+                            <stop offset="0" stopColor="#FFFFFF" />
+                            <stop offset=".48" stopColor="#2E7CD6" />
+                            <stop offset="1" stopColor="#E00027" />
                           </linearGradient>
                           <linearGradient id="hm-car-glass" x1="0" y1="0" x2="1" y2="1">
                             <stop offset="0" stopColor="#45515a" />
                             <stop offset="1" stopColor="#192129" />
                           </linearGradient>
                         </defs>
-                        <ellipse cx="184" cy="158" rx="137" ry="12" fill="#D7EBC4" opacity=".24" />
-                        <path d="M26 133 34 106q4-14 29-19l44-8 29-33q10-11 27-11h49q21 1 39 22l20 24 37 8q18 5 22 23l-2 22-29 3h-21a30 30 0 0 0-58 0h-66a30 30 0 0 0-58 0l-31-2z" fill="url(#hm-car-paint)" stroke="#F1F5EF" strokeWidth="2" strokeLinejoin="round" />
+                        <ellipse cx="184" cy="158" rx="137" ry="12" fill="#3B9BFF" opacity=".24" />
+                        <path d="M26 133 34 106q4-14 29-19l44-8 29-33q10-11 27-11h49q21 1 39 22l20 24 37 8q18 5 22 23l-2 22-29 3h-21a30 30 0 0 0-58 0h-66a30 30 0 0 0-58 0l-31-2z" fill="url(#hm-car-paint)" stroke="#FFFFFF" strokeWidth="2" strokeLinejoin="round" />
                         <path d="m117 77 25-29q7-8 21-8h23v37z" fill="url(#hm-car-glass)" stroke="#a8b1b8" strokeWidth="1.5" />
                         <path d="M194 40h17q16 1 31 18l16 19h-64z" fill="url(#hm-car-glass)" stroke="#a8b1b8" strokeWidth="1.5" />
-                        <path d="M185 42v38M113 84h144M198 85v42" fill="none" stroke="#D7EBC4" strokeOpacity=".72" strokeWidth="1.5" />
+                        <path d="M185 42v38M113 84h144M198 85v42" fill="none" stroke="#E5E5E5" strokeOpacity=".72" strokeWidth="1.5" />
                         <path d="m34 103 20-2M311 105l14 5" fill="none" stroke="#F1F5EF" strokeLinecap="round" strokeWidth="4" />
                         <motion.g
                           animate={{ rotate: 360 }}
                           transition={{ duration: 4.5, repeat: Infinity, ease: 'linear' }}
                           style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
                         >
-                          <circle cx="107" cy="133" r="29" fill="#061D18" stroke="#8b9098" strokeWidth="2" />
-                          <circle cx="107" cy="133" r="17" fill="#143A30" stroke="#b8bec5" strokeWidth="2" />
+                          <circle cx="107" cy="133" r="29" fill="#111111" stroke="#8b9098" strokeWidth="2" />
+                          <circle cx="107" cy="133" r="17" fill="#1C1C1C" stroke="#b8bec5" strokeWidth="2" />
                           <path d="M107 117v32m-16-16h32m-27-11 22 22m0-22-22 22" stroke="#b8bec5" strokeWidth="3" />
-                          <circle cx="107" cy="133" r="5" fill="#D7EBC4" />
+                          <circle cx="107" cy="133" r="5" fill="#3B9BFF" />
                         </motion.g>
                         <motion.g
                           animate={{ rotate: 360 }}
                           transition={{ duration: 4.5, repeat: Infinity, ease: 'linear' }}
                           style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
                         >
-                          <circle cx="271" cy="133" r="29" fill="#061D18" stroke="#8b9098" strokeWidth="2" />
-                          <circle cx="271" cy="133" r="17" fill="#143A30" stroke="#b8bec5" strokeWidth="2" />
+                          <circle cx="271" cy="133" r="29" fill="#111111" stroke="#8b9098" strokeWidth="2" />
+                          <circle cx="271" cy="133" r="17" fill="#1C1C1C" stroke="#b8bec5" strokeWidth="2" />
                           <path d="M271 117v32m-16-16h32m-27-11 22 22m0-22-22 22" stroke="#b8bec5" strokeWidth="3" />
-                          <circle cx="271" cy="133" r="5" fill="#D7EBC4" />
+                          <circle cx="271" cy="133" r="5" fill="#3B9BFF" />
                         </motion.g>
                         <motion.circle
                           cx="327"
@@ -2644,7 +2643,7 @@ function ServicePartArt({ kind, className }: { kind: ServicePartKind; className:
   }
 
   return (
-    <svg className={className} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+    <svg className={`${className} svc-part-${kind}`} viewBox="0 0 48 48" fill="none" aria-hidden="true">
       <circle className="part-halo" cx="24" cy="24" r="22" />
       <g strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{illustrations[kind]}</g>
     </svg>

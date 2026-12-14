@@ -151,7 +151,16 @@ data class InvoiceRecord(
     @SerialName("due_at") val dueAt: String? = null,
     @SerialName("snap_redirect_url") val snapRedirectUrl: String? = null,
     @SerialName("payment_method") val paymentMethod: String = "all",
-    @SerialName("created_at") val createdAt: String
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("created_by") val createdBy: String? = null,
+    @SerialName("customer_name_snapshot") val customerNameSnapshot: String? = null,
+    @SerialName("customer_phone_snapshot") val customerPhoneSnapshot: String? = null,
+    @SerialName("customer_address_snapshot") val customerAddressSnapshot: String? = null,
+    @SerialName("vehicle_brand_snapshot") val vehicleBrandSnapshot: String? = null,
+    @SerialName("vehicle_model_snapshot") val vehicleModelSnapshot: String? = null,
+    @SerialName("vehicle_plate_snapshot") val vehiclePlateSnapshot: String? = null,
+    @SerialName("cancelled_at") val cancelledAt: String? = null,
+    @SerialName("cancellation_reason") val cancellationReason: String? = null
 )
 
 @Serializable
@@ -162,7 +171,9 @@ data class InvoiceItemRecord(
     val description: String,
     val quantity: Double,
     @SerialName("unit_price") val unitPrice: Double,
-    @SerialName("line_total") val lineTotal: Double
+    @SerialName("line_total") val lineTotal: Double,
+    val category: String? = null,
+    val unit: String? = null
 )
 
 @Serializable
@@ -175,7 +186,10 @@ data class InvoicePaymentRecord(
     val reference: String? = null,
     val provider: String? = null,
     @SerialName("receipt_object_path") val receiptObjectPath: String? = null,
-    @SerialName("created_at") val createdAt: String
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("transaction_number") val transactionNumber: String? = null,
+    @SerialName("paid_at") val paidAt: String? = null,
+    val notes: String? = null
 )
 
 @Serializable

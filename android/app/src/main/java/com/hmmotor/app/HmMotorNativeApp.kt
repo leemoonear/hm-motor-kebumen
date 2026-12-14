@@ -156,6 +156,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
+import com.hmmotor.app.designsystem.BlueAccent
 import com.hmmotor.app.designsystem.BrandRed
 import com.hmmotor.app.designsystem.DangerTint
 import com.hmmotor.app.designsystem.DeepRed
@@ -895,7 +896,8 @@ fun HmMotorNativeApp(activity: Activity) {
                         AppHeader(
                             onAccountClick = { navigate(CustomerTab.ACCOUNT) },
                             onRefresh = { dataRefreshToken += 1 },
-                            refreshing = dataLoading
+                            refreshing = dataLoading,
+                            avatarUrl = customerAvatarUrl
                         )
                     }
                     Box(
@@ -922,7 +924,9 @@ fun HmMotorNativeApp(activity: Activity) {
                         } else {
                             HomeScreen(
                                 homeListState = homeListState,
-                                name = email.substringBefore("@"),
+                                name = customerProfile?.fullName?.takeIf { it.isNotBlank() } ?: email.substringBefore("@"),
+                                avatarUrl = customerAvatarUrl,
+                                onProfileClick = { navigate(CustomerTab.ACCOUNT) },
                                 latestBooking = bookings.firstOrNull(),
                                 paymentSettings = paymentSettings,
                                 paymentSettingsError = paymentSettingsError,
@@ -1459,7 +1463,8 @@ fun HmMotorNativeApp(activity: Activity) {
 private fun AppHeader(
     onAccountClick: () -> Unit,
     onRefresh: () -> Unit,
-    refreshing: Boolean
+    refreshing: Boolean,
+    avatarUrl: String = ""
 ) {
     Row(
         modifier = Modifier
@@ -1469,18 +1474,11 @@ private fun AppHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         RajawaliLogo(
-            modifier = Modifier.size(40.dp)
+            modifier = Modifier
+                .width(148.dp)
+                .height(50.dp)
         )
-        Spacer(Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                "NEW RAJAWALI MOTOR",
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.Black),
-                color = Ink,
-                maxLines = 1
-            )
-            Text("AUTOMOTIVE WORKSHOP", fontSize = 9.sp, letterSpacing = 1.4.sp, color = Muted, maxLines = 1)
-        }
+        Spacer(Modifier.weight(1f))
         IconButton(onClick = onRefresh, enabled = !refreshing) {
             if (refreshing) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -1489,8 +1487,18 @@ private fun AppHeader(
             }
         }
         TextButton(onClick = onAccountClick) {
-            Icon(Icons.Filled.Person, contentDescription = null, tint = BrandRed)
-            Spacer(Modifier.width(4.dp))
+            if (avatarUrl.isNotBlank()) {
+                AsyncImage(
+                    model = avatarUrl,
+                    contentDescription = localizedUiText("Profil"),
+                    modifier = Modifier.size(32.dp).clip(CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(Modifier.width(6.dp))
+            } else {
+                Icon(Icons.Filled.Person, contentDescription = null, tint = BrandRed)
+                Spacer(Modifier.width(4.dp))
+            }
             Text("Akun", color = BrandRed)
         }
     }
@@ -1555,24 +1563,24 @@ private fun ServiceDetailScreen(
                 colors = CardDefaults.cardColors(containerColor = Panel),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
+                Column(
                     Modifier.padding(17.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    // Same looping illustration as the home card, larger here.
                     Box(
                         Modifier
-                            .size(54.dp)
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(PaleRed),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .height(112.dp)
                     ) {
-                        Icon(service.icon, contentDescription = null, tint = BrandRed, modifier = Modifier.size(28.dp))
+                        ServiceCardVisual(
+                            serviceId = service.id,
+                            fallbackIcon = service.icon,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(service.note, color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
-                        Text(service.longDescription, color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
-                    }
+                    Text(service.note, color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
+                    Text(service.longDescription, color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
                 }
             }
         }
@@ -1639,6 +1647,8 @@ private fun ServiceDetailScreen(
 private fun HomeScreen(
     homeListState: LazyListState,
     name: String,
+    avatarUrl: String,
+    onProfileClick: () -> Unit,
     latestBooking: BookingRecord?,
     paymentSettings: PaymentSettingsRecord,
     paymentSettingsError: String,
@@ -1655,14 +1665,41 @@ private fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item {
-            Column {
-                Text("BENGKEL ANDALAN ANDA", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                Text(
-                    if (name.isBlank()) "Selamat datang" else "Halo, $name",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp, fontWeight = FontWeight.Bold),
-                    color = Ink
-                )
-                Text("Siap buat kendaraanmu kembali prima?", color = Muted)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(PaleRed)
+                        .clickable(onClick = onProfileClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (avatarUrl.isNotBlank()) {
+                        AsyncImage(
+                            model = avatarUrl,
+                            contentDescription = localizedUiText("Profil"),
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text(
+                            name.take(1).uppercase().ifBlank { "?" },
+                            color = BrandRed,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("BENGKEL ANDALAN ANDA", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                    Text(
+                        if (name.isBlank()) "Selamat datang" else "Halo, $name",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp, fontWeight = FontWeight.Bold),
+                        color = Ink
+                    )
+                    Text("Siap buat kendaraanmu kembali prima?", color = Muted)
+                }
             }
         }
         item {
@@ -1910,6 +1947,7 @@ private fun HomeScreen(
 
 @Composable
 private fun CarHeroIllustration(modifier: Modifier = Modifier) {
+    val blueAccent = BlueAccent
     val motionEnabled = HmMotionEnabled
     val transition = if (motionEnabled) rememberInfiniteTransition(label = "hero-car-motion") else null
     val bobState = if (transition != null) {
@@ -2002,7 +2040,7 @@ private fun CarHeroIllustration(modifier: Modifier = Modifier) {
             drawPath(
                 body,
                 brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFFE00027)),
+                    colors = listOf(Color(0xFFFFFFFF), blueAccent, Color(0xFFE00027)),
                     start = Offset(90f, 50f),
                     end = Offset(245f, 150f)
                 )

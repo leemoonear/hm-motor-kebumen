@@ -10,12 +10,23 @@ import android.widget.Toast
 import java.time.Instant
 import java.time.ZoneId
 
+private fun logoDataUri(context: Context): String {
+    val bytes = runCatching {
+        context.resources.openRawResource(R.raw.rajawali_logo).use { it.readBytes() }
+    }.getOrNull() ?: return ""
+    return "data:image/png;base64," + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+}
+
 fun printInvoicePdf(
     context: Context,
     invoice: InvoiceRecord,
     booking: BookingRecord?,
     items: List<InvoiceItemRecord>,
-    paidAmount: Double
+    paidAmount: Double,
+    payments: List<InvoicePaymentRecord> = emptyList(),
+    bankLabel: String = "",
+    instructions: String = "",
+    issuerName: String = ""
 ) {
     val printManager = context.getSystemService(PrintManager::class.java)
     if (printManager == null) {
@@ -23,10 +34,22 @@ fun printInvoicePdf(
         return
     }
     val itemRows = items.joinToString("") { item ->
-        "<tr><td>${htmlEscape(item.description)}</td><td class=\"number\">${item.quantity}</td>" +
+        "<tr><td>${htmlEscape(item.description)}<br><span class=\"subtle\">${htmlEscape(item.itemType)}</span></td>" +
+            "<td>${htmlEscape(item.category ?: "—")}</td><td>${htmlEscape(item.unit ?: "—")}</td>" +
+            "<td class=\"number\">${item.quantity}</td>" +
             "<td class=\"number\">${htmlEscape(formatRupiah(item.unitPrice))}</td>" +
             "<td class=\"number\">${htmlEscape(formatRupiah(item.lineTotal))}</td></tr>"
     }
+    val subtotal = items.filter { it.itemType != "discount" && it.itemType != "tax" }.sumOf { it.lineTotal }
+    val discountTotal = kotlin.math.abs(items.filter { it.itemType == "discount" }.sumOf { it.lineTotal })
+    val taxTotal = items.filter { it.itemType == "tax" }.sumOf { it.lineTotal }
+    val paidLedger = payments.filter { it.status == "paid" }.sumOf { it.amount }
+    val paymentsHtml = payments.filter { it.status == "paid" }.joinToString("") { payment ->
+        "<div>${htmlEscape(formatDate((payment.paidAt ?: payment.createdAt).take(10)))} · " +
+            "${htmlEscape(payment.transactionNumber ?: "")} ${htmlEscape(formatRupiah(payment.amount))} · ${htmlEscape(payment.paymentMethod)}" +
+            "${payment.reference?.let { " · ${htmlEscape(it)}" }.orEmpty()}${payment.notes?.let { " · ${htmlEscape(it)}" }.orEmpty()}</div>"
+    }
+    val logoUri = logoDataUri(context)
     val html = """
         <!doctype html>
         <html lang="id">
@@ -34,7 +57,7 @@ fun printInvoicePdf(
           <meta charset="utf-8">
           <style>
             body { font-family: sans-serif; color: #17202a; padding: 28px; }
-            h1 { margin: 0; color: #b4232f; font-size: 24px; }
+            h1 { margin: 0; color: #C40023; font-size: 24px; }
             .subtle { color: #59636e; font-size: 12px; }
             .row { display: flex; justify-content: space-between; gap: 20px; margin: 22px 0; }
             .block { flex: 1; }
@@ -45,29 +68,43 @@ fun printInvoicePdf(
             .totals { margin: 20px 0 0 auto; width: 60%; }
             .totals div { display: flex; justify-content: space-between; padding: 5px 0; }
             .grand { border-top: 2px solid #17202a; font-weight: bold; font-size: 17px; }
+            .brandrow { display: flex; align-items: center; gap: 16px; }
+            .logo { height: 54px; width: auto; }
+            .payments div { padding: 3px 0; border-bottom: 1px solid #eef1f4; }
           </style>
         </head>
         <body>
-          <h1>NEW RAJAWALI MOTOR</h1>
-          <div class="subtle">Bengkel Profesional · Kebumen</div>
+          <div class="brandrow"><img class="logo" src="$logoUri" alt="NEW RAJAWALI MOTOR"><div><h1>NEW RAJAWALI MOTOR</h1>
+          <div class="subtle">Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia<br>WhatsApp 0812-1342-9736</div></div></div>
           <div class="row">
             <div class="block"><strong>INVOICE</strong><br>${htmlEscape(invoice.invoiceNumber)}<br>
               <span class="subtle">Tanggal: ${htmlEscape(formatDate(invoice.createdAt.take(10)))}</span></div>
-            <div class="block"><strong>Pelanggan</strong><br>${htmlEscape(booking?.name ?: "Pelanggan")}<br>
-              ${htmlEscape(booking?.phone ?: "")}<br>
-              ${htmlEscape(listOfNotNull(booking?.brand, booking?.model).joinToString(" "))} ${htmlEscape(booking?.plate ?: "")}</div>
+            <div class="block"><strong>Pelanggan</strong><br>${htmlEscape(invoice.customerNameSnapshot ?: booking?.name ?: "Pelanggan")}<br>
+              ${htmlEscape(invoice.customerPhoneSnapshot ?: booking?.phone ?: "")}<br>
+              ${htmlEscape(invoice.customerAddressSnapshot ?: "")}<br>
+              ${htmlEscape(listOfNotNull(invoice.vehicleBrandSnapshot ?: booking?.brand, invoice.vehicleModelSnapshot ?: booking?.model).joinToString(" "))} ${htmlEscape(invoice.vehiclePlateSnapshot ?: booking?.plate ?: "")}<br>
+              <span class="subtle">Booking: ${htmlEscape(booking?.id ?: invoice.bookingId ?: "-")}</span></div>
           </div>
           <p>${htmlEscape(invoice.description)}</p>
-          <table><thead><tr><th>Rincian</th><th class="number">Jumlah</th><th class="number">Harga</th><th class="number">Total</th></tr></thead>
+          <table><thead><tr><th>Rincian</th><th>Kategori</th><th>Satuan</th><th class="number">Jumlah</th><th class="number">Harga satuan</th><th class="number">Total</th></tr></thead>
             <tbody>$itemRows</tbody></table>
           <div class="totals">
-            <div><span>Total invoice</span><strong>${htmlEscape(formatRupiah(invoice.amount))}</strong></div>
+            <div><span>Subtotal</span><span>${htmlEscape(formatRupiah(subtotal))}</span></div>
+            <div><span>Diskon</span><span>-${htmlEscape(formatRupiah(discountTotal))}</span></div>
+            <div><span>Pajak</span><span>${htmlEscape(formatRupiah(taxTotal))}</span></div>
+            <div><span>Total tagihan</span><strong>${htmlEscape(formatRupiah(invoice.amount))}</strong></div>
+            <div><span>Uang muka</span><span>${htmlEscape(formatRupiah(invoice.depositAmount))}</span></div>
+            ${if (payments.isNotEmpty()) "<div><span>Pembayaran tercatat</span><span>${htmlEscape(formatRupiah(paidLedger))}</span></div>" else ""}
             <div><span>Sudah dibayar</span><span>${htmlEscape(formatRupiah(paidAmount))}</span></div>
             <div class="grand"><span>Sisa tagihan</span><span>${htmlEscape(formatRupiah((invoice.amount - paidAmount).coerceAtLeast(0.0)))}</span></div>
             <div><span>Status</span><span>${htmlEscape(invoice.paymentStatus)}</span></div>
             ${invoice.dueAt?.let { "<div><span>Jatuh tempo</span><span>${htmlEscape(formatDate(it.take(10)))}</span></div>" }.orEmpty()}
           </div>
-          <p class="subtle">Terima kasih telah menggunakan layanan NEW RAJAWALI MOTOR.</p>
+          ${if (payments.isNotEmpty()) "<div class=\"payments\"><strong>Riwayat pembayaran</strong>$paymentsHtml</div>" else ""}
+          ${if (bankLabel.isNotBlank()) "<p class=\"subtle\">Pembayaran: ${htmlEscape(bankLabel)}</p>" else ""}
+          ${if (instructions.isNotBlank()) "<p class=\"subtle\">${htmlEscape(instructions)}</p>" else ""}
+          ${if (issuerName.isNotBlank()) "<p class=\"subtle\">Diterbitkan oleh: ${htmlEscape(issuerName)}</p>" else ""}
+          <p class="subtle">Terima kasih telah menggunakan layanan NEW RAJAWALI MOTOR. Hubungi WhatsApp 0812-1342-9736 untuk bantuan pembayaran.</p>
         </body></html>
     """.trimIndent()
     val webView = WebView(context)
@@ -106,18 +143,19 @@ fun printFinancialReportPdf(
     bookings: List<BookingRecord>,
     expenses: List<ExpenseRecord>
 ) {
+    val logoUri = logoDataUri(context)
     val zone = ZoneId.of("Asia/Jakarta")
     fun reportDate(value: String): String? =
         runCatching { Instant.parse(value).atZone(zone).toLocalDate().toString() }.getOrNull()
     fun inRange(value: String): Boolean =
         reportDate(value)?.let { it >= startDate && it <= endDate } == true
 
-    val paidPayments = payments.filter { it.status == "paid" && inRange(it.createdAt) }
+    val paidPayments = payments.filter { it.status == "paid" && inRange(it.paidAt ?: it.createdAt) }
     val incomeRows = buildList {
         paidPayments.forEach { payment ->
             add(
                 Triple(
-                    payment.createdAt,
+                    (payment.paidAt ?: payment.createdAt),
                     invoices.firstOrNull { it.id == payment.invoiceId },
                     payment.amount to payment.paymentMethod
                 )
@@ -173,7 +211,7 @@ fun printFinancialReportPdf(
         <html lang="id">
         <head><meta charset="utf-8"><style>
           body { font-family: sans-serif; color: #17202a; padding: 28px; }
-          h1 { margin: 0; color: #b4232f; font-size: 24px; }
+          h1 { margin: 0; color: #C40023; font-size: 24px; }
           h2 { margin: 24px 0 8px; font-size: 16px; }
           .subtle { color: #59636e; font-size: 12px; }
           .totals { display: flex; gap: 12px; margin: 20px 0; }
@@ -187,7 +225,8 @@ fun printFinancialReportPdf(
           tr { break-inside: avoid; }
         </style></head>
         <body>
-          <h1>NEW RAJAWALI MOTOR · LAPORAN KEUANGAN</h1>
+          <div class="brandrow"><img class="logo" src="$logoUri" alt="NEW RAJAWALI MOTOR"><div><h1>NEW RAJAWALI MOTOR · LAPORAN KEUANGAN</h1>
+          <div class="subtle">Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia · WhatsApp 0812-1342-9736</div></div></div>
           <p class="subtle">Periode ${htmlEscape(formatDate(startDate))} – ${htmlEscape(formatDate(endDate))} · Asia/Jakarta</p>
           <div class="totals">
             <div><span>Pemasukan tercatat</span><strong>${htmlEscape(formatRupiah(incomeTotal))}</strong></div>

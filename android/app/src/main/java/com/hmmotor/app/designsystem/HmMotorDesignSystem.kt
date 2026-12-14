@@ -6,11 +6,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
@@ -28,11 +35,16 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -64,7 +76,8 @@ private data class HmMotorPalette(
     val danger: Color,
     val dangerSurface: Color,
     val info: Color,
-    val infoSurface: Color
+    val infoSurface: Color,
+    val blue: Color
 )
 
 // NEW RAJAWALI MOTOR primitives: pure black surfaces with racing red accent.
@@ -92,8 +105,9 @@ private val DarkHmMotorPalette = HmMotorPalette(
     warningSurface = Color(0xFF33270A),
     danger = Color(0xFFFF6B6B),
     dangerSurface = Color(0xFF3A1517),
-    info = HmPale,
-    infoSurface = HmForest
+    info = Color(0xFF3B9BFF),
+    infoSurface = Color(0xFF0A2547),
+    blue = Color(0xFF3B9BFF)
 )
 
 private val LightHmMotorPalette = HmMotorPalette(
@@ -112,8 +126,9 @@ private val LightHmMotorPalette = HmMotorPalette(
     warningSurface = Color(0xFFFEF3C7),
     danger = Color(0xFFDC2626),
     dangerSurface = Color(0xFFFEE2E2),
-    info = Color(0xFF111111),
-    infoSurface = Color(0xFFF5F5F5)
+    info = Color(0xFF004FAB),
+    infoSurface = Color(0xFFEAF2FD),
+    blue = Color(0xFF004FAB)
 )
 
 private val LocalHmMotorPalette = staticCompositionLocalOf { DarkHmMotorPalette }
@@ -132,6 +147,7 @@ internal val SuccessTint: Color @Composable get() = LocalHmMotorPalette.current.
 internal val SuccessSurface: Color @Composable get() = LocalHmMotorPalette.current.successSurface
 internal val DangerTint: Color @Composable get() = LocalHmMotorPalette.current.danger
 internal val WarningTint: Color @Composable get() = LocalHmMotorPalette.current.warning
+internal val BlueAccent: Color @Composable get() = LocalHmMotorPalette.current.blue
 internal val HmMotionEnabled: Boolean @Composable get() = LocalHmMotionEnabled.current
 
 private val LocalStatusColors = staticCompositionLocalOf {
@@ -427,18 +443,65 @@ internal fun HmMoneyText(
 }
 
 /**
- * Official NEW RAJAWALI MOTOR brand mark: the eagle head cropped
- * proportionally (no distortion) from the supplied full logo. The head's
- * red/blue artwork is legible on both light and pure-black surfaces, so a
- * single asset serves both themes. The full lockup is kept unchanged in
- * `rajawali_logo`/`rajawali_logo_dark` for large-format placements.
+ * Official complete NEW RAJAWALI MOTOR logo (eagle emblem + integrated
+ * typography as one asset, proportions preserved). Light surfaces use the
+ * supplied artwork unmodified; the pure-black dark surface uses the derived
+ * white-wordmark variant (same shapes, only black wordmark pixels recolored).
  */
 @Composable
 internal fun RajawaliLogo(modifier: Modifier = Modifier) {
-    Image(
-        painter = painterResource(R.drawable.rajawali_head),
-        contentDescription = "NEW RAJAWALI MOTOR",
-        modifier = modifier,
-        contentScale = ContentScale.Fit
-    )
+    val isDarkSurface = MaterialTheme.colorScheme.background == Color.Black
+    val motionEnabled = HmMotionEnabled
+    val transition = if (motionEnabled) rememberInfiniteTransition(label = "rajawali-logo-shine") else null
+    val sweepState = if (transition != null) {
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = keyframes {
+                    durationMillis = 3800
+                    0f at 0
+                    1f at 1700
+                    1f at 3800
+                },
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "logo-shine-sweep"
+        )
+    } else {
+        remember { mutableStateOf(0f) }
+    }
+    Box(modifier) {
+        Image(
+            painter = painterResource(
+                if (isDarkSurface) R.drawable.rajawali_logo_dark else R.drawable.rajawali_logo
+            ),
+            contentDescription = "NEW RAJAWALI MOTOR",
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Fit
+        )
+        if (motionEnabled) {
+            Canvas(Modifier.fillMaxSize()) {
+                val sweep = sweepState.value
+                val bandWidth = size.width * 0.5f
+                // Band travels right -> left across the logo bounds.
+                val bandX = (1f - sweep) * (size.width + bandWidth) - bandWidth
+                withTransform({ rotate(-16f, center) }) {
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.38f),
+                                Color.Transparent
+                            ),
+                            startX = bandX,
+                            endX = bandX + bandWidth
+                        ),
+                        topLeft = Offset(bandX, -size.height * 0.3f),
+                        size = androidx.compose.ui.geometry.Size(bandWidth, size.height * 1.6f)
+                    )
+                }
+            }
+        }
+    }
 }

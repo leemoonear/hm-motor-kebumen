@@ -65,7 +65,22 @@ data class InvoiceDraftItem(
     val description: String,
     val quantity: Double,
     @SerialName("unit_price")
-    val unitPrice: Double
+    val unitPrice: Double,
+    val category: String? = null,
+    val unit: String? = null
+)
+
+val EXPENSE_CATEGORIES = listOf(
+    "Sparepart", "Perlengkapan Bengkel", "Peralatan", "Perawatan Peralatan",
+    "Gaji Karyawan", "Insentif Staf", "Listrik", "Air", "Internet", "Sewa",
+    "Transportasi", "Operasional Kendaraan", "Marketing", "Iklan",
+    "Administrasi", "Pajak & Retribusi", "Pembayaran Supplier",
+    "Perawatan Operasional", "Lainnya"
+)
+
+val INCOME_CATEGORIES = listOf(
+    "Servis Umum", "Servis Mesin", "Servis AC", "Modifikasi", "Body & Cat",
+    "Kelistrikan", "Sparepart", "Aksesori", "Jasa Tenaga Kerja", "Lainnya"
 )
 
 data class StaffMemberRecord(val userId: String, val email: String, val role: String)
@@ -101,7 +116,32 @@ data class ExpenseRecord(
     val amount: Double,
     @SerialName("payment_method") val paymentMethod: String,
     val reference: String? = null,
-    @SerialName("incurred_at") val incurredAt: String
+    @SerialName("incurred_at") val incurredAt: String,
+    @SerialName("transaction_number") val transactionNumber: String? = null,
+    @SerialName("supplier_id") val supplierId: String? = null,
+    @SerialName("recipient_name") val recipientName: String? = null,
+    @SerialName("attachment_path") val attachmentPath: String? = null,
+    val status: String? = null,
+    @SerialName("payment_status") val paymentStatus: String? = null,
+    val notes: String? = null,
+    @SerialName("void_reason") val voidReason: String? = null
+)
+
+@Serializable
+data class FinancialDashboardRecord(
+    @SerialName("income_cash") val incomeCash: Double,
+    @SerialName("expense_total") val expenseTotal: Double,
+    @SerialName("net_total") val netTotal: Double,
+    @SerialName("receivable_total") val receivableTotal: Double,
+    @SerialName("payable_total") val payableTotal: Double,
+    @SerialName("cash_balance") val cashBalance: Double,
+    @SerialName("bank_balance") val bankBalance: Double,
+    @SerialName("qris_balance") val qrisBalance: Double,
+    @SerialName("ewallet_balance") val ewalletBalance: Double,
+    @SerialName("other_balance") val otherBalance: Double,
+    @SerialName("income_by_method") val incomeByMethod: JsonObject,
+    @SerialName("revenue_by_category") val revenueByCategory: JsonObject,
+    @SerialName("expense_by_category") val expenseByCategory: JsonObject
 )
 
 @Serializable
@@ -146,7 +186,12 @@ private data class ExpenseInsert(
     val amount: Long,
     @SerialName("payment_method") val paymentMethod: String,
     val reference: String? = null,
-    @SerialName("incurred_at") val incurredAt: String
+    @SerialName("incurred_at") val incurredAt: String,
+    @SerialName("supplier_id") val supplierId: String? = null,
+    @SerialName("recipient_name") val recipientName: String? = null,
+    @SerialName("attachment_path") val attachmentPath: String? = null,
+    @SerialName("payment_status") val paymentStatus: String = "paid",
+    val notes: String? = null
 )
 
 @Serializable
@@ -476,6 +521,8 @@ object AdminData {
                         put("description", item.description.trim())
                         put("quantity", item.quantity)
                         put("unit_price", item.unitPrice)
+                        if (item.category != null) put("category", item.category) else put("category", JsonNull)
+                        if (item.unit != null) put("unit", item.unit) else put("unit", JsonNull)
                     }
                 }))
                 put("p_due_at", dueAt?.takeIf(String::isNotBlank)?.let { JsonPrimitive("${it}T23:59:59Z") } ?: JsonNull)
@@ -493,7 +540,8 @@ object AdminData {
         amount: Long,
         method: String,
         reference: String?,
-        receiptUri: Uri?
+        receiptUri: Uri?,
+        notes: String? = null
     ) {
         val receiptPath = receiptUri?.let { uri ->
             val fileName = safeDocumentFileName(documentDisplayName(context, uri))
@@ -522,6 +570,7 @@ object AdminData {
                     put("status", "paid")
                     put("reference", reference?.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
                     put("receipt_object_path", receiptPath?.let(::JsonPrimitive) ?: JsonNull)
+                    put("notes", notes?.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
                 }
             )
         } catch (error: CancellationException) {
@@ -551,10 +600,97 @@ object AdminData {
         amount: Long,
         method: String,
         reference: String?,
-        incurredAt: String
+        incurredAt: String,
+        supplierId: String? = null,
+        recipientName: String? = null,
+        notes: String? = null,
+        paymentStatus: String = "paid",
+        attachmentPath: String? = null
     ) {
         SupabaseBackend.client.from("expenses").insert(
-            ExpenseInsert(category.trim(), description.trim(), amount, method, reference, incurredAt)
+            ExpenseInsert(
+                category.trim(), description.trim(), amount, method, reference, incurredAt,
+                supplierId, recipientName?.takeIf(String::isNotBlank), attachmentPath,
+                paymentStatus, notes?.takeIf(String::isNotBlank)
+            )
+        )
+    }
+
+    suspend fun uploadExpenseReceipt(context: Context, userId: String, uri: Uri): String {
+        val fileName = safeDocumentFileName(documentDisplayName(context, uri))
+        val contentType = paymentProofContentType(documentContentType(context, uri), fileName)
+        val bytes = readDocumentBytes(
+            context, uri,
+            maxBytes = PAYMENT_PROOF_MAX_BYTES,
+            unavailableMessage = "File bukti pengeluaran tidak dapat dibuka.",
+            emptyMessage = "File bukti kosong.",
+            tooLargeMessage = "Ukuran file maksimal 5 MB."
+        )
+        val path = paymentReceiptObjectPath(userId, UUID.randomUUID().toString(), contentType)
+        SupabaseBackend.client.storage.from("expense-receipts").upload(path, bytes) {
+            upsert = false
+            this.contentType = ContentType.parse(contentType)
+        }
+        return path
+    }
+
+    suspend fun getFinancialDashboard(startDate: String, endDate: String): FinancialDashboardRecord =
+        SupabaseBackend.client.postgrest.rpc(
+            function = "get_financial_dashboard",
+            parameters = buildJsonObject {
+                put("p_start_date", startDate)
+                put("p_end_date", endDate)
+            }
+        )
+            .decodeList<FinancialDashboardRecord>()
+            .firstOrNull()
+            ?: error("Dashboard keuangan v2 belum tersedia sampai migration keuangan diterapkan.")
+
+    suspend fun voidExpense(expenseId: String, reason: String) {
+        SupabaseBackend.client.postgrest.rpc(
+            function = "void_expense",
+            parameters = buildJsonObject {
+                put("p_expense_id", expenseId)
+                put("p_reason", reason.trim())
+            }
+        )
+    }
+
+    suspend fun cancelInvoice(invoiceId: String, reason: String) {
+        SupabaseBackend.client.postgrest.rpc(
+            function = "cancel_invoice",
+            parameters = buildJsonObject {
+                put("p_invoice_id", invoiceId)
+                put("p_reason", reason.trim())
+            }
+        )
+    }
+
+    suspend fun updateInvoiceDraft(
+        invoiceId: String,
+        description: String,
+        items: List<InvoiceDraftItem>,
+        dueAt: String?,
+        paymentMethod: String?
+    ) {
+        SupabaseBackend.client.postgrest.rpc(
+            function = "update_invoice_draft",
+            parameters = buildJsonObject {
+                put("p_invoice_id", invoiceId)
+                put("p_description", description.trim())
+                put("p_items", JsonArray(items.map { item ->
+                    buildJsonObject {
+                        put("item_type", item.itemType)
+                        put("description", item.description.trim())
+                        put("quantity", item.quantity)
+                        put("unit_price", item.unitPrice)
+                        if (item.category != null) put("category", item.category) else put("category", JsonNull)
+                        if (item.unit != null) put("unit", item.unit) else put("unit", JsonNull)
+                    }
+                }))
+                put("p_due_at", dueAt?.takeIf(String::isNotBlank)?.let { JsonPrimitive("${it}T23:59:59Z") } ?: JsonNull)
+                put("p_payment_method", paymentMethod?.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
+            }
         )
     }
 
