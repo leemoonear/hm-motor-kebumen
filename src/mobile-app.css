@@ -16,8 +16,8 @@
   --mobile-dim: #737373;
   --mobile-accent: #E00027;
   --mobile-accent-text: #E00027;
-  --hm-danger: #FF6B6B;
-  --hm-blue: #1677FF;
+  --rajawali-danger: #FF6B6B;
+  --rajawali-blue: #1677FF;
   --mobile-green: #E00027;
   --mobile-on-accent: #FFFFFF;
 }
@@ -162,8 +162,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .service-part-art .part-halo { fill: rgba(22,119,255,.08); stroke: rgba(255,255,255,.07); }
 .service-part-art .part-shell { fill: #25272e; stroke: #9296a0; }
 .service-part-art .part-metal { stroke: #bdc1ca; }
-.service-part-art .part-accent { stroke: var(--hm-blue, #1677FF); }
-.service-part-art .part-accent-fill { fill: var(--mobile-accent); stroke: var(--hm-pale); }
+.service-part-art .part-accent { stroke: var(--rajawali-blue, #1677FF); }
+.service-part-art .part-accent-fill { fill: var(--mobile-accent); stroke: var(--rajawali-pale); }
 .home-service-part { position: absolute; z-index: 0; right: 6px; bottom: 3px; width: 48px; height: 48px; opacity: .34; transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .2s ease; }
 .mobile-service-card:hover .home-service-part, .mobile-service-card:active .home-service-part { transform: rotate(-8deg) scale(1.1); opacity: .66; }
 .service-icon-wrap { flex: 0 0 auto; width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid rgba(22,119,255,.18); border-radius: 11px; color: var(--mobile-accent); background: rgba(22,119,255,.09); }
@@ -575,69 +575,69 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media screen {
   :root {
     color-scheme: dark;
-    --hm-abyss: #000000;
-    --hm-forest: #141414;
-    --hm-evergreen: #1C1C1C;
-    --hm-pale: #FFFFFF;
-    --hm-accent: #E00027;
-    --hm-highlight: #E00027;
-    --hm-on-accent: #FFFFFF;
-    --hm-text-muted: #A3A3A3;
-    --hm-danger: #FF6B6B;
-  --hm-blue: #1677FF;
-    --hm-blue-secondary: #258BFF;
-    --hm-blue-deep: #0B3D91;
-    --hm-border: #292929;
-    --hm-success: #22C55E;
-    background: var(--hm-abyss);
-    color: var(--hm-pale);
+    --rajawali-abyss: #000000;
+    --rajawali-forest: #141414;
+    --rajawali-evergreen: #1C1C1C;
+    --rajawali-pale: #FFFFFF;
+    --rajawali-accent: #E00027;
+    --rajawali-highlight: #E00027;
+    --rajawali-on-accent: #FFFFFF;
+    --rajawali-text-muted: #A3A3A3;
+    --rajawali-danger: #FF6B6B;
+  --rajawali-blue: #1677FF;
+    --rajawali-blue-secondary: #258BFF;
+    --rajawali-blue-deep: #0B3D91;
+    --rajawali-border: #292929;
+    --rajawali-success: #22C55E;
+    background: var(--rajawali-abyss);
+    color: var(--rajawali-pale);
   }
 
-  body { background: var(--hm-abyss); color: var(--hm-pale); }
+  body { background: var(--rajawali-abyss); color: var(--rajawali-pale); }
   button:focus-visible,
   a:focus-visible,
   input:focus-visible,
   select:focus-visible,
-  textarea:focus-visible { outline-color: var(--hm-accent); }
+  textarea:focus-visible { outline-color: var(--rajawali-accent); }
 
   .mobile-app {
     color-scheme: dark;
-    color: var(--hm-pale);
-    background: var(--hm-abyss);
-    --mobile-bg: var(--hm-abyss);
-    --mobile-panel: var(--hm-evergreen);
-    --mobile-panel-soft: var(--hm-forest);
-    --mobile-border: var(--hm-border);
-    --mobile-muted: color-mix(in srgb, var(--hm-pale) 68%, transparent);
-    --mobile-dim: color-mix(in srgb, var(--hm-pale) 52%, transparent);
-    --mobile-accent: var(--hm-blue);
-    --mobile-accent-text: var(--hm-accent);
-    --hm-danger: #FF6B6B;
-  --hm-blue: #1677FF;
+    color: var(--rajawali-pale);
+    background: var(--rajawali-abyss);
+    --mobile-bg: var(--rajawali-abyss);
+    --mobile-panel: var(--rajawali-evergreen);
+    --mobile-panel-soft: var(--rajawali-forest);
+    --mobile-border: var(--rajawali-border);
+    --mobile-muted: color-mix(in srgb, var(--rajawali-pale) 68%, transparent);
+    --mobile-dim: color-mix(in srgb, var(--rajawali-pale) 52%, transparent);
+    --mobile-accent: var(--rajawali-blue);
+    --mobile-accent-text: var(--rajawali-accent);
+    --rajawali-danger: #FF6B6B;
+  --rajawali-blue: #1677FF;
     --mobile-on-accent: #FFFFFF;
-    --mobile-highlight: var(--hm-highlight);
-    --mobile-green: var(--hm-accent);
+    --mobile-highlight: var(--rajawali-highlight);
+    --mobile-green: var(--rajawali-accent);
   }
   .mobile-app::before { content: none; }
   .mobile-app { background-image: none; }
-  .mobile-app .mobile-topbar { background: var(--hm-forest); }
+  .mobile-app .mobile-topbar { background: var(--rajawali-forest); }
   .mobile-app-content { background: transparent; }
 
   .mobile-app.theme-light {
     color-scheme: light;
-    color: var(--hm-forest);
-    background: var(--hm-pale);
+    color: var(--rajawali-forest);
+    background: var(--rajawali-pale);
     background-image: none;
-    --mobile-bg: var(--hm-pale);
-    --mobile-panel: color-mix(in srgb, var(--hm-pale) 72%, white);
-    --mobile-panel-soft: var(--hm-pale);
-    --mobile-border: color-mix(in srgb, var(--hm-evergreen) 20%, transparent);
-    --mobile-muted: color-mix(in srgb, var(--hm-forest) 68%, transparent);
-    --mobile-dim: color-mix(in srgb, var(--hm-forest) 54%, transparent);
+    --mobile-bg: var(--rajawali-pale);
+    --mobile-panel: color-mix(in srgb, var(--rajawali-pale) 72%, white);
+    --mobile-panel-soft: var(--rajawali-pale);
+    --mobile-border: color-mix(in srgb, var(--rajawali-evergreen) 20%, transparent);
+    --mobile-muted: color-mix(in srgb, var(--rajawali-forest) 68%, transparent);
+    --mobile-dim: color-mix(in srgb, var(--rajawali-forest) 54%, transparent);
     --mobile-accent: #1677FF;
     --mobile-accent-text: #C40023;
-    --hm-danger: #DC2626;
-    --hm-blue: #0B3D91;
+    --rajawali-danger: #DC2626;
+    --rajawali-blue: #0B3D91;
     --mobile-on-accent: #FFFFFF;
     --mobile-green: #C40023;
   }
@@ -653,14 +653,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .mobile-app .mobile-screen h1,
   .mobile-app .mobile-screen h2,
   .mobile-app .mobile-screen h3,
-  .mobile-app .mobile-screen strong { color: var(--hm-pale); }
+  .mobile-app .mobile-screen strong { color: var(--rajawali-pale); }
   .mobile-app.theme-light .mobile-brand-name b,
   .mobile-app.theme-light .mobile-brand-lockup small,
   .mobile-app.theme-light .mobile-screen h1,
   .mobile-app.theme-light .mobile-screen h2,
   .mobile-app.theme-light .mobile-screen h3,
   .mobile-app.theme-light .mobile-screen strong,
-  .mobile-app.theme-light .mobile-screen label { color: var(--hm-forest); }
+  .mobile-app.theme-light .mobile-screen label { color: var(--rajawali-forest); }
   .mobile-app .mobile-greeting h1 span,
   .mobile-app .mobile-eyebrow,
   .mobile-app .hero-card-label,
@@ -681,11 +681,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .mobile-app .mobile-screen small,
   .mobile-app .mobile-muted,
   .mobile-app .hero-card-content p { color: var(--mobile-muted); }
-  .mobile-app .mobile-chat-message p { color: var(--hm-pale); }
+  .mobile-app .mobile-chat-message p { color: var(--rajawali-pale); }
   .mobile-app .mobile-chat-message.user p { color: var(--mobile-on-accent); }
   .mobile-app .mobile-chat-message time { color: var(--mobile-dim); }
   .mobile-app .mobile-chat-message.user time { color: color-mix(in srgb, var(--mobile-on-accent) 64%, transparent); }
-  .mobile-app.theme-light .mobile-chat-message p { color: var(--hm-forest); }
+  .mobile-app.theme-light .mobile-chat-message p { color: var(--rajawali-forest); }
   .mobile-app.theme-light .mobile-chat-message.user p { color: var(--mobile-on-accent); }
   .mobile-app.theme-light .mobile-chat-message time { color: var(--mobile-muted); }
   .mobile-app.theme-light .mobile-chat-message.user time { color: color-mix(in srgb, var(--mobile-on-accent) 64%, transparent); }
@@ -698,17 +698,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .mobile-app .back-button,
   .mobile-app .page-heading-icon,
   .mobile-app .mobile-secondary-button,
-  .mobile-app .mobile-google-button { color: var(--hm-pale); background: color-mix(in srgb, var(--hm-pale) 4%, transparent); border-color: var(--mobile-border); }
+  .mobile-app .mobile-google-button { color: var(--rajawali-pale); background: color-mix(in srgb, var(--rajawali-pale) 4%, transparent); border-color: var(--mobile-border); }
   .mobile-app.theme-light .icon-button,
   .mobile-app.theme-light .avatar-button,
   .mobile-app.theme-light .back-button,
   .mobile-app.theme-light .page-heading-icon,
   .mobile-app.theme-light .mobile-secondary-button,
-  .mobile-app.theme-light .mobile-google-button { color: var(--hm-forest); background: color-mix(in srgb, var(--hm-pale) 72%, white); }
-  .mobile-app .mobile-brand-mark { background: var(--hm-evergreen); border-color: var(--mobile-border); }
-  .mobile-app.theme-light .mobile-brand-mark { background: var(--hm-evergreen); }
-  .mobile-app .mobile-language-select { color: var(--hm-pale); background: var(--mobile-panel); border-color: var(--mobile-border); }
-  .mobile-app.theme-light .mobile-language-select { color: var(--hm-forest); background: var(--mobile-panel); }
+  .mobile-app.theme-light .mobile-google-button { color: var(--rajawali-forest); background: color-mix(in srgb, var(--rajawali-pale) 72%, white); }
+  .mobile-app .mobile-brand-mark { background: var(--rajawali-evergreen); border-color: var(--mobile-border); }
+  .mobile-app.theme-light .mobile-brand-mark { background: var(--rajawali-evergreen); }
+  .mobile-app .mobile-language-select { color: var(--rajawali-pale); background: var(--mobile-panel); border-color: var(--mobile-border); }
+  .mobile-app.theme-light .mobile-language-select { color: var(--rajawali-forest); background: var(--mobile-panel); }
   .mobile-app .avatar-button { color: var(--mobile-accent); }
 
   .mobile-app .mobile-primary-button {
@@ -740,7 +740,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .mobile-app .empty-history-card,
   .mobile-app .signed-in-card,
   .mobile-app .mobile-auth-card,
-  .mobile-app .history-login-card { border-color: var(--mobile-border); background: var(--mobile-panel); color: var(--hm-pale); }
+  .mobile-app .history-login-card { border-color: var(--mobile-border); background: var(--mobile-panel); color: var(--rajawali-pale); }
   .mobile-app.theme-light .mobile-hero-card,
   .mobile-app.theme-light .mobile-service-card,
   .mobile-app.theme-light .mobile-payment-card,
@@ -758,17 +758,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .mobile-app.theme-light .empty-history-card,
   .mobile-app.theme-light .signed-in-card,
   .mobile-app.theme-light .mobile-auth-card,
-  .mobile-app.theme-light .history-login-card { color: var(--hm-forest); }
-  .mobile-app .mobile-hero-card { background: linear-gradient(116deg, var(--hm-evergreen), var(--hm-forest)); }
-  .mobile-app.theme-light .mobile-hero-card { background: linear-gradient(120deg, var(--mobile-panel) 0%, var(--hm-pale) 100%); }
+  .mobile-app.theme-light .history-login-card { color: var(--rajawali-forest); }
+  .mobile-app .mobile-hero-card { background: linear-gradient(116deg, var(--rajawali-evergreen), var(--rajawali-forest)); }
+  .mobile-app.theme-light .mobile-hero-card { background: linear-gradient(120deg, var(--mobile-panel) 0%, var(--rajawali-pale) 100%); }
   .mobile-app.theme-light .mobile-hero-card::before { background: linear-gradient(120deg, transparent 30%, color-mix(in srgb, var(--mobile-accent) 12%, transparent), transparent 80%); }
-  .mobile-app .mobile-service-card { background: var(--hm-evergreen); border-color: color-mix(in srgb, var(--hm-accent) 20%, transparent); }
+  .mobile-app .mobile-service-card { background: var(--rajawali-evergreen); border-color: color-mix(in srgb, var(--rajawali-accent) 20%, transparent); }
   .mobile-app.theme-light .mobile-service-card { background: var(--mobile-panel); }
   .mobile-app .service-part-art { color: var(--mobile-accent); }
-  .mobile-app .service-part-art .part-shell { fill: var(--hm-evergreen); stroke: var(--hm-pale); }
-  .mobile-app .service-part-art .part-metal { stroke: var(--hm-pale); }
-  .mobile-app .service-part-art .part-accent { fill: none; stroke: var(--hm-blue); }
-  .mobile-app .service-part-art .part-accent-fill { fill: var(--mobile-accent); stroke: var(--hm-pale); }
+  .mobile-app .service-part-art .part-shell { fill: var(--rajawali-evergreen); stroke: var(--rajawali-pale); }
+  .mobile-app .service-part-art .part-metal { stroke: var(--rajawali-pale); }
+  .mobile-app .service-part-art .part-accent { fill: none; stroke: var(--rajawali-blue); }
+  .mobile-app .service-part-art .part-accent-fill { fill: var(--mobile-accent); stroke: var(--rajawali-pale); }
   .mobile-app .service-icon-wrap,
   .mobile-app .empty-booking-icon,
   .mobile-app .booking-card-icon,
@@ -779,11 +779,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   .mobile-app .mobile-field > span,
   .mobile-app .booking-step-label strong,
-  .mobile-app .booking-field-label { color: var(--hm-pale); }
+  .mobile-app .booking-field-label { color: var(--rajawali-pale); }
   .mobile-app.theme-light .mobile-field > span,
   .mobile-app.theme-light .mobile-profile-form > label:not(.mobile-avatar-upload),
   .mobile-app.theme-light .mobile-payment-proof-form label,
-  .mobile-app.theme-light .mobile-field > span { color: var(--hm-forest); }
+  .mobile-app.theme-light .mobile-field > span { color: var(--rajawali-forest); }
   .mobile-app .mobile-field input,
   .mobile-app .mobile-field select,
   .mobile-app .mobile-field textarea,
@@ -792,7 +792,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .mobile-app .mobile-status-contact-input,
   .mobile-app .mobile-payment-proof-form input,
   .mobile-app .mobile-payment-choice select,
-  .mobile-app .mobile-profile-form input:not([type="file"]) { color: var(--hm-pale); background: var(--hm-abyss); border-color: var(--mobile-border); }
+  .mobile-app .mobile-profile-form input:not([type="file"]) { color: var(--rajawali-pale); background: var(--rajawali-abyss); border-color: var(--mobile-border); }
   .mobile-app.theme-light .mobile-field input,
   .mobile-app.theme-light .mobile-field select,
   .mobile-app.theme-light .mobile-field textarea,
@@ -801,7 +801,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .mobile-app.theme-light .mobile-status-contact-input,
   .mobile-app.theme-light .mobile-payment-proof-form input,
   .mobile-app.theme-light .mobile-payment-choice select,
-  .mobile-app.theme-light .mobile-profile-form input:not([type="file"]) { color: var(--hm-forest); color-scheme: light; background: color-mix(in srgb, var(--hm-pale) 72%, white); }
+  .mobile-app.theme-light .mobile-profile-form input:not([type="file"]) { color: var(--rajawali-forest); color-scheme: light; background: color-mix(in srgb, var(--rajawali-pale) 72%, white); }
   .mobile-app .mobile-field input::placeholder,
   .mobile-app .mobile-field textarea::placeholder,
   .mobile-app .field-with-icon input::placeholder { color: var(--mobile-dim); }
@@ -812,9 +812,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .mobile-app .field-with-icon:focus-within,
   .mobile-app .mobile-payment-proof-form input:focus { border-color: var(--mobile-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mobile-accent) 10%, transparent); }
   .mobile-app .mobile-field select option,
-  .mobile-app .mobile-payment-choice select option { color: var(--hm-pale); background: var(--hm-forest); }
+  .mobile-app .mobile-payment-choice select option { color: var(--rajawali-pale); background: var(--rajawali-forest); }
   .mobile-app.theme-light .mobile-field select option,
-  .mobile-app.theme-light .mobile-payment-choice select option { color: var(--hm-forest); background: var(--hm-pale); }
+  .mobile-app.theme-light .mobile-payment-choice select option { color: var(--rajawali-forest); background: var(--rajawali-pale); }
 
   .mobile-app .time-slot { color: var(--mobile-muted); background: var(--mobile-panel); border-color: var(--mobile-border); }
   .mobile-app .time-slot:hover,
@@ -826,16 +826,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .mobile-app.theme-light .time-slot.selected,
   .mobile-app.theme-light .booking-service.selected { background: color-mix(in srgb, var(--mobile-accent) 14%, transparent); }
   .mobile-app.theme-light .mobile-chat-message.user { border-color: transparent; background: var(--mobile-accent); }
-  .mobile-app .booking-calendar-day { color: var(--hm-pale); background: var(--mobile-panel-soft); border-color: transparent; }
-  .mobile-app.theme-light .booking-calendar-day { color: var(--hm-forest); }
+  .mobile-app .booking-calendar-day { color: var(--rajawali-pale); background: var(--mobile-panel-soft); border-color: transparent; }
+  .mobile-app.theme-light .booking-calendar-day { color: var(--rajawali-forest); }
   .mobile-app .booking-calendar-day:not(:disabled):hover { border-color: var(--mobile-accent); background: color-mix(in srgb, var(--mobile-accent) 12%, transparent); }
   .mobile-app .booking-calendar-day.selected { color: var(--mobile-on-accent); border-color: var(--mobile-accent); background: var(--mobile-accent); box-shadow: 0 4px 12px color-mix(in srgb, var(--mobile-accent) 24%, transparent); }
   .mobile-app .booking-calendar-day:disabled { color: var(--mobile-dim); background: transparent; }
   .mobile-app.theme-light .booking-calendar-day:disabled { color: var(--mobile-dim); }
   .mobile-app .booking-calendar-header strong,
-  .mobile-app .booking-calendar-header button { color: var(--hm-pale); }
+  .mobile-app .booking-calendar-header button { color: var(--rajawali-pale); }
   .mobile-app.theme-light .booking-calendar-header strong,
-  .mobile-app.theme-light .booking-calendar-header button { color: var(--hm-forest); }
+  .mobile-app.theme-light .booking-calendar-header button { color: var(--rajawali-forest); }
   .mobile-app .booking-calendar-header button { background: var(--mobile-panel-soft); }
   .mobile-app .booking-calendar-header button:disabled { color: var(--mobile-dim); background: transparent; }
   .mobile-app .booking-calendar-selection { color: var(--mobile-accent-text); }
@@ -848,7 +848,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   .mobile-app .mobile-tabbar { background: color-mix(in srgb, var(--mobile-panel) 94%, transparent); border-color: var(--mobile-border); }
   .mobile-app.theme-light .mobile-tabbar,
-  .mobile-app.theme-light .mobile-safe-area { background: color-mix(in srgb, var(--hm-pale) 92%, white); border-color: var(--mobile-border); }
+  .mobile-app.theme-light .mobile-safe-area { background: color-mix(in srgb, var(--rajawali-pale) 92%, white); border-color: var(--mobile-border); }
   .mobile-app .mobile-tab { color: var(--mobile-muted); }
   .mobile-app.theme-light .mobile-tab { color: var(--mobile-muted); }
   .mobile-app .mobile-tab.active,
@@ -858,21 +858,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   .mobile-app .mobile-error { color: #FF9A8B; border-color: color-mix(in srgb, #FF9A8B 25%, transparent); background: color-mix(in srgb, #FF9A8B 12%, transparent); }
   .mobile-app.theme-light .mobile-error { color: #8C2F24; background: color-mix(in srgb, #8C2F24 9%, transparent); }
-  .mobile-app .mobile-notice { color: var(--hm-blue); background: color-mix(in srgb, var(--mobile-accent) 12%, transparent); }
-  .mobile-app.theme-light .mobile-notice { color: var(--hm-evergreen); background: color-mix(in srgb, var(--mobile-accent) 18%, transparent); }
+  .mobile-app .mobile-notice { color: var(--rajawali-blue); background: color-mix(in srgb, var(--mobile-accent) 12%, transparent); }
+  .mobile-app.theme-light .mobile-notice { color: var(--rajawali-evergreen); background: color-mix(in srgb, var(--mobile-accent) 18%, transparent); }
   .mobile-app .mobile-contact svg { color: var(--mobile-accent); }
   .mobile-app .review-stars { color: var(--mobile-accent); }
-  .mobile-app .booking-status-badge { color: var(--hm-blue); background: color-mix(in srgb, var(--mobile-accent) 9%, transparent); border-color: color-mix(in srgb, var(--mobile-accent) 20%, transparent); }
+  .mobile-app .booking-status-badge { color: var(--rajawali-blue); background: color-mix(in srgb, var(--mobile-accent) 9%, transparent); border-color: color-mix(in srgb, var(--mobile-accent) 20%, transparent); }
   .mobile-app .booking-status-badge i { background: var(--mobile-accent); box-shadow: 0 0 8px color-mix(in srgb, var(--mobile-accent) 55%, transparent); }
   .mobile-app .booking-status { color: var(--mobile-accent-text); }
   .mobile-app .hero-glow-one { background: color-mix(in srgb, var(--mobile-accent) 13%, transparent); }
   .mobile-app .hero-glow-two,
   .mobile-app .hero-card-orbit { border-color: color-mix(in srgb, var(--mobile-accent) 18%, transparent); }
-  .mobile-app .hero-car-art { filter: drop-shadow(0 10px 24px color-mix(in srgb, var(--hm-highlight) 32%, transparent)); }
+  .mobile-app .hero-car-art { filter: drop-shadow(0 10px 24px color-mix(in srgb, var(--rajawali-highlight) 32%, transparent)); }
 }
 
 @media screen and (min-width: 700px) {
-  .mobile-app.theme-light { background-color: var(--hm-pale); }
+  .mobile-app.theme-light { background-color: var(--rajawali-pale); }
 }
 
 /* Service detail */
@@ -1071,28 +1071,28 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .mobile-brand-text { display: flex; flex-direction: column; gap: 3px; }
   .mobile-brand-tagline {
     font-size: 8px; font-weight: 800; letter-spacing: 2.6px; line-height: 1.2;
-    color: var(--hm-blue-secondary);
+    color: var(--rajawali-blue-secondary);
   }
-  .mobile-app.theme-light .mobile-brand-tagline { color: var(--hm-blue-deep); }
+  .mobile-app.theme-light .mobile-brand-tagline { color: var(--rajawali-blue-deep); }
 
   .mobile-app .mobile-primary-button {
-    background: var(--hm-blue); border-color: var(--hm-blue-deep);
+    background: var(--rajawali-blue); border-color: var(--rajawali-blue-deep);
   }
-  .mobile-app .mobile-primary-button:hover { background: var(--hm-blue-secondary); }
+  .mobile-app .mobile-primary-button:hover { background: var(--rajawali-blue-secondary); }
 
   /* Chat: user = blue bubble (right), assistant/AI = dark surface (left), red = brand label only */
   .mobile-app .mobile-chat-message.user {
-    background: var(--hm-blue); border-color: transparent;
+    background: var(--rajawali-blue); border-color: transparent;
     border-radius: 16px 16px 5px 16px;
   }
   .mobile-app .mobile-chat-message.assistant {
     background: #1C1C1C; border-color: #292929;
     border-radius: 16px 16px 16px 5px;
   }
-  .mobile-app .mobile-chat-message.assistant small { color: var(--hm-blue-secondary); }
+  .mobile-app .mobile-chat-message.assistant small { color: var(--rajawali-blue-secondary); }
   .mobile-app.theme-light .mobile-chat-message.assistant {
     background: #FFFFFF; border-color: #E3E3E3;
   }
-  .mobile-app.theme-light .mobile-chat-message.assistant small { color: var(--hm-blue-deep); }
-  .mobile-app.theme-light .mobile-chat-message.user { background: var(--hm-blue); }
+  .mobile-app.theme-light .mobile-chat-message.assistant small { color: var(--rajawali-blue-deep); }
+  .mobile-app.theme-light .mobile-chat-message.user { background: var(--rajawali-blue); }
 }

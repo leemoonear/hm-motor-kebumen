@@ -1,15 +1,16 @@
 [auth]
-# Hosting decided 2026-12-15: stay on Cloudflare Pages *.pages.dev
-# (no custom domain; a newrajawalimotor.id plan was considered and dropped).
-site_url = "https://hm-motor-kebumen-app-3hh.pages.dev"
+# Hosting: Cloudflare Pages project rajawali-motor-app (no custom domain;
+# a newrajawalimotor.id plan was considered 2026-12-15 and dropped in
+# favour of the free *.pages.dev URL).
+site_url = "https://rajawali-motor-app.pages.dev"
 additional_redirect_urls = [
-  "https://hm-motor-kebumen-app-3hh.pages.dev",
-  "https://hm-motor-kebumen-app-3hh.pages.dev/",
-  "https://hm-motor-kebumen-app-3hh.pages.dev/app",
-  "https://hm-motor-kebumen-app-3hh.pages.dev/admin",
-  "https://hm-motor-kebumen-app-3hh.pages.dev/app.html",
-  "https://hm-motor-kebumen-app-3hh.pages.dev/admin.html",
-  "com.hmmotor.app://auth/callback",
+  "https://rajawali-motor-app.pages.dev",
+  "https://rajawali-motor-app.pages.dev/",
+  "https://rajawali-motor-app.pages.dev/app",
+  "https://rajawali-motor-app.pages.dev/admin",
+  "https://rajawali-motor-app.pages.dev/app.html",
+  "https://rajawali-motor-app.pages.dev/admin.html",
+  "com.rajawalimotor.app://auth/callback",
 ]
 
 [functions.payment-create]

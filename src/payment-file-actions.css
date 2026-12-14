@@ -6,7 +6,7 @@
 }
 .payment-file-action:hover:not(:disabled) { border-color: var(--accent-text, var(--mobile-accent-text, #1677FF)); color: var(--accent-text, var(--mobile-accent-text, #1677FF)); }
 .payment-file-action:disabled { opacity: .6; cursor: wait; }
-.payment-file-error { flex-basis: 100%; color: var(--hm-danger, #FF9A8B); font-size: 12px; }
+.payment-file-error { flex-basis: 100%; color: var(--rajawali-danger, #FF9A8B); font-size: 12px; }
 .payment-file-backdrop {
   position: fixed; z-index: 9999; inset: 0; display: grid; place-items: center; padding: 12px;
   background: rgba(5,7,10,.88); backdrop-filter: blur(8px);

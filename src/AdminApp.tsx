@@ -573,8 +573,8 @@ function AdminBillingProposalCard({
 }
 
 function AdminApp() {
-  const [theme, setTheme] = useState(() => readThemePreference('hm-admin-theme'))
-  const [language, setLanguage] = useState(() => readLanguagePreference('hm-admin-language'))
+  const [theme, setTheme] = useState(() => readThemePreference('rajawalimotor-admin-theme'))
+  const [language, setLanguage] = useState(() => readLanguagePreference('rajawalimotor-admin-language'))
   const t = (text: string) => translateUi(text, language)
   const locale = language === 'en' ? 'en-US' : 'id-ID'
   const money = (value: number) => new Intl.NumberFormat(locale, {
@@ -703,7 +703,7 @@ function AdminApp() {
   }, [session, staffRole])
 
   useEffect(() => {
-    saveThemePreference('hm-admin-theme', theme)
+    saveThemePreference('rajawalimotor-admin-theme', theme)
   }, [theme])
 
   useEffect(() => {
@@ -727,7 +727,7 @@ function AdminApp() {
   }, [releaseAdminFilePicker])
 
   useEffect(() => {
-    saveLanguagePreference('hm-admin-language', language)
+    saveLanguagePreference('rajawalimotor-admin-language', language)
     document.documentElement.lang = language
   }, [language])
 

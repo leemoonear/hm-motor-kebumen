@@ -370,7 +370,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .header { position: sticky; top: 0; height: 76px; padding-inline: max(5.5%, calc((100% - 1480px)/2)); background: rgba(17,17,17,.82); border-color: var(--rule); backdrop-filter: blur(18px); }
 .theme-light .header { background: rgba(250,249,246,.86); }
 .brand { color: var(--copy); font-size: 19px; }
-.brand-mark { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 12px; padding: 0; overflow: hidden; background: linear-gradient(145deg,var(--red),var(--hm-evergreen)); box-shadow: 0 7px 25px rgba(22,119,255,.22); }
+.brand-mark { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 12px; padding: 0; overflow: hidden; background: linear-gradient(145deg,var(--red),var(--rajawali-evergreen)); box-shadow: 0 7px 25px rgba(22,119,255,.22); }
 .brand-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .nav button { color: var(--copy-muted); }
 .nav button:hover { color: var(--red); }
@@ -657,7 +657,7 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
 .theme-light .customer-vehicles article { background: #f3f2ef; }
 .admin-shell { color: #f1f1ee; background: #111111; }
 .admin-sidebar { background: #141414; border-right: 1px solid rgba(255,255,255,.07); }
-.admin-brand .brand-mark { background: linear-gradient(145deg,var(--red),var(--hm-evergreen)); }
+.admin-brand .brand-mark { background: linear-gradient(145deg,var(--red),var(--rajawali-evergreen)); }
 .admin-nav button { border-radius: 9px; }
 .admin-nav button.active, .admin-nav button:hover { color: #fff; background: rgba(22,119,255,.13); }
 .admin-nav button.active svg, .admin-nav button:hover svg { color: #ff765e; }
@@ -935,83 +935,83 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
 @media screen {
   :root {
   color-scheme: dark;
-  --hm-abyss: #000000;
-  --hm-forest: #141414;
-  --hm-evergreen: #1C1C1C;
-  --hm-pale: #FFFFFF;
-  --hm-accent: #E00027;
-  --hm-highlight: #E00027;
-  --hm-on-accent: #FFFFFF;
-  --hm-text-muted: #A3A3A3;
-  --hm-danger: #FF6B6B;
-  --hm-blue: #1677FF;
-  --hm-blue-secondary: #258BFF;
-  --hm-blue-deep: #0B3D91;
-  --hm-border: #292929;
-  --hm-success: #22C55E;
-  --red: var(--hm-accent);
-  --ink: var(--hm-pale);
-  --muted: var(--hm-text-muted);
-  --line: var(--hm-border);
-  background: var(--hm-abyss);
-  color: var(--hm-pale);
+  --rajawali-abyss: #000000;
+  --rajawali-forest: #141414;
+  --rajawali-evergreen: #1C1C1C;
+  --rajawali-pale: #FFFFFF;
+  --rajawali-accent: #E00027;
+  --rajawali-highlight: #E00027;
+  --rajawali-on-accent: #FFFFFF;
+  --rajawali-text-muted: #A3A3A3;
+  --rajawali-danger: #FF6B6B;
+  --rajawali-blue: #1677FF;
+  --rajawali-blue-secondary: #258BFF;
+  --rajawali-blue-deep: #0B3D91;
+  --rajawali-border: #292929;
+  --rajawali-success: #22C55E;
+  --red: var(--rajawali-accent);
+  --ink: var(--rajawali-pale);
+  --muted: var(--rajawali-text-muted);
+  --line: var(--rajawali-border);
+  background: var(--rajawali-abyss);
+  color: var(--rajawali-pale);
 }
 
   body,
-  .app-startup { background: var(--hm-abyss); color: var(--hm-pale); }
+  .app-startup { background: var(--rajawali-abyss); color: var(--rajawali-pale); }
   .app-startup { color-scheme: dark; }
-  .app-startup-header { color: var(--hm-pale); }
-  .app-startup-header span { color: color-mix(in srgb, var(--hm-pale) 62%, transparent); }
-  .app-startup-error strong { color: var(--hm-pale); }
+  .app-startup-header { color: var(--rajawali-pale); }
+  .app-startup-header span { color: color-mix(in srgb, var(--rajawali-pale) 62%, transparent); }
+  .app-startup-error strong { color: var(--rajawali-pale); }
   .app-startup-error button,
   .app-startup-error .primary-button {
-    color: var(--hm-on-accent);
-    background: var(--hm-accent);
+    color: var(--rajawali-on-accent);
+    background: var(--rajawali-accent);
   }
 
   .app {
     color-scheme: dark;
-    background: var(--hm-abyss);
-    color: var(--hm-pale);
-    --red: var(--hm-accent);
-    --accent-text: var(--hm-accent);
-    --on-accent: var(--hm-on-accent);
-    --ink: var(--hm-pale);
-    --muted: color-mix(in srgb, var(--hm-pale) 68%, transparent);
-    --line: var(--hm-border);
-    --surface: var(--hm-evergreen);
-    --surface-soft: var(--hm-forest);
-    --copy: var(--hm-pale);
-    --copy-muted: color-mix(in srgb, var(--hm-pale) 68%, transparent);
-    --rule: var(--hm-border);
+    background: var(--rajawali-abyss);
+    color: var(--rajawali-pale);
+    --red: var(--rajawali-accent);
+    --accent-text: var(--rajawali-accent);
+    --on-accent: var(--rajawali-on-accent);
+    --ink: var(--rajawali-pale);
+    --muted: color-mix(in srgb, var(--rajawali-pale) 68%, transparent);
+    --line: var(--rajawali-border);
+    --surface: var(--rajawali-evergreen);
+    --surface-soft: var(--rajawali-forest);
+    --copy: var(--rajawali-pale);
+    --copy-muted: color-mix(in srgb, var(--rajawali-pale) 68%, transparent);
+    --rule: var(--rajawali-border);
   }
   .app.theme-light {
     color-scheme: light;
-    background: var(--hm-pale);
-    color: var(--hm-forest);
-    --red: var(--hm-accent);
+    background: var(--rajawali-pale);
+    color: var(--rajawali-forest);
+    --red: var(--rajawali-accent);
     --accent-text: #C40023;
-    --hm-danger: #DC2626;
-    --hm-blue: #0B3D91;
-    --on-accent: var(--hm-on-accent);
-    --ink: var(--hm-forest);
-    --muted: color-mix(in srgb, var(--hm-forest) 68%, transparent);
-    --line: color-mix(in srgb, var(--hm-evergreen) 22%, transparent);
-    --surface: color-mix(in srgb, var(--hm-pale) 72%, white);
-    --surface-soft: var(--hm-pale);
-    --copy: var(--hm-forest);
-    --copy-muted: color-mix(in srgb, var(--hm-forest) 68%, transparent);
-    --rule: color-mix(in srgb, var(--hm-evergreen) 22%, transparent);
+    --rajawali-danger: #DC2626;
+    --rajawali-blue: #0B3D91;
+    --on-accent: var(--rajawali-on-accent);
+    --ink: var(--rajawali-forest);
+    --muted: color-mix(in srgb, var(--rajawali-forest) 68%, transparent);
+    --line: color-mix(in srgb, var(--rajawali-evergreen) 22%, transparent);
+    --surface: color-mix(in srgb, var(--rajawali-pale) 72%, white);
+    --surface-soft: var(--rajawali-pale);
+    --copy: var(--rajawali-forest);
+    --copy-muted: color-mix(in srgb, var(--rajawali-forest) 68%, transparent);
+    --rule: color-mix(in srgb, var(--rajawali-evergreen) 22%, transparent);
   }
 
   .app .header,
   .app .theme-toggle,
   .app .account-trigger,
   .app .outline-button { border-color: var(--rule); }
-  .app .header { background: var(--hm-forest); }
-  .app.theme-light .header { background: color-mix(in srgb, var(--hm-pale) 88%, transparent); }
+  .app .header { background: var(--rajawali-forest); }
+  .app.theme-light .header { background: color-mix(in srgb, var(--rajawali-pale) 88%, transparent); }
   .app .brand-mark,
-  .app .admin-brand .brand-mark { background: var(--hm-evergreen); color: var(--hm-pale); box-shadow: 0 8px 24px color-mix(in srgb, var(--hm-abyss) 45%, transparent); }
+  .app .admin-brand .brand-mark { background: var(--rajawali-evergreen); color: var(--rajawali-pale); box-shadow: 0 8px 24px color-mix(in srgb, var(--rajawali-abyss) 45%, transparent); }
   .app .brand-name strong,
   .app em { color: var(--accent-text); }
   .app .brand-name b { color: var(--copy); }
@@ -1019,53 +1019,53 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .app .nav button:hover,
   .app .theme-toggle:hover,
   .app .account-trigger:hover,
-  .app .outline-button:hover { color: var(--accent-text); border-color: var(--hm-accent); }
-  .app.theme-light .nav { background: color-mix(in srgb, var(--hm-pale) 94%, white); }
-  .app .nav { background: var(--hm-forest); }
+  .app .outline-button:hover { color: var(--accent-text); border-color: var(--rajawali-accent); }
+  .app.theme-light .nav { background: color-mix(in srgb, var(--rajawali-pale) 94%, white); }
+  .app .nav { background: var(--rajawali-forest); }
 
   .app .header-cta,
   .app .primary-button {
     color: var(--on-accent);
-    background: var(--hm-accent);
-    border: 1px solid color-mix(in srgb, var(--hm-accent) 72%, var(--hm-evergreen));
-    box-shadow: 0 10px 30px color-mix(in srgb, var(--hm-accent) 14%, transparent);
+    background: var(--rajawali-accent);
+    border: 1px solid color-mix(in srgb, var(--rajawali-accent) 72%, var(--rajawali-evergreen));
+    box-shadow: 0 10px 30px color-mix(in srgb, var(--rajawali-accent) 14%, transparent);
   }
   .app .header-cta,
-  .app .hero .primary-button { background: var(--hm-highlight); }
+  .app .hero .primary-button { background: var(--rajawali-highlight); }
   .app .header-cta:hover,
   .app .primary-button:hover {
     color: var(--on-accent);
-    background: color-mix(in srgb, var(--hm-accent) 86%, var(--hm-pale));
-    box-shadow: 0 12px 34px color-mix(in srgb, var(--hm-accent) 22%, transparent);
+    background: color-mix(in srgb, var(--rajawali-accent) 86%, var(--rajawali-pale));
+    box-shadow: 0 12px 34px color-mix(in srgb, var(--rajawali-accent) 22%, transparent);
   }
   .app .header-cta:hover,
-  .app .hero .primary-button:hover { background: color-mix(in srgb, var(--hm-highlight) 86%, var(--hm-pale)); }
+  .app .hero .primary-button:hover { background: color-mix(in srgb, var(--rajawali-highlight) 86%, var(--rajawali-pale)); }
   .app .secondary-button {
-    color: var(--hm-pale);
-    background: color-mix(in srgb, var(--hm-forest) 76%, transparent);
-    border-color: color-mix(in srgb, var(--hm-pale) 22%, transparent);
+    color: var(--rajawali-pale);
+    background: color-mix(in srgb, var(--rajawali-forest) 76%, transparent);
+    border-color: color-mix(in srgb, var(--rajawali-pale) 22%, transparent);
   }
-  .app .secondary-button:hover { color: var(--on-accent); background: var(--hm-accent); border-color: var(--hm-accent); }
-  .app.theme-light .secondary-button { color: var(--hm-forest); background: color-mix(in srgb, var(--hm-pale) 72%, white); border-color: var(--rule); }
-  .app.theme-light .secondary-button:hover { color: var(--on-accent); background: var(--hm-accent); }
+  .app .secondary-button:hover { color: var(--on-accent); background: var(--rajawali-accent); border-color: var(--rajawali-accent); }
+  .app.theme-light .secondary-button { color: var(--rajawali-forest); background: color-mix(in srgb, var(--rajawali-pale) 72%, white); border-color: var(--rule); }
+  .app.theme-light .secondary-button:hover { color: var(--on-accent); background: var(--rajawali-accent); }
 
-  .app .hero { background: var(--hm-abyss); color: var(--hm-pale); }
+  .app .hero { background: var(--rajawali-abyss); color: var(--rajawali-pale); }
   .app .hero-overlay { background: linear-gradient(90deg, rgba(17,17,17,.97), rgba(17,17,17,.82) 48%, rgba(17,17,17,.22)), linear-gradient(0deg, rgba(17,17,17,.55), transparent); }
-  .app .hero::after { background: radial-gradient(ellipse at 75% 47%, color-mix(in srgb, var(--hm-accent) 15%, transparent), transparent 27%), linear-gradient(90deg, rgba(17,17,17,.98), rgba(17,17,17,.86) 44%, rgba(17,17,17,.18)); }
-  .app .hero::before { background-image: radial-gradient(color-mix(in srgb, var(--hm-pale) 45%, transparent) .7px, transparent .7px); }
-  .app .hero-content > p { color: color-mix(in srgb, var(--hm-pale) 76%, transparent); }
+  .app .hero::after { background: radial-gradient(ellipse at 75% 47%, color-mix(in srgb, var(--rajawali-accent) 15%, transparent), transparent 27%), linear-gradient(90deg, rgba(17,17,17,.98), rgba(17,17,17,.86) 44%, rgba(17,17,17,.18)); }
+  .app .hero::before { background-image: radial-gradient(color-mix(in srgb, var(--rajawali-pale) 45%, transparent) .7px, transparent .7px); }
+  .app .hero-content > p { color: color-mix(in srgb, var(--rajawali-pale) 76%, transparent); }
   .app .eyebrow,
   .app .section-label,
   .app .eyebrow span + * { color: var(--accent-text); }
-  .app .eyebrow span { background: var(--hm-accent); box-shadow: 0 0 14px color-mix(in srgb, var(--hm-accent) 42%, transparent); }
-  .app .hero h1 { color: var(--hm-pale); }
-  .app .hero h1 em { color: var(--hm-accent); text-shadow: 0 0 32px color-mix(in srgb, var(--hm-accent) 18%, transparent); }
-  .app.theme-light .hero { background: var(--hm-pale); }
+  .app .eyebrow span { background: var(--rajawali-accent); box-shadow: 0 0 14px color-mix(in srgb, var(--rajawali-accent) 42%, transparent); }
+  .app .hero h1 { color: var(--rajawali-pale); }
+  .app .hero h1 em { color: var(--rajawali-accent); text-shadow: 0 0 32px color-mix(in srgb, var(--rajawali-accent) 18%, transparent); }
+  .app.theme-light .hero { background: var(--rajawali-pale); }
   .app.theme-light .hero-overlay { background: linear-gradient(90deg, rgba(17,17,17,.90), rgba(17,17,17,.72) 46%, rgba(17,17,17,.18)); }
-  .app.theme-light .hero h1 { color: var(--hm-pale); }
-  .app.theme-light .hero-content > p { color: color-mix(in srgb, var(--hm-pale) 82%, transparent); }
+  .app.theme-light .hero h1 { color: var(--rajawali-pale); }
+  .app.theme-light .hero-content > p { color: color-mix(in srgb, var(--rajawali-pale) 82%, transparent); }
 
-  .app .services-section { background: var(--hm-abyss); }
+  .app .services-section { background: var(--rajawali-abyss); }
   .app .testimonials-section { background: var(--surface-soft); }
   .app .payment-section,
   .app .contact-section,
@@ -1083,12 +1083,12 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .app .booking-modal,
   .app .status-modal,
   .app .account-modal { background: var(--surface); color: var(--copy); border-color: var(--rule); }
-  .app .service-card { background: var(--hm-evergreen); border-color: color-mix(in srgb, var(--hm-accent) 20%, transparent); }
-  .app .service-card:hover { background: var(--hm-evergreen); border-color: color-mix(in srgb, var(--hm-accent) 45%, transparent); color: var(--hm-pale); }
-  .app.theme-light .service-card:hover { color: var(--hm-forest); background: color-mix(in srgb, var(--hm-pale) 82%, var(--hm-accent)); }
+  .app .service-card { background: var(--rajawali-evergreen); border-color: color-mix(in srgb, var(--rajawali-accent) 20%, transparent); }
+  .app .service-card:hover { background: var(--rajawali-evergreen); border-color: color-mix(in srgb, var(--rajawali-accent) 45%, transparent); color: var(--rajawali-pale); }
+  .app.theme-light .service-card:hover { color: var(--rajawali-forest); background: color-mix(in srgb, var(--rajawali-pale) 82%, var(--rajawali-accent)); }
   /* The evergreen/abyss surfaces above are dark-theme only; in light theme the
      copy colours are forest-green and would be unreadable on them (~1.2:1). */
-  .app.theme-light .services-section { background: var(--hm-pale); }
+  .app.theme-light .services-section { background: var(--rajawali-pale); }
   .app.theme-light .service-card { background: var(--surface); }
   .app.theme-light .service-card .service-icon { color: var(--accent-text); }
   .app .service-card h3,
@@ -1115,21 +1115,21 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .app .review-count,
   .app .booking-code,
   .app .eyebrow { color: var(--accent-text); }
-  .app .service-icon { background: color-mix(in srgb, var(--hm-accent) 12%, transparent); }
+  .app .service-icon { background: color-mix(in srgb, var(--rajawali-accent) 12%, transparent); }
   .app .check-list svg,
   .app .trust-bar svg,
   .app .faq-item button svg { color: var(--accent-text); }
 
   .app .vehicle-banner {
-    background-color: var(--hm-abyss);
+    background-color: var(--rajawali-abyss);
     background-image: linear-gradient(110deg, rgba(17,17,17,.97), rgba(20,20,20,.84)), url('https://images.unsplash.com/photo-1504222490345-c075b6008014?auto=format&fit=crop&w=1600&q=85');
   }
-  .app .experience-card { background: var(--hm-forest); color: var(--hm-pale); border-color: var(--hm-accent); }
-  .app .experience-card span { color: color-mix(in srgb, var(--hm-pale) 68%, transparent); }
-  .app .review-stars { color: var(--hm-accent); }
-  .app .success-icon { color: var(--hm-evergreen); background: color-mix(in srgb, var(--hm-accent) 18%, transparent); }
-  .app .gallery-card { background: var(--hm-evergreen); }
-  .app .gallery-accent { background: radial-gradient(circle at 85% 15%, color-mix(in srgb, var(--hm-accent) 25%, transparent), transparent 37%), var(--hm-forest); border-color: color-mix(in srgb, var(--hm-accent) 22%, transparent); }
+  .app .experience-card { background: var(--rajawali-forest); color: var(--rajawali-pale); border-color: var(--rajawali-accent); }
+  .app .experience-card span { color: color-mix(in srgb, var(--rajawali-pale) 68%, transparent); }
+  .app .review-stars { color: var(--rajawali-accent); }
+  .app .success-icon { color: var(--rajawali-evergreen); background: color-mix(in srgb, var(--rajawali-accent) 18%, transparent); }
+  .app .gallery-card { background: var(--rajawali-evergreen); }
+  .app .gallery-accent { background: radial-gradient(circle at 85% 15%, color-mix(in srgb, var(--rajawali-accent) 25%, transparent), transparent 37%), var(--rajawali-forest); border-color: color-mix(in srgb, var(--rajawali-accent) 22%, transparent); }
 
   .app .booking-form label,
   .app .account-form label,
@@ -1144,7 +1144,7 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .app .status-input,
   .app .status-contact-input {
     color: var(--copy);
-    background: var(--hm-abyss);
+    background: var(--rajawali-abyss);
     border-color: var(--rule);
   }
   .app.theme-light .booking-form input,
@@ -1153,65 +1153,65 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .app.theme-light .account-form input,
   .app.theme-light .service-option,
   .app.theme-light .status-input,
-  .app.theme-light .status-contact-input { background: color-mix(in srgb, var(--hm-pale) 72%, white); }
+  .app.theme-light .status-contact-input { background: color-mix(in srgb, var(--rajawali-pale) 72%, white); }
   .app .booking-form input:focus,
   .app .booking-form select:focus,
   .app .booking-form textarea:focus,
-  .app .account-form input:focus { border-color: var(--hm-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--hm-accent) 12%, transparent); }
-  .app .service-option.selected { color: var(--copy) !important; border-color: var(--hm-accent); background: color-mix(in srgb, var(--hm-accent) 12%, transparent); }
+  .app .account-form input:focus { border-color: var(--rajawali-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rajawali-accent) 12%, transparent); }
+  .app .service-option.selected { color: var(--copy) !important; border-color: var(--rajawali-accent); background: color-mix(in srgb, var(--rajawali-accent) 12%, transparent); }
   .app .service-option svg { color: var(--accent-text); }
-  .app .modal-close { color: var(--copy); background: color-mix(in srgb, var(--hm-accent) 8%, transparent); }
+  .app .modal-close { color: var(--copy); background: color-mix(in srgb, var(--rajawali-accent) 8%, transparent); }
   .app .modal-backdrop { background: rgba(17,17,17,.82); }
   .app .admin-error,
   .app .account-error,
-  .app .daily-report-error { color: var(--hm-danger); }
+  .app .daily-report-error { color: var(--rajawali-danger); }
   .app.theme-light .admin-error,
   .app.theme-light .account-error,
   .app.theme-light .daily-report-error { color: #8C2F24; }
-  .app .account-notice { color: var(--hm-accent); }
+  .app .account-notice { color: var(--rajawali-accent); }
 
-  footer { background: var(--hm-abyss); color: var(--hm-pale); border-top: 1px solid var(--rule); }
+  footer { background: var(--rajawali-abyss); color: var(--rajawali-pale); border-top: 1px solid var(--rule); }
   footer p,
-  .app .social-link { color: color-mix(in srgb, var(--hm-pale) 68%, transparent); }
-  footer > span { color: color-mix(in srgb, var(--hm-pale) 58%, transparent); }
-  .app .social-link:hover { color: var(--hm-accent); }
+  .app .social-link { color: color-mix(in srgb, var(--rajawali-pale) 68%, transparent); }
+  footer > span { color: color-mix(in srgb, var(--rajawali-pale) 58%, transparent); }
+  .app .social-link:hover { color: var(--rajawali-accent); }
 
   /* Website + admin shared dark/light schemes */
   .admin-shell {
     color-scheme: dark;
-    color: var(--hm-pale);
-    background: var(--hm-abyss);
-    --red: var(--hm-accent);
-    --accent-text: var(--hm-accent);
-    --on-accent: var(--hm-on-accent);
-    --surface: var(--hm-forest);
-    --surface-soft: var(--hm-evergreen);
-    --copy: var(--hm-pale);
-    --copy-muted: color-mix(in srgb, var(--hm-pale) 68%, transparent);
-    --rule: color-mix(in srgb, var(--hm-accent) 18%, transparent);
+    color: var(--rajawali-pale);
+    background: var(--rajawali-abyss);
+    --red: var(--rajawali-accent);
+    --accent-text: var(--rajawali-accent);
+    --on-accent: var(--rajawali-on-accent);
+    --surface: var(--rajawali-forest);
+    --surface-soft: var(--rajawali-evergreen);
+    --copy: var(--rajawali-pale);
+    --copy-muted: color-mix(in srgb, var(--rajawali-pale) 68%, transparent);
+    --rule: color-mix(in srgb, var(--rajawali-accent) 18%, transparent);
   }
   .admin-shell.theme-light {
     color-scheme: light;
-    color: var(--hm-forest);
-    background: var(--hm-pale);
+    color: var(--rajawali-forest);
+    background: var(--rajawali-pale);
     --accent-text: #C40023;
-    --hm-danger: #DC2626;
-    --hm-blue: #0B3D91;
-    --surface: color-mix(in srgb, var(--hm-pale) 72%, white);
-    --surface-soft: var(--hm-pale);
-    --copy: var(--hm-forest);
-    --copy-muted: color-mix(in srgb, var(--hm-forest) 68%, transparent);
-    --rule: color-mix(in srgb, var(--hm-evergreen) 22%, transparent);
+    --rajawali-danger: #DC2626;
+    --rajawali-blue: #0B3D91;
+    --surface: color-mix(in srgb, var(--rajawali-pale) 72%, white);
+    --surface-soft: var(--rajawali-pale);
+    --copy: var(--rajawali-forest);
+    --copy-muted: color-mix(in srgb, var(--rajawali-forest) 68%, transparent);
+    --rule: color-mix(in srgb, var(--rajawali-evergreen) 22%, transparent);
   }
 
-  .admin-shell .admin-sidebar { background: var(--hm-forest); color: var(--hm-pale); border-color: var(--rule); }
+  .admin-shell .admin-sidebar { background: var(--rajawali-forest); color: var(--rajawali-pale); border-color: var(--rule); }
   .admin-shell .admin-brand { color: var(--copy); }
-  .admin-shell .admin-brand .brand-mark { background: var(--hm-evergreen); }
+  .admin-shell .admin-brand .brand-mark { background: var(--rajawali-evergreen); }
   .admin-shell .admin-nav button { color: var(--copy-muted); }
   .admin-shell .admin-nav button.active,
-  .admin-shell .admin-nav button:hover { color: var(--hm-pale); background: color-mix(in srgb, var(--hm-accent) 13%, transparent); }
+  .admin-shell .admin-nav button:hover { color: var(--rajawali-pale); background: color-mix(in srgb, var(--rajawali-accent) 13%, transparent); }
   .admin-shell.theme-light .admin-nav button.active,
-  .admin-shell.theme-light .admin-nav button:hover { color: var(--hm-evergreen); background: color-mix(in srgb, var(--hm-accent) 22%, transparent); }
+  .admin-shell.theme-light .admin-nav button:hover { color: var(--rajawali-evergreen); background: color-mix(in srgb, var(--rajawali-accent) 22%, transparent); }
   .admin-shell .admin-nav button.active svg,
   .admin-shell .admin-nav button:hover svg { color: var(--accent-text); }
   .admin-shell .admin-back { color: var(--copy-muted); border-color: var(--rule); }
@@ -1219,8 +1219,8 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .admin-shell .admin-stats article,
   .admin-shell .admin-table-card,
   .admin-shell .daily-report-card { color: var(--copy); background: var(--surface); border-color: var(--rule); }
-  .admin-shell .admin-header { background: var(--hm-forest); border-bottom-color: var(--rule); }
-  .admin-shell.theme-light .admin-header { background: color-mix(in srgb, var(--hm-pale) 72%, white); }
+  .admin-shell .admin-header { background: var(--rajawali-forest); border-bottom-color: var(--rule); }
+  .admin-shell.theme-light .admin-header { background: color-mix(in srgb, var(--rajawali-pale) 72%, white); }
   .admin-shell .admin-header span,
   .admin-shell .admin-header > div span,
   .admin-shell .admin-stats span,
@@ -1252,7 +1252,7 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .admin-shell .admin-logout,
   .admin-shell .admin-theme-toggle {
     color: var(--copy);
-    background: var(--hm-abyss);
+    background: var(--rajawali-abyss);
     border-color: var(--rule);
   }
   .admin-shell.theme-light .admin-invoice-form input,
@@ -1265,26 +1265,26 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .admin-shell.theme-light .status-select,
   .admin-shell.theme-light .admin-language-select,
   .admin-shell.theme-light .admin-logout,
-  .admin-shell.theme-light .admin-theme-toggle { background: color-mix(in srgb, var(--hm-pale) 72%, white); }
+  .admin-shell.theme-light .admin-theme-toggle { background: color-mix(in srgb, var(--rajawali-pale) 72%, white); }
   .admin-shell .admin-invoice-form input::placeholder,
   .admin-shell .admin-invoice-form textarea::placeholder { color: var(--copy-muted); }
   .admin-shell .admin-invoice-form input:focus,
   .admin-shell .admin-invoice-form select:focus,
-  .admin-shell .admin-invoice-form textarea:focus { border-color: var(--hm-accent); outline-color: var(--hm-accent); }
-  .admin-shell .admin-login { background: radial-gradient(circle at 80% 20%, color-mix(in srgb, var(--hm-accent) 9%, transparent), transparent 30%), var(--hm-abyss); }
-  .admin-shell.theme-light .admin-login { background: radial-gradient(circle at 80% 20%, color-mix(in srgb, var(--hm-accent) 18%, transparent), transparent 30%), var(--hm-pale); }
+  .admin-shell .admin-invoice-form textarea:focus { border-color: var(--rajawali-accent); outline-color: var(--rajawali-accent); }
+  .admin-shell .admin-login { background: radial-gradient(circle at 80% 20%, color-mix(in srgb, var(--rajawali-accent) 9%, transparent), transparent 30%), var(--rajawali-abyss); }
+  .admin-shell.theme-light .admin-login { background: radial-gradient(circle at 80% 20%, color-mix(in srgb, var(--rajawali-accent) 18%, transparent), transparent 30%), var(--rajawali-pale); }
   .admin-shell .admin-login-card { color: var(--copy); background: var(--surface); border-color: var(--rule); }
   .admin-shell .admin-login-card h1,
   .admin-shell .admin-login-card p,
   .admin-shell .admin-login-card label { color: var(--copy); }
   .admin-shell .admin-login-card p { color: var(--copy-muted); }
-  .admin-shell .admin-login-card input { color: var(--copy); background: var(--hm-abyss); border-color: var(--rule); }
-  .admin-shell.theme-light .admin-login-card input { background: color-mix(in srgb, var(--hm-pale) 72%, white); }
+  .admin-shell .admin-login-card input { color: var(--copy); background: var(--rajawali-abyss); border-color: var(--rule); }
+  .admin-shell.theme-light .admin-login-card input { background: color-mix(in srgb, var(--rajawali-pale) 72%, white); }
   .admin-shell .admin-error,
-  .admin-shell .daily-report-error { color: var(--hm-danger); border-color: color-mix(in srgb, var(--hm-danger) 25%, transparent); background: color-mix(in srgb, var(--hm-danger) 12%, transparent); }
+  .admin-shell .daily-report-error { color: var(--rajawali-danger); border-color: color-mix(in srgb, var(--rajawali-danger) 25%, transparent); background: color-mix(in srgb, var(--rajawali-danger) 12%, transparent); }
   .admin-shell.theme-light .admin-error,
   .admin-shell.theme-light .daily-report-error { color: #8C2F24; border-color: color-mix(in srgb, #8C2F24 25%, transparent); background: color-mix(in srgb, #8C2F24 10%, transparent); }
-  .admin-shell .invoice-total-preview { background: color-mix(in srgb, var(--hm-accent) 9%, transparent); border-color: color-mix(in srgb, var(--hm-accent) 20%, transparent); }
+  .admin-shell .invoice-total-preview { background: color-mix(in srgb, var(--rajawali-accent) 9%, transparent); border-color: color-mix(in srgb, var(--rajawali-accent) 20%, transparent); }
   .admin-shell .invoice-total-preview strong,
   .admin-shell .icon-button { color: var(--accent-text); }
   .admin-shell .invoice-print-content { color: #202126; background: #fff; }
@@ -1293,7 +1293,7 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
 
 /* Service detail page */
 .service-card { cursor: pointer; }
-.service-card:focus-visible { outline: 2px solid var(--hm-accent); outline-offset: -4px; }
+.service-card:focus-visible { outline: 2px solid var(--rajawali-accent); outline-offset: -4px; }
 .service-detail-backdrop {
   position: fixed; z-index: 105; inset: 0; display: grid; place-items: center;
   padding: 22px; background: rgba(6,29,24,.82); backdrop-filter: blur(10px);
@@ -1301,41 +1301,41 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
 }
 .service-detail-page {
   position: relative; width: min(980px, 100%); max-height: calc(100vh - 44px); overflow-y: auto;
-  padding: 42px; border: 1px solid color-mix(in srgb, var(--hm-accent) 22%, transparent);
-  border-radius: 20px; background: var(--hm-forest); color: var(--hm-pale);
+  padding: 42px; border: 1px solid color-mix(in srgb, var(--rajawali-accent) 22%, transparent);
+  border-radius: 20px; background: var(--rajawali-forest); color: var(--rajawali-pale);
   box-shadow: 0 34px 110px rgba(0,0,0,.55);
 }
 .service-detail-close { position: sticky; top: 0; float: right; z-index: 2; }
 .service-detail-hero { max-width: 760px; padding-right: 40px; }
-.service-detail-hero h1 { margin: 12px 0 14px; font: 800 clamp(34px, 5vw, 52px)/1.05 'Manrope'; letter-spacing: -2px; color: var(--hm-pale); }
-.service-detail-hero p { max-width: 620px; margin: 0; color: var(--hm-text-muted); font-size: 15px; line-height: 1.75; }
+.service-detail-hero h1 { margin: 12px 0 14px; font: 800 clamp(34px, 5vw, 52px)/1.05 'Manrope'; letter-spacing: -2px; color: var(--rajawali-pale); }
+.service-detail-hero p { max-width: 620px; margin: 0; color: var(--rajawali-text-muted); font-size: 15px; line-height: 1.75; }
 .service-detail-art {
   position: absolute; top: 34px; right: 42px; width: 118px; height: 118px; display: grid; place-items: center;
-  border: 1px solid color-mix(in srgb, var(--hm-accent) 26%, transparent); border-radius: 28px;
-  color: var(--hm-on-accent); background: var(--hm-accent);
-  box-shadow: 0 20px 50px color-mix(in srgb, var(--hm-accent) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--rajawali-accent) 26%, transparent); border-radius: 28px;
+  color: var(--rajawali-on-accent); background: var(--rajawali-accent);
+  box-shadow: 0 20px 50px color-mix(in srgb, var(--rajawali-accent) 22%, transparent);
 }
 .service-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 34px; }
 .service-detail-grid section {
-  padding: 22px; border: 1px solid color-mix(in srgb, var(--hm-accent) 16%, transparent);
-  border-radius: 15px; background: color-mix(in srgb, var(--hm-evergreen) 72%, transparent);
+  padding: 22px; border: 1px solid color-mix(in srgb, var(--rajawali-accent) 16%, transparent);
+  border-radius: 15px; background: color-mix(in srgb, var(--rajawali-evergreen) 72%, transparent);
 }
-.service-detail-grid h2 { margin: 0 0 13px; color: var(--hm-accent); font: 700 12px 'Manrope'; letter-spacing: 1.4px; text-transform: uppercase; }
+.service-detail-grid h2 { margin: 0 0 13px; color: var(--rajawali-accent); font: 700 12px 'Manrope'; letter-spacing: 1.4px; text-transform: uppercase; }
 .service-detail-grid ul, .service-detail-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.service-detail-grid li { display: flex; align-items: flex-start; gap: 9px; color: var(--hm-pale); font-size: 13px; line-height: 1.6; }
-.service-detail-grid li svg { flex: 0 0 auto; margin-top: 2px; color: var(--hm-accent); }
+.service-detail-grid li { display: flex; align-items: flex-start; gap: 9px; color: var(--rajawali-pale); font-size: 13px; line-height: 1.6; }
+.service-detail-grid li svg { flex: 0 0 auto; margin-top: 2px; color: var(--rajawali-accent); }
 .service-detail-grid ul.symptom li svg { color: #F0C674; }
 .service-detail-steps li { display: flex; align-items: flex-start; gap: 11px; }
-.service-detail-steps li span { color: var(--hm-accent); font: 800 12px 'Manrope'; letter-spacing: .5px; }
-.service-detail-steps li p { margin: 0; color: var(--hm-pale); font-size: 13px; line-height: 1.6; }
+.service-detail-steps li span { color: var(--rajawali-accent); font: 800 12px 'Manrope'; letter-spacing: .5px; }
+.service-detail-steps li p { margin: 0; color: var(--rajawali-pale); font-size: 13px; line-height: 1.6; }
 .service-detail-note {
-  margin: 20px 0 0; padding: 13px 15px; border: 1px dashed color-mix(in srgb, var(--hm-accent) 26%, transparent);
-  border-radius: 12px; color: var(--hm-text-muted); font-size: 12px; line-height: 1.6;
+  margin: 20px 0 0; padding: 13px 15px; border: 1px dashed color-mix(in srgb, var(--rajawali-accent) 26%, transparent);
+  border-radius: 12px; color: var(--rajawali-text-muted); font-size: 12px; line-height: 1.6;
 }
 .service-detail-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 24px; }
 .service-detail-footer .primary-button, .service-detail-footer .secondary-button { min-height: 48px; padding: 0 22px; display: inline-flex; align-items: center; gap: 9px; }
-.service-detail-footer .primary-button { color: var(--hm-on-accent); background: var(--hm-accent); border: 0; border-radius: 10px; font-weight: 800; }
-.service-detail-footer .secondary-button { color: var(--hm-pale); background: color-mix(in srgb, var(--hm-evergreen) 70%, transparent); border: 1px solid color-mix(in srgb, var(--hm-accent) 22%, transparent); border-radius: 10px; font-weight: 700; }
+.service-detail-footer .primary-button { color: var(--rajawali-on-accent); background: var(--rajawali-accent); border: 0; border-radius: 10px; font-weight: 800; }
+.service-detail-footer .secondary-button { color: var(--rajawali-pale); background: color-mix(in srgb, var(--rajawali-evergreen) 70%, transparent); border: 1px solid color-mix(in srgb, var(--rajawali-accent) 22%, transparent); border-radius: 10px; font-weight: 700; }
 
 @media (max-width: 760px) {
   .service-detail-backdrop { padding: 0; align-items: end; }
@@ -1351,47 +1351,47 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
 /* Admin support inbox */
 .admin-support { display: grid; gap: 16px; }
 .admin-support-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.admin-support-heading h2 { margin: 6px 0 5px; color: var(--copy, var(--hm-pale)); font: 800 20px 'Manrope'; letter-spacing: -.5px; display: flex; align-items: center; gap: 8px; }
-.admin-support-heading p { margin: 0; color: var(--copy-muted, var(--hm-text-muted)); font-size: 12px; line-height: 1.55; max-width: 560px; }
-.admin-support-heading .secondary-button { min-height: 38px; display: inline-flex; align-items: center; gap: 7px; color: var(--hm-accent); background: transparent; border: 1px solid color-mix(in srgb, var(--hm-accent) 28%, transparent); border-radius: 9px; padding: 0 13px; font-weight: 700; }
+.admin-support-heading h2 { margin: 6px 0 5px; color: var(--copy, var(--rajawali-pale)); font: 800 20px 'Manrope'; letter-spacing: -.5px; display: flex; align-items: center; gap: 8px; }
+.admin-support-heading p { margin: 0; color: var(--copy-muted, var(--rajawali-text-muted)); font-size: 12px; line-height: 1.55; max-width: 560px; }
+.admin-support-heading .secondary-button { min-height: 38px; display: inline-flex; align-items: center; gap: 7px; color: var(--rajawali-accent); background: transparent; border: 1px solid color-mix(in srgb, var(--rajawali-accent) 28%, transparent); border-radius: 9px; padding: 0 13px; font-weight: 700; }
 .admin-support-layout { display: grid; grid-template-columns: minmax(200px, 280px) 1fr; gap: 14px; min-height: 360px; }
 .admin-support-list { display: flex; flex-direction: column; gap: 6px; max-height: 460px; overflow-y: auto; padding-right: 4px; }
-.admin-support-list > button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 11px; border: 1px solid var(--rule, var(--mobile-border)); border-radius: 11px; color: var(--copy, var(--hm-pale)); background: transparent; text-align: left; }
-.admin-support-list > button:hover { border-color: color-mix(in srgb, var(--hm-accent) 34%, transparent); }
-.admin-support-list > button.active { border-color: color-mix(in srgb, var(--hm-accent) 55%, transparent); background: color-mix(in srgb, var(--hm-accent) 10%, transparent); }
-.admin-support-list > button > svg { flex: 0 0 auto; color: var(--hm-accent); }
+.admin-support-list > button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 11px; border: 1px solid var(--rule, var(--mobile-border)); border-radius: 11px; color: var(--copy, var(--rajawali-pale)); background: transparent; text-align: left; }
+.admin-support-list > button:hover { border-color: color-mix(in srgb, var(--rajawali-accent) 34%, transparent); }
+.admin-support-list > button.active { border-color: color-mix(in srgb, var(--rajawali-accent) 55%, transparent); background: color-mix(in srgb, var(--rajawali-accent) 10%, transparent); }
+.admin-support-list > button > svg { flex: 0 0 auto; color: var(--rajawali-accent); }
 .admin-support-list > button > span { display: grid; gap: 3px; min-width: 0; flex: 1; }
 .admin-support-list > button strong { font-size: 11px; font-weight: 800; }
-.admin-support-list > button small { color: var(--copy-muted, var(--hm-text-muted)); font-size: 10px; }
-.admin-support-list > button i { flex: 0 0 auto; padding: 3px 7px; border-radius: 999px; color: var(--hm-on-accent); background: var(--hm-accent); font-size: 9px; font-style: normal; font-weight: 800; }
-.admin-support-empty { margin: 0; padding: 16px; color: var(--copy-muted, var(--hm-text-muted)); font-size: 12px; }
+.admin-support-list > button small { color: var(--copy-muted, var(--rajawali-text-muted)); font-size: 10px; }
+.admin-support-list > button i { flex: 0 0 auto; padding: 3px 7px; border-radius: 999px; color: var(--rajawali-on-accent); background: var(--rajawali-accent); font-size: 9px; font-style: normal; font-weight: 800; }
+.admin-support-empty { margin: 0; padding: 16px; color: var(--copy-muted, var(--rajawali-text-muted)); font-size: 12px; }
 .admin-support-thread-wrap { display: grid; grid-template-rows: 1fr auto; gap: 10px; min-width: 0; }
-.admin-support-thread { display: flex; flex-direction: column; gap: 9px; min-height: 260px; max-height: 420px; overflow-y: auto; padding: 13px; border: 1px solid var(--rule, var(--mobile-border)); border-radius: 13px; background: color-mix(in srgb, var(--hm-pale) 3%, transparent); }
-.admin-support-message { max-width: 78%; padding: 9px 11px; border-radius: 12px; border: 1px solid var(--rule, var(--mobile-border)); background: color-mix(in srgb, var(--hm-pale) 5%, transparent); }
-.admin-support-message.customer { align-self: flex-start; background: var(--hm-evergreen); }
-.admin-support-message.staff { align-self: flex-end; color: var(--hm-on-accent); background: var(--hm-accent); border-color: transparent; }
-.admin-support-message small { font-size: 8px; font-weight: 800; letter-spacing: .7px; color: var(--hm-accent); }
-.admin-support-message.customer small { color: var(--hm-accent); }
-.admin-support-message.staff small { color: color-mix(in srgb, var(--hm-on-accent) 68%, transparent); }
-.admin-support-message p { margin: 4px 0 0; color: var(--hm-pale); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
-.admin-support-message.staff p { color: var(--hm-on-accent); }
-.admin-support-message time { display: block; margin-top: 5px; color: var(--hm-text-muted); font-size: 8px; }
-.admin-support-message.staff time { color: color-mix(in srgb, var(--hm-on-accent) 62%, transparent); }
+.admin-support-thread { display: flex; flex-direction: column; gap: 9px; min-height: 260px; max-height: 420px; overflow-y: auto; padding: 13px; border: 1px solid var(--rule, var(--mobile-border)); border-radius: 13px; background: color-mix(in srgb, var(--rajawali-pale) 3%, transparent); }
+.admin-support-message { max-width: 78%; padding: 9px 11px; border-radius: 12px; border: 1px solid var(--rule, var(--mobile-border)); background: color-mix(in srgb, var(--rajawali-pale) 5%, transparent); }
+.admin-support-message.customer { align-self: flex-start; background: var(--rajawali-evergreen); }
+.admin-support-message.staff { align-self: flex-end; color: var(--rajawali-on-accent); background: var(--rajawali-accent); border-color: transparent; }
+.admin-support-message small { font-size: 8px; font-weight: 800; letter-spacing: .7px; color: var(--rajawali-accent); }
+.admin-support-message.customer small { color: var(--rajawali-accent); }
+.admin-support-message.staff small { color: color-mix(in srgb, var(--rajawali-on-accent) 68%, transparent); }
+.admin-support-message p { margin: 4px 0 0; color: var(--rajawali-pale); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-support-message.staff p { color: var(--rajawali-on-accent); }
+.admin-support-message time { display: block; margin-top: 5px; color: var(--rajawali-text-muted); font-size: 8px; }
+.admin-support-message.staff time { color: color-mix(in srgb, var(--rajawali-on-accent) 62%, transparent); }
 .admin-support-composer { display: grid; gap: 7px; }
-.admin-support-composer label { color: var(--copy-muted, var(--hm-text-muted)); font-size: 10px; font-weight: 700; }
-.admin-support-composer textarea { width: 100%; resize: vertical; padding: 10px 12px; color: var(--copy, var(--hm-pale)); background: var(--hm-abyss); border: 1px solid var(--rule, var(--mobile-border)); border-radius: 10px; font-size: 12px; line-height: 1.5; }
-.admin-support-composer textarea:focus { border-color: var(--hm-accent); outline: 2px solid color-mix(in srgb, var(--hm-accent) 30%, transparent); }
-.admin-support-composer .primary-button { justify-self: end; min-height: 38px; display: inline-flex; align-items: center; gap: 7px; padding: 0 16px; color: var(--hm-on-accent); background: var(--hm-accent); border: 0; border-radius: 9px; font-weight: 800; }
+.admin-support-composer label { color: var(--copy-muted, var(--rajawali-text-muted)); font-size: 10px; font-weight: 700; }
+.admin-support-composer textarea { width: 100%; resize: vertical; padding: 10px 12px; color: var(--copy, var(--rajawali-pale)); background: var(--rajawali-abyss); border: 1px solid var(--rule, var(--mobile-border)); border-radius: 10px; font-size: 12px; line-height: 1.5; }
+.admin-support-composer textarea:focus { border-color: var(--rajawali-accent); outline: 2px solid color-mix(in srgb, var(--rajawali-accent) 30%, transparent); }
+.admin-support-composer .primary-button { justify-self: end; min-height: 38px; display: inline-flex; align-items: center; gap: 7px; padding: 0 16px; color: var(--rajawali-on-accent); background: var(--rajawali-accent); border: 0; border-radius: 9px; font-weight: 800; }
 
-.admin-shell.theme-light .admin-support-message.customer { background: #EAF2FF; color: var(--hm-forest); }
-.admin-shell.theme-light .admin-support-message.customer p { color: var(--hm-forest); }
-.admin-shell.theme-light .admin-support-message.customer small { color: var(--hm-evergreen); }
-.admin-shell.theme-light .admin-support-heading .secondary-button { color: var(--hm-evergreen); border-color: color-mix(in srgb, var(--hm-evergreen) 35%, transparent); }
-.admin-shell.theme-light .admin-support-list > button > svg { color: var(--hm-evergreen); }
-.admin-shell.theme-light .admin-support-message time { color: color-mix(in srgb, var(--hm-forest) 68%, transparent); }
-.admin-shell .admin-support-message.staff time { color: var(--hm-on-accent); }
+.admin-shell.theme-light .admin-support-message.customer { background: #EAF2FF; color: var(--rajawali-forest); }
+.admin-shell.theme-light .admin-support-message.customer p { color: var(--rajawali-forest); }
+.admin-shell.theme-light .admin-support-message.customer small { color: var(--rajawali-evergreen); }
+.admin-shell.theme-light .admin-support-heading .secondary-button { color: var(--rajawali-evergreen); border-color: color-mix(in srgb, var(--rajawali-evergreen) 35%, transparent); }
+.admin-shell.theme-light .admin-support-list > button > svg { color: var(--rajawali-evergreen); }
+.admin-shell.theme-light .admin-support-message time { color: color-mix(in srgb, var(--rajawali-forest) 68%, transparent); }
+.admin-shell .admin-support-message.staff time { color: var(--rajawali-on-accent); }
 .admin-shell.theme-light .admin-support-thread { background: #fff; }
-.admin-shell.theme-light .admin-support-composer textarea { color: var(--hm-forest); color-scheme: light; background: #fff; }
+.admin-shell.theme-light .admin-support-composer textarea { color: var(--rajawali-forest); color-scheme: light; background: #fff; }
 
 @media (max-width: 760px) {
   .admin-support-layout { grid-template-columns: 1fr; }
@@ -1531,16 +1531,16 @@ section[id^="admin-"] { scroll-margin-top: 24px; }
 .admin-login-card > .brand-mark { width: 250px; height: 84px; background: transparent; }
 .app-startup-header img { width: 230px; height: auto; }
 .account-trigger-avatar { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; margin-right: 8px; vertical-align: -8px; }
-.account-trigger-initial { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--hm-accent); color: #FFFFFF; font-weight: 800; font-size: 12px; margin-right: 8px; vertical-align: -8px; }
+.account-trigger-initial { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--rajawali-accent); color: #FFFFFF; font-weight: 800; font-size: 12px; margin-right: 8px; vertical-align: -8px; }
 .admin-header-profile { display: inline-flex; align-items: center; gap: 8px; background: transparent; border: 0; color: inherit; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; padding: 4px 6px; border-radius: 999px; }
 .admin-header-profile img, .admin-header-profile > span:first-child { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; }
-.admin-header-profile > span:first-child { display: inline-flex; align-items: center; justify-content: center; background: var(--hm-accent); color: #FFFFFF; font-weight: 800; }
+.admin-header-profile > span:first-child { display: inline-flex; align-items: center; justify-content: center; background: var(--rajawali-accent); color: #FFFFFF; font-weight: 800; }
 .admin-header-profile > span:last-child { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .finance-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .finance-breakdown { display: grid; gap: 6px; margin: 14px 0; }
 .finance-breakdown-row { display: grid; grid-template-columns: 150px 1fr 120px; align-items: center; gap: 10px; font-size: 12px; }
-.finance-breakdown-row i { display: block; height: 8px; border-radius: 999px; background: var(--hm-evergreen); overflow: hidden; }
-.finance-breakdown-row i b { display: block; height: 100%; background: var(--hm-blue); border-radius: 999px; }
+.finance-breakdown-row i { display: block; height: 8px; border-radius: 999px; background: var(--rajawali-evergreen); overflow: hidden; }
+.finance-breakdown-row i b { display: block; height: 100%; background: var(--rajawali-blue); border-radius: 999px; }
 .finance-breakdown-row em { font-style: normal; text-align: right; font-weight: 700; }
 .invoice-print-logo { height: 54px; width: auto; display: block; }
 .invoice-print-brand { display: flex; align-items: center; gap: 14px; }
@@ -1569,42 +1569,42 @@ section[id^="admin-"] { scroll-margin-top: 24px; }
    blue-secondary #258BFF / deep blue #0B3D91 / red #E00027 / muted #A3A3A3 /
    border #292929. Blue = primary interactive accent; red = secondary brand /
    selected highlight. Green remains ONLY for functional success states
-   (--hm-success, WhatsApp brand button). */
+   (--rajawali-success, WhatsApp brand button). */
 @media screen {
   .app .primary-button, .app .header-cta,
   .admin-shell .primary-button, .admin-login-card .primary-button {
-    background: var(--hm-blue);
-    border: 1px solid var(--hm-blue-deep);
+    background: var(--rajawali-blue);
+    border: 1px solid var(--rajawali-blue-deep);
     box-shadow: 0 10px 30px rgba(22,119,255,.22);
   }
   .app .primary-button:hover, .app .header-cta:hover,
   .admin-shell .primary-button:hover, .admin-login-card .primary-button:hover {
-    background: var(--hm-blue-secondary);
-    border-color: var(--hm-blue-deep);
+    background: var(--rajawali-blue-secondary);
+    border-color: var(--rajawali-blue-deep);
   }
   .app button:focus-visible, .app a:focus-visible,
   .app input:focus-visible, .app select:focus-visible, .app textarea:focus-visible,
   .admin-shell button:focus-visible, .admin-shell a:focus-visible,
   .admin-shell input:focus-visible, .admin-shell select:focus-visible,
-  .admin-shell textarea:focus-visible { outline-color: var(--hm-blue); }
+  .admin-shell textarea:focus-visible { outline-color: var(--rajawali-blue); }
 
   /* Admin brand: logo on top, small OPERASIONAL BENGKEL tagline below */
   .admin-brand { flex-direction: column; align-items: flex-start; gap: 5px; }
   .brand-tagline {
     display: block; font-size: 9px; font-weight: 800;
-    letter-spacing: 2.4px; line-height: 1.2; color: var(--hm-blue-secondary);
+    letter-spacing: 2.4px; line-height: 1.2; color: var(--rajawali-blue-secondary);
   }
-  .theme-light .brand-tagline { color: var(--hm-blue-deep); }
+  .theme-light .brand-tagline { color: var(--rajawali-blue-deep); }
   .admin-login-card .brand-tagline { margin: 4px 0 12px; }
 
   /* Modern chat bubbles: staff = blue (right), customer = dark surface (left) */
   .admin-support-message { border-radius: 14px; border-color: #292929; }
   .admin-support-message.customer { background: #1C1C1C; }
-  .admin-support-message.customer small { color: var(--hm-blue-secondary); }
-  .admin-support-message.staff { background: var(--hm-blue); border-color: transparent; }
+  .admin-support-message.customer small { color: var(--rajawali-blue-secondary); }
+  .admin-support-message.staff { background: var(--rajawali-blue); border-color: transparent; }
   .admin-shell.theme-light .admin-support-message.customer { background: #EAF2FF; }
-  .admin-shell.theme-light .admin-support-message.customer small { color: var(--hm-blue-deep); }
+  .admin-shell.theme-light .admin-support-message.customer small { color: var(--rajawali-blue-deep); }
   .admin-shell.theme-light .admin-support-message.customer p { color: #141414; }
-  .admin-shell.theme-light .admin-support-message.staff { background: var(--hm-blue); color: #FFFFFF; }
+  .admin-shell.theme-light .admin-support-message.staff { background: var(--rajawali-blue); color: #FFFFFF; }
   .admin-shell.theme-light .admin-support-message.staff p { color: #FFFFFF; }
 }

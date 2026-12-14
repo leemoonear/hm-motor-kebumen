@@ -220,7 +220,7 @@ on Android), softer alpha. Original artwork untouched.
   the current pages.dev host (site_url unchanged until DNS is live).
 - Web production deployed to Cloudflare Pages `master` (canonical kept on
   pages.dev until the new domain resolves) and verified HTTP 200 on `/`,
-  `/app`, `/admin` at https://hm-motor-kebumen-app-3hh.pages.dev.
+  `/app`, `/admin` at https://rajawali-motor-app.pages.dev.
   Staging preview: https://staging.hm-motor-kebumen-app-3hh.pages.dev.
 - Domain `newrajawalimotor.id`: not yet registered (no Cloudflare zone,
   DNS empty, no Pages custom domains). Remaining manual step: register the
@@ -234,3 +234,23 @@ on Android), softer alpha. Original artwork untouched.
   were removed from `supabase/config.toml` and the Auth config re-pushed;
   local `VITE_PUBLIC_SITE_URL` restored to the pages.dev URL. Production
   canonical/OG already pointed at pages.dev, so no redeploy was needed.
+
+- Rename completion (user request "rajawalimotor semua, yang lama hapus"):
+  Android package `com.hmmotor.*` → `com.rajawalimotor.*` (namespace,
+  applicationIds, OAuth scheme, Kotlin package/directory, class/file names
+  `Hm*` → `Rajawali*`, SharedPrefs key); web storage/history keys and CSS
+  tokens `--hm-*` → `--rajawali-*`/`rajawalimotor-*`; Capacitor appId;
+  `package.json` name → `rajawali-motor`. Verified: web build, Android
+  assemble (both flavors) + unit tests pass. Migration
+  `20261215130000_rajawali_identifier_rename.sql` applied (vault secrets
+  renamed `hm_*` → `rajawali_*`, AI functions recreated; JSON contracts
+  unchanged). New Cloudflare Pages project `rajawali-motor-app` is now
+  production at https://rajawali-motor-app.pages.dev (all routes 200,
+  canonical switched, Auth `site_url`/redirects re-pushed); the old
+  `hm-motor-kebumen-app` project was deleted. Old HM-named APK/ZIP files
+  in repo root, Documents and Documents/MY deleted; fresh debug APKs
+  copied as `NEW-RAJAWALI-MOTOR-{CUSTOMER,ADMIN}-debug.apk`.
+  Manual remainder: a Google Android OAuth client for the new package
+  `com.rajawalimotor.app` (original SHA-1s) is required for native Google
+  sign-in; email/password auth is unaffected. Historical migration files
+  and git history retain the old identifiers by design.

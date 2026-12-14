@@ -147,12 +147,12 @@ const currentYear = new Date().getFullYear()
 type PublicOverlay = 'booking' | 'status' | 'account' | 'service'
 
 function getPublicOverlayFromHistory(): PublicOverlay | null {
-  const overlay: unknown = window.history.state?.hmOverlay
+  const overlay: unknown = window.history.state?.rajawaliOverlay
   return overlay === 'booking' || overlay === 'status' || overlay === 'account' || overlay === 'service' ? overlay : null
 }
 
 function getServiceFromHistory(): string {
-  const id: unknown = window.history.state?.hmService
+  const id: unknown = window.history.state?.rajawaliService
   return typeof id === 'string' && findService(id) ? id : ''
 }
 
@@ -316,7 +316,7 @@ function App() {
       setAccountOpen(false)
       setMenuOpen(false)
       setServiceDetailId('')
-      if (window.history.state?.hmOverlay) {
+      if (window.history.state?.rajawaliOverlay) {
         window.history.replaceState({}, '', window.location.href)
       }
     }
@@ -331,12 +331,12 @@ function App() {
               : serviceDetailId
                 ? 'service'
                 : null
-        if (activeOverlay && window.history.state?.hmOverlay !== activeOverlay) {
+        if (activeOverlay && window.history.state?.rajawaliOverlay !== activeOverlay) {
           window.history.pushState(
             {
               ...window.history.state,
-              hmOverlay: activeOverlay,
-              ...(activeOverlay === 'service' ? { hmService: serviceDetailId } : {}),
+              rajawaliOverlay: activeOverlay,
+              ...(activeOverlay === 'service' ? { rajawaliService: serviceDetailId } : {}),
             },
             '',
             window.location.href
@@ -430,8 +430,8 @@ function App() {
   }, [customerId])
 
   const openBooking = () => {
-    if (!window.history.state?.hmOverlay) {
-      window.history.pushState({ ...window.history.state, hmOverlay: 'booking' }, '')
+    if (!window.history.state?.rajawaliOverlay) {
+      window.history.pushState({ ...window.history.state, rajawaliOverlay: 'booking' }, '')
     }
     setBookingOpen(true)
     setSubmitted(null)
@@ -446,12 +446,12 @@ function App() {
     setStatusOpen(false)
     setAccountOpen(false)
     setMenuOpen(false)
-    window.history.pushState({ ...window.history.state, hmOverlay: 'service', hmService: serviceId }, '')
+    window.history.pushState({ ...window.history.state, rajawaliOverlay: 'service', rajawaliService: serviceId }, '')
   }
 
   const closeServiceDetail = () => {
     setServiceDetailId('')
-    if (window.history.state?.hmOverlay === 'service') {
+    if (window.history.state?.rajawaliOverlay === 'service') {
       window.history.replaceState({}, '', window.location.href)
     }
     serviceDetailReturnFocusRef.current?.focus()
@@ -468,7 +468,7 @@ function App() {
     setMenuOpen(false)
     setBookingOpen(true)
     window.history.replaceState({}, '', window.location.href)
-    window.history.pushState({ hmOverlay: 'booking' }, '')
+    window.history.pushState({ rajawaliOverlay: 'booking' }, '')
     setToast(`Layanan ${service.title} dipilih`)
   }
 
@@ -482,7 +482,7 @@ function App() {
     ids.forEach((id) => url.searchParams.append('layanan', id))
     consumedLayananSearch.current = url.search
     // Preserve history.state so toggling a service inside the booking modal
-    // does not wipe the hmOverlay marker for that modal.
+    // does not wipe the rajawaliOverlay marker for that modal.
     window.history.replaceState(window.history.state, '', url)
   }
 
@@ -868,7 +868,7 @@ function App() {
           <button onClick={() => scrollTo('layanan')}>Layanan</button>
           <button onClick={() => scrollTo('tentang')}>Tentang</button>
           <button onClick={() => {
-            window.history.pushState({ ...window.history.state, hmOverlay: 'status' }, '')
+            window.history.pushState({ ...window.history.state, rajawaliOverlay: 'status' }, '')
             setStatusOpen(true)
           }}>Cek Booking</button>
           <button onClick={() => scrollTo('kontak')}>Kontak</button>
@@ -877,7 +877,7 @@ function App() {
           <Sun size={18} />
         </button>
         <button className="account-trigger" onClick={() => {
-          window.history.pushState({ ...window.history.state, hmOverlay: 'account' }, '')
+          window.history.pushState({ ...window.history.state, rajawaliOverlay: 'account' }, '')
           setAccountOpen(true)
           setAccountError('')
           setAccountNotice('')
@@ -1214,12 +1214,12 @@ function App() {
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
           if (event.target !== event.currentTarget) return
           setBookingOpen(false)
-          if (window.history.state?.hmOverlay) window.history.replaceState({}, '', window.location.href)
+          if (window.history.state?.rajawaliOverlay) window.history.replaceState({}, '', window.location.href)
         }}>
           <div className="booking-modal" role="dialog" aria-modal="true" aria-label="Form booking servis">
             <button className="modal-close" onClick={() => {
               setBookingOpen(false)
-              if (window.history.state?.hmOverlay) window.history.replaceState({}, '', window.location.href)
+              if (window.history.state?.rajawaliOverlay) window.history.replaceState({}, '', window.location.href)
             }} aria-label="Tutup"><X /></button>
             {!submitted ? (
               <>
@@ -1283,7 +1283,7 @@ function App() {
                 <button className="primary-button" onClick={() => copyMessage(submitted)}><MessageCircle size={18} /> Konfirmasi via WhatsApp</button>
                 <button className="text-button success-close" onClick={() => {
                   setBookingOpen(false)
-                  if (window.history.state?.hmOverlay) window.history.replaceState({}, '', window.location.href)
+                  if (window.history.state?.rajawaliOverlay) window.history.replaceState({}, '', window.location.href)
                 }}>Selesai</button>
               </div>
             )}
@@ -1295,12 +1295,12 @@ function App() {
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
           if (event.target !== event.currentTarget) return
           setStatusOpen(false)
-          if (window.history.state?.hmOverlay) window.history.replaceState({}, '', window.location.href)
+          if (window.history.state?.rajawaliOverlay) window.history.replaceState({}, '', window.location.href)
         }}>
           <div className="status-modal" role="dialog" aria-modal="true" aria-label="Cek status booking">
             <button className="modal-close" onClick={() => {
               setStatusOpen(false)
-              if (window.history.state?.hmOverlay) window.history.replaceState({}, '', window.location.href)
+              if (window.history.state?.rajawaliOverlay) window.history.replaceState({}, '', window.location.href)
             }} aria-label="Tutup"><X /></button>
             <div className="section-label">Status servis</div>
             <h2>Cek booking Anda.</h2>
@@ -1328,12 +1328,12 @@ function App() {
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
           if (event.target !== event.currentTarget) return
           setAccountOpen(false)
-          if (window.history.state?.hmOverlay) window.history.replaceState({}, '', window.location.href)
+          if (window.history.state?.rajawaliOverlay) window.history.replaceState({}, '', window.location.href)
         }}>
           <div className="account-modal" role="dialog" aria-modal="true" aria-label="Portal pelanggan NEW RAJAWALI MOTOR">
             <button className="modal-close" onClick={() => {
               setAccountOpen(false)
-              if (window.history.state?.hmOverlay) window.history.replaceState({}, '', window.location.href)
+              if (window.history.state?.rajawaliOverlay) window.history.replaceState({}, '', window.location.href)
             }} aria-label="Tutup"><X /></button>
             {customerEmail ? (
               <>

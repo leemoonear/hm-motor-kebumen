@@ -5,7 +5,7 @@ import { fileURLToPath, URL } from 'node:url'
 //https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const publicSiteUrl = (env.VITE_PUBLIC_SITE_URL || process.env.VITE_PUBLIC_SITE_URL || 'https://hm-motor-kebumen-app-3hh.pages.dev').replace(/\/$/, '')
+  const publicSiteUrl = (env.VITE_PUBLIC_SITE_URL || process.env.VITE_PUBLIC_SITE_URL || 'https://rajawali-motor-app.pages.dev').replace(/\/$/, '')
   return {
   plugins: [
     react(),

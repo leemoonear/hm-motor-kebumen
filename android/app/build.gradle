@@ -29,10 +29,10 @@ def buildConfigString = { String value ->
 }
 
 android {
-    namespace = "com.hmmotor.app"
+    namespace = "com.rajawalimotor.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.hmmotor.app"
+        applicationId "com.rajawalimotor.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 4
@@ -47,15 +47,15 @@ android {
     productFlavors {
         customer {
             dimension "application"
-            applicationId "com.hmmotor.app"
+            applicationId "com.rajawalimotor.app"
             buildConfigField "String", "APP_KIND", '"customer"'
-            buildConfigField "String", "OAUTH_SCHEME", '"com.hmmotor.app"'
+            buildConfigField "String", "OAUTH_SCHEME", '"com.rajawalimotor.app"'
         }
         admin {
             dimension "application"
-            applicationId "com.hmmotor.admin"
+            applicationId "com.rajawalimotor.admin"
             buildConfigField "String", "APP_KIND", '"admin"'
-            buildConfigField "String", "OAUTH_SCHEME", '"com.hmmotor.admin"'
+            buildConfigField "String", "OAUTH_SCHEME", '"com.rajawalimotor.admin"'
         }
     }
 

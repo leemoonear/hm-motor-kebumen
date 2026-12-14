@@ -153,8 +153,8 @@ type ChatTurn = { role: 'user' | 'assistant'; content: string; source?: 'ai' | '
 
 const chatTimestamp = () => new Date().getTime()
 
-const nativeOAuthRedirect = 'com.hmmotor.app://auth'
-const customerScreenStorageKey = 'hm-customer-screen'
+const nativeOAuthRedirect = 'com.rajawalimotor.app://auth'
+const customerScreenStorageKey = 'rajawalimotor-customer-screen'
 const paymentProofDatabase = 'rajawali-motor-payment-drafts'
 const paymentProofStore = 'files'
 
@@ -163,12 +163,12 @@ function isCustomerScreen(value: unknown): value is Screen {
 }
 
 function getInitialServiceDetail(): string {
-  const historyService: unknown = window.history.state?.hmService
+  const historyService: unknown = window.history.state?.rajawaliService
   if (typeof historyService === 'string' && findService(historyService)) return historyService
   const stored = readStoredCustomerScreen('session')
   if (stored === 'service') {
     try {
-      const id = window.sessionStorage.getItem('hm-customer-service')
+      const id = window.sessionStorage.getItem('rajawalimotor-customer-service')
       if (findService(id)) return id as string
     } catch {
       /* ignore */
@@ -200,7 +200,7 @@ function persistCustomerScreen(screen: Screen): void {
 }
 
 function getInitialCustomerScreen(): Screen {
-  const historyScreen: unknown = window.history.state?.hmScreen
+  const historyScreen: unknown = window.history.state?.rajawaliScreen
   if (isCustomerScreen(historyScreen)) {
     if (historyScreen === 'service') return getInitialServiceDetail() ? 'service' : 'home'
     return historyScreen
@@ -368,8 +368,8 @@ function MobileApp() {
     }
     filePickerActive.current = false
   }, [])
-  const [theme, setTheme] = useState(() => readThemePreference('hm-customer-theme'))
-  const [language, setLanguage] = useState(() => readLanguagePreference('hm-customer-language'))
+  const [theme, setTheme] = useState(() => readThemePreference('rajawalimotor-customer-theme'))
+  const [language, setLanguage] = useState(() => readLanguagePreference('rajawalimotor-customer-language'))
   const t = (text: string) => translateUi(text, language)
   const locale = language === 'en' ? 'en-US' : 'id-ID'
   const [session, setSession] = useState<Session | null>(null)
@@ -435,11 +435,11 @@ function MobileApp() {
   })
 
   useEffect(() => {
-    saveThemePreference('hm-customer-theme', theme)
+    saveThemePreference('rajawalimotor-customer-theme', theme)
   }, [theme])
 
   useEffect(() => {
-    saveLanguagePreference('hm-customer-language', language)
+    saveLanguagePreference('rajawalimotor-customer-language', language)
     document.documentElement.lang = language
   }, [language])
 
@@ -981,10 +981,10 @@ function MobileApp() {
     }
     if (nextScreen !== 'service') {
       setServiceDetailId('')
-      try { window.sessionStorage.removeItem('hm-customer-service') } catch { /* ignore */ }
+      try { window.sessionStorage.removeItem('rajawalimotor-customer-service') } catch { /* ignore */ }
     }
     if (screen !== nextScreen) {
-      window.history.pushState({ ...window.history.state, hmScreen: nextScreen }, '', `#${nextScreen}`)
+      window.history.pushState({ ...window.history.state, rajawaliScreen: nextScreen }, '', `#${nextScreen}`)
     }
     persistCustomerScreen(nextScreen)
     setScreen(nextScreen)
@@ -993,10 +993,10 @@ function MobileApp() {
   const openServiceDetail = (serviceId: string) => {
     if (!findService(serviceId)) return
     setServiceDetailId(serviceId)
-    try { window.sessionStorage.setItem('hm-customer-service', serviceId) } catch { /* ignore */ }
+    try { window.sessionStorage.setItem('rajawalimotor-customer-service', serviceId) } catch { /* ignore */ }
     setSubmitted(null)
-    if (screen !== 'service' || window.history.state?.hmService !== serviceId) {
-      window.history.pushState({ ...window.history.state, hmScreen: 'service', hmService: serviceId }, '', '#service')
+    if (screen !== 'service' || window.history.state?.rajawaliService !== serviceId) {
+      window.history.pushState({ ...window.history.state, rajawaliScreen: 'service', rajawaliService: serviceId }, '', '#service')
     }
     persistCustomerScreen('service')
     setScreen('service')
@@ -1008,32 +1008,32 @@ function MobileApp() {
       service: current.service.includes(service.title) ? current.service : [...current.service, service.title],
     }))
     setServiceDetailId('')
-    try { window.sessionStorage.removeItem('hm-customer-service') } catch { /* ignore */ }
+    try { window.sessionStorage.removeItem('rajawalimotor-customer-service') } catch { /* ignore */ }
     setSubmitted(null)
     setBookingStep(0)
-    window.history.pushState({ ...window.history.state, hmScreen: 'booking' }, '', '#booking')
+    window.history.pushState({ ...window.history.state, rajawaliScreen: 'booking' }, '', '#booking')
     persistCustomerScreen('booking')
     setScreen('booking')
   }
 
   useEffect(() => {
-    if (!isCustomerScreen(window.history.state?.hmScreen)) {
-      window.history.replaceState({ ...window.history.state, hmScreen: screen }, '', `#${screen}`)
+    if (!isCustomerScreen(window.history.state?.rajawaliScreen)) {
+      window.history.replaceState({ ...window.history.state, rajawaliScreen: screen }, '', `#${screen}`)
     }
     persistCustomerScreen(screen)
     const handlePopState = (event: PopStateEvent) => {
       if (filePickerActive.current) {
-        if (event.state?.hmScreen !== screen) {
-          window.history.pushState({ ...window.history.state, hmScreen: screen }, '', `#${screen}`)
+        if (event.state?.rajawaliScreen !== screen) {
+          window.history.pushState({ ...window.history.state, rajawaliScreen: screen }, '', `#${screen}`)
         }
         cancelFilePickerGuard()
         return
       }
 
-      const nextScreen: unknown = event.state?.hmScreen
+      const nextScreen: unknown = event.state?.rajawaliScreen
       if (isCustomerScreen(nextScreen)) {
         if (nextScreen === 'service') {
-          const nextService: unknown = event.state?.hmService
+          const nextService: unknown = event.state?.rajawaliService
           if (typeof nextService !== 'string' || !findService(nextService)) {
             persistCustomerScreen('home')
             setScreen('home')
@@ -1041,10 +1041,10 @@ function MobileApp() {
             return
           }
           setServiceDetailId(nextService)
-          try { window.sessionStorage.setItem('hm-customer-service', nextService) } catch { /* ignore */ }
+          try { window.sessionStorage.setItem('rajawalimotor-customer-service', nextService) } catch { /* ignore */ }
         } else {
           setServiceDetailId('')
-          try { window.sessionStorage.removeItem('hm-customer-service') } catch { /* ignore */ }
+          try { window.sessionStorage.removeItem('rajawalimotor-customer-service') } catch { /* ignore */ }
         }
         persistCustomerScreen(nextScreen)
         setScreen(nextScreen)
@@ -1512,20 +1512,20 @@ function MobileApp() {
                     >
                       <svg viewBox="0 0 360 190" role="img" aria-hidden="true">
                         <defs>
-                          <linearGradient id="hm-car-paint" x1="0" y1="0" x2="1" y2="1">
+                          <linearGradient id="rajawali-car-paint" x1="0" y1="0" x2="1" y2="1">
                             <stop offset="0" stopColor="#FFFFFF" />
                             <stop offset=".48" stopColor="#2E7CD6" />
                             <stop offset="1" stopColor="#E00027" />
                           </linearGradient>
-                          <linearGradient id="hm-car-glass" x1="0" y1="0" x2="1" y2="1">
+                          <linearGradient id="rajawali-car-glass" x1="0" y1="0" x2="1" y2="1">
                             <stop offset="0" stopColor="#45515a" />
                             <stop offset="1" stopColor="#192129" />
                           </linearGradient>
                         </defs>
                         <ellipse cx="184" cy="158" rx="137" ry="12" fill="#258BFF" opacity=".24" />
-                        <path d="M26 133 34 106q4-14 29-19l44-8 29-33q10-11 27-11h49q21 1 39 22l20 24 37 8q18 5 22 23l-2 22-29 3h-21a30 30 0 0 0-58 0h-66a30 30 0 0 0-58 0l-31-2z" fill="url(#hm-car-paint)" stroke="#FFFFFF" strokeWidth="2" strokeLinejoin="round" />
-                        <path d="m117 77 25-29q7-8 21-8h23v37z" fill="url(#hm-car-glass)" stroke="#a8b1b8" strokeWidth="1.5" />
-                        <path d="M194 40h17q16 1 31 18l16 19h-64z" fill="url(#hm-car-glass)" stroke="#a8b1b8" strokeWidth="1.5" />
+                        <path d="M26 133 34 106q4-14 29-19l44-8 29-33q10-11 27-11h49q21 1 39 22l20 24 37 8q18 5 22 23l-2 22-29 3h-21a30 30 0 0 0-58 0h-66a30 30 0 0 0-58 0l-31-2z" fill="url(#rajawali-car-paint)" stroke="#FFFFFF" strokeWidth="2" strokeLinejoin="round" />
+                        <path d="m117 77 25-29q7-8 21-8h23v37z" fill="url(#rajawali-car-glass)" stroke="#a8b1b8" strokeWidth="1.5" />
+                        <path d="M194 40h17q16 1 31 18l16 19h-64z" fill="url(#rajawali-car-glass)" stroke="#a8b1b8" strokeWidth="1.5" />
                         <path d="M185 42v38M113 84h144M198 85v42" fill="none" stroke="#E5E5E5" strokeOpacity=".72" strokeWidth="1.5" />
                         <path d="m34 103 20-2M311 105l14 5" fill="none" stroke="#FFFFFF" strokeLinecap="round" strokeWidth="4" />
                         <motion.g
@@ -2380,7 +2380,7 @@ function PaymentProofForm({
   const draftKey = `invoice:${invoiceId}`
   const [amount, setAmount] = useState(() => {
     try {
-      const saved = JSON.parse(sessionStorage.getItem(`hm-proof-fields-${invoiceId}`) || 'null') as { amount?: string } | null
+      const saved = JSON.parse(sessionStorage.getItem(`rajawalimotor-proof-fields-${invoiceId}`) || 'null') as { amount?: string } | null
       return saved?.amount ?? String(Math.round(outstanding))
     } catch {
       return String(Math.round(outstanding))
@@ -2388,7 +2388,7 @@ function PaymentProofForm({
   })
   const [transactionAt, setTransactionAt] = useState(() => {
     try {
-      const saved = JSON.parse(sessionStorage.getItem(`hm-proof-fields-${invoiceId}`) || 'null') as { transactionAt?: string } | null
+      const saved = JSON.parse(sessionStorage.getItem(`rajawalimotor-proof-fields-${invoiceId}`) || 'null') as { transactionAt?: string } | null
       if (saved?.transactionAt) return saved.transactionAt
     } catch {
       return new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
@@ -2398,7 +2398,7 @@ function PaymentProofForm({
   })
   const [note, setNote] = useState(() => {
     try {
-      const saved = JSON.parse(sessionStorage.getItem(`hm-proof-fields-${invoiceId}`) || 'null') as { note?: string } | null
+      const saved = JSON.parse(sessionStorage.getItem(`rajawalimotor-proof-fields-${invoiceId}`) || 'null') as { note?: string } | null
       return saved?.note ?? ''
     } catch {
       return ''
@@ -2415,7 +2415,7 @@ function PaymentProofForm({
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(`hm-proof-fields-${invoiceId}`, JSON.stringify({ amount, transactionAt, note }))
+      sessionStorage.setItem(`rajawalimotor-proof-fields-${invoiceId}`, JSON.stringify({ amount, transactionAt, note }))
     } catch (error) {
       console.error('Payment form draft could not be saved.', error)
     }
@@ -2442,7 +2442,7 @@ function PaymentProofForm({
     if (file && await onSubmit(amount, transactionAt, file, note)) {
       try {
         await removePaymentProofDraft(draftKey)
-        sessionStorage.removeItem(`hm-proof-fields-${invoiceId}`)
+        sessionStorage.removeItem(`rajawalimotor-proof-fields-${invoiceId}`)
         setFile(null)
         setNote('')
         setPreviewUrl('')
