@@ -203,7 +203,7 @@ const defaultAiAgentSettings: AiAgentSettings = {
   enabled: false,
   model: 'gpt-4o-mini',
   endpoint: 'https://api.openai.com/v1/chat/completions',
-  systemPrompt: 'Kamu adalah asisten layanan pelanggan HM MOTOR. Jawab dalam Bahasa Indonesia dengan ramah dan singkat. Bantu pertanyaan umum tentang servis, booking, pembayaran, dan penggunaan aplikasi. Jangan mengarang harga, jam operasional, ketersediaan slot, status kendaraan, atau data transaksi; arahkan pelanggan menghubungi admin melalui WhatsApp untuk informasi spesifik. Jangan meminta kata sandi, OTP, nomor kartu, atau data sensitif. Kamu tidak memiliki akses atau izin untuk mengubah data booking, pembayaran, atau operasional.',
+  systemPrompt: 'Kamu adalah asisten layanan pelanggan NEW RAJAWALI MOTOR. Jawab dalam Bahasa Indonesia dengan ramah dan singkat. Bantu pertanyaan umum tentang servis, booking, pembayaran, dan penggunaan aplikasi. Jangan mengarang harga, jam operasional, ketersediaan slot, status kendaraan, atau data transaksi; arahkan pelanggan menghubungi admin melalui WhatsApp untuk informasi spesifik. Jangan meminta kata sandi, OTP, nomor kartu, atau data sensitif. Kamu tidak memiliki akses atau izin untuk mengubah data booking, pembayaran, atau operasional.',
   temperature: 0.3,
   telegramEnabled: false,
   telegramAdminBindings: {},
@@ -2324,9 +2324,9 @@ function AdminApp() {
     <div className={`admin-shell theme-${theme}`}>
       {!isLoading && session && staffRole && (
         <aside className="admin-sidebar">
-          <a className="brand admin-brand" href="/" aria-label="HM MOTOR beranda">
-            <span className="brand-mark"><img src="/favicon.svg" alt="" /></span>
-            <span className="brand-lockup"><span className="brand-name"><strong>HM</strong><b>MOTOR</b></span><small>AUTOMOTIVE CARE</small></span>
+          <a className="brand admin-brand" href="/" aria-label="NEW RAJAWALI MOTOR beranda">
+            <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+            <span className="brand-lockup"><span className="brand-name"><strong>NEW RAJAWALI</strong><b>MOTOR</b></span><small>AUTOMOTIVE WORKSHOP</small></span>
           </a>
           <nav className="admin-nav" aria-label={language === 'en' ? 'Admin navigation' : 'Navigasi admin'}>
             <button className={activeAdminSection === 'overview' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('overview'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><CircleGauge size={18} /> {t('Overview')}</button>
@@ -2356,7 +2356,7 @@ function AdminApp() {
         ) : !session ? (
           <section className="admin-login">
             <div className="admin-login-card">
-              <span className="brand-mark"><img src="/favicon.svg" alt="HM MOTOR" /></span>
+              <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
               <select
                 className="admin-language-select"
                 aria-label={t('Pilih bahasa')}
@@ -2367,7 +2367,7 @@ function AdminApp() {
                 <option value="en">EN</option>
               </select>
               <div className="section-label">Admin portal</div>
-              <h1>Masuk ke HM MOTOR</h1>
+              <h1>Masuk ke NEW RAJAWALI MOTOR</h1>
               <p>Gunakan akun staf yang sudah diberi akses admin.</p>
               <form onSubmit={adminLogin}>
                 <label>Email<input type="email" autoComplete="username" value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} required placeholder="admin@hmmotor.com" /></label>
@@ -2384,7 +2384,7 @@ function AdminApp() {
         ) : !staffRole ? (
           <section className="admin-login">
             <div className="admin-login-card">
-              <span className="brand-mark"><img src="/favicon.svg" alt="HM MOTOR" /></span>
+              <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
               <div className="section-label">{t('Akses admin')}</div>
               <h1>{t('Akun staf diperlukan')}</h1>
               <p>{adminError || t('Akun ini tidak memiliki akses ke dashboard admin.')}</p>
@@ -2570,7 +2570,7 @@ function AdminApp() {
                   )}
                   {financePrint && (
                     <section className="finance-print-view" aria-label="Laporan keuangan untuk dicetak">
-                      <h1>HM MOTOR · LAPORAN KEUANGAN</h1>
+                      <h1>NEW RAJAWALI MOTOR · LAPORAN KEUANGAN</h1>
                       <p>Periode {formatReportDate(dailyReportRange.start, locale)} – {formatReportDate(dailyReportRange.end, locale)} · Zona waktu Asia/Jakarta</p>
                       <div className="finance-print-summary">
                         <div><span>Pemasukan tercatat</span><strong>{money(dailyReportTotals.income)}</strong></div>
@@ -2969,7 +2969,7 @@ function AdminApp() {
                     </label>
                   </div>
                   <label>Lampiran gambar atau PDF (opsional)
-                    <input name="proposalAttachment" type="file" accept="image/jpeg,image/png,application/pdf" />
+                    <input name="proposalAttachment" type="file" accept="image/jpeg,image/png,application/pdf" onClick={startAdminFilePicker} onChange={releaseAdminFilePicker} />
                   </label>
                   <button type="submit" disabled={proposalFormBusy || adminBookings.every((booking) => !booking.customer_id)}>
                     {proposalFormBusy ? 'Mengirim penawaran...' : 'Kirim penawaran ke customer'}
@@ -3135,7 +3135,7 @@ function AdminApp() {
                     {selectedPreviewBooking?.phone && (
                       <a
                         className="secondary-button"
-                        href={`https://wa.me/${selectedPreviewBooking.phone.replace(/\D/g, '').replace(/^0/, '62')}?text=${encodeURIComponent(`Invoice ${selectedPreview.invoice_number} HM MOTOR: total ${money(Number(selectedPreview.amount))}, status ${selectedPreview.payment_status}.`)}`}
+                        href={`https://wa.me/${selectedPreviewBooking.phone.replace(/\D/g, '').replace(/^0/, '62')}?text=${encodeURIComponent(`Invoice ${selectedPreview.invoice_number} NEW RAJAWALI MOTOR: total ${money(Number(selectedPreview.amount))}, status ${selectedPreview.payment_status}.`)}`}
                         target="_blank"
                         rel="noreferrer"
                       >
@@ -3147,7 +3147,7 @@ function AdminApp() {
                   </div>
                 </div>
                 <div className="invoice-print-content">
-                  <div className="invoice-print-brand"><strong>HM MOTOR</strong><span>INVOICE SERVIS</span></div>
+                  <div className="invoice-print-brand"><strong>NEW RAJAWALI MOTOR</strong><span>INVOICE SERVIS</span></div>
                   <div className="invoice-print-meta">
                     <div><span>Nomor invoice</span><strong>{selectedPreview.invoice_number}</strong></div>
                     <div><span>Tanggal terbit</span><strong>{new Date(selectedPreview.created_at).toLocaleDateString(locale)}</strong></div>
@@ -3185,7 +3185,7 @@ function AdminApp() {
                       </span>
                     ))}
                   </div>
-                  <p className="invoice-print-footer">Terima kasih telah mempercayakan perawatan kendaraan kepada HM MOTOR.</p>
+                  <p className="invoice-print-footer">Terima kasih telah mempercayakan perawatan kendaraan kepada NEW RAJAWALI MOTOR.</p>
                 </div>
               </section>
             )}

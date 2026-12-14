@@ -40,7 +40,7 @@ INSERT INTO public.bookings (
   id, name, phone, vehicle_type, brand, model, plate,
   service, complaint, date, time, customer_id
 ) VALUES (
-  'HM-2026-0123456789ABCDEF',
+  'RJW-2026-0123456789ABCDEF',
   'Lookup test',
   '+62 812-3456-7890',
   'Mobil',

@@ -186,7 +186,7 @@ function AdminSupportChat({ staffId, t, locale }: Props) {
                   const fromStaff = message.sender_id !== selected.customer_id
                   return (
                     <div className={`admin-support-message ${fromStaff ? 'staff' : 'customer'}`} key={message.id}>
-                      <small>{fromStaff ? t('Admin HM MOTOR') : `${t('Pelanggan')} · ${selected.customer_id.slice(0, 8)}`}</small>
+                      <small>{fromStaff ? t('Admin NEW RAJAWALI MOTOR') : `${t('Pelanggan')} · ${selected.customer_id.slice(0, 8)}`}</small>
                       <p>{message.body}</p>
                       <time dateTime={message.created_at}>{formatSupportTime(message.created_at, locale)}</time>
                     </div>

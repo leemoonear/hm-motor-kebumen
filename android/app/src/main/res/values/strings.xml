@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">HM MOTOR</string>
-    <string name="title_activity_main">HM MOTOR</string>
+    <string name="app_name">Rajawali Motor</string>
+    <string name="title_activity_main">Rajawali Motor</string>
     <string name="package_name">com.hmmotor.app</string>
     <string name="custom_url_scheme">com.hmmotor.app</string>
 </resources>

@@ -5,11 +5,11 @@ import { normalizeWhatsappNumber } from "../../../src/lib/payment-settings.ts"
 
 test("answers opening hours and normalizes accented greetings", () => {
   assert.match(replyToFaq("Jam operasional bengkel?"), /Senin–Sabtu/)
-  assert.match(replyToFaq("Pági"), /asisten HM MOTOR/)
+  assert.match(replyToFaq("Pági"), /asisten NEW RAJAWALI MOTOR/)
 })
 
 test("provides the workshop address", () => {
-  assert.match(replyToFaq("Di mana lokasi HM MOTOR?"), /Jl\. KH Ahmad Dahlan/)
+  assert.match(replyToFaq("Di mana lokasi NEW RAJAWALI MOTOR?"), /Jl\. Kusuma No\. 79/)
 })
 
 test("answers the published vehicle and booking FAQs", () => {
@@ -32,7 +32,7 @@ test("directs booking status questions to account history", () => {
 })
 
 test("responds helpfully to greetings and unsupported questions", () => {
-  assert.match(replyToFaq("Halo!"), /asisten HM MOTOR/)
+  assert.match(replyToFaq("Halo!"), /asisten NEW RAJAWALI MOTOR/)
   assert.match(replyToFaq("Pertanyaan lain"), /pertanyaan umum/)
 })
 

@@ -3,27 +3,27 @@
 :root {
   color-scheme: dark;
   font-family: 'DM Sans', sans-serif;
-  background: #061D18;
-  color: #F1F5EF;
+  background: #000000;
+  color: #FFFFFF;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --mobile-bg: #061D18;
-  --mobile-panel: #0E2B23;
-  --mobile-panel-soft: #143A30;
-  --mobile-border: rgba(255,255,255,.085);
-  --mobile-muted: #A8B8AF;
-  --mobile-dim: #7D958A;
-  --mobile-accent: #C5E1AD;
-  --mobile-accent-text: #C5E1AD;
-  --hm-danger: #FF9A8B;
-  --mobile-green: #C5E1AD;
-  --mobile-on-accent: #09251D;
+  --mobile-bg: #000000;
+  --mobile-panel: #141414;
+  --mobile-panel-soft: #1C1C1C;
+  --mobile-border: #292929;
+  --mobile-muted: #A3A3A3;
+  --mobile-dim: #737373;
+  --mobile-accent: #E00027;
+  --mobile-accent-text: #E00027;
+  --hm-danger: #FF6B6B;
+  --mobile-green: #E00027;
+  --mobile-on-accent: #FFFFFF;
 }
 
 * { box-sizing: border-box; }
 html, body, #root { min-height: 100%; margin: 0; }
-body { min-width: 320px; background: #090a0d; }
+body { min-width: 320px; background: #000000; }
 button, input, select, textarea { font: inherit; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .mobile-app button, .mobile-app a {
@@ -570,16 +570,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .mobile-app.theme-light { background-color: #efeee9; }
 }
 
-/* HM MOTOR Forest Premium — customer webapp + shared native-style components */
+/* NEW RAJAWALI MOTOR Forest Premium — customer webapp + shared native-style components */
 @media screen {
   :root {
     color-scheme: dark;
-    --hm-abyss: #061D18;
-    --hm-forest: #0B2A22;
-    --hm-evergreen: #143A30;
-    --hm-pale: #F1F5EF;
-    --hm-accent: #C5E1AD;
-    --hm-highlight: #D7EBC4;
+    --hm-abyss: #000000;
+    --hm-forest: #141414;
+    --hm-evergreen: #1C1C1C;
+    --hm-pale: #FFFFFF;
+    --hm-accent: #E00027;
+    --hm-highlight: #E00027;
+    --hm-on-accent: #FFFFFF;
+    --hm-text-muted: #A3A3A3;
+    --hm-danger: #FF6B6B;
     background: var(--hm-abyss);
     color: var(--hm-pale);
   }
@@ -603,13 +606,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     --mobile-dim: color-mix(in srgb, var(--hm-pale) 52%, transparent);
     --mobile-accent: var(--hm-accent);
     --mobile-accent-text: var(--hm-accent);
-    --hm-danger: #FF9A8B;
-    --mobile-on-accent: var(--hm-abyss);
+    --hm-danger: #FF6B6B;
+    --mobile-on-accent: #FFFFFF;
     --mobile-highlight: var(--hm-highlight);
     --mobile-green: var(--hm-accent);
   }
   .mobile-app::before { content: none; }
-  .mobile-app { background-image: radial-gradient(ellipse at 12% -8%, color-mix(in srgb, var(--hm-accent) 9%, transparent), transparent 34rem); }
+  .mobile-app { background-image: none; }
   .mobile-app .mobile-topbar { background: var(--hm-forest); }
   .mobile-app-content { background: transparent; }
 
@@ -617,7 +620,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     color-scheme: light;
     color: var(--hm-forest);
     background: var(--hm-pale);
-    background-image: radial-gradient(ellipse at 12% -8%, color-mix(in srgb, var(--hm-accent) 14%, transparent), transparent 34rem);
+    background-image: none;
     --mobile-bg: var(--hm-pale);
     --mobile-panel: color-mix(in srgb, var(--hm-pale) 72%, white);
     --mobile-panel-soft: var(--hm-pale);
@@ -625,10 +628,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     --mobile-muted: color-mix(in srgb, var(--hm-forest) 68%, transparent);
     --mobile-dim: color-mix(in srgb, var(--hm-forest) 54%, transparent);
     --mobile-accent: var(--hm-accent);
-    --mobile-accent-text: var(--hm-evergreen);
-    --hm-danger: #B3261E;
-    --mobile-on-accent: var(--hm-abyss);
-    --mobile-green: var(--hm-evergreen);
+    --mobile-accent-text: #C40023;
+    --hm-danger: #DC2626;
+    --mobile-on-accent: #FFFFFF;
+    --mobile-green: #C40023;
   }
   .mobile-app.theme-light,
   .mobile-app.theme-light .mobile-app-content,
@@ -1007,3 +1010,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .mobile-service-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .service-detail-section { padding: 18px; }
 }
+
+/* NEW RAJAWALI MOTOR adaptive brand logo */
+.brand-logo-dark { display: none; }
+.theme-light .brand-logo-dark { display: block; }
+.theme-light .brand-logo-light { display: none; }
+.mobile-brand-mark { background: transparent; box-shadow: none; }

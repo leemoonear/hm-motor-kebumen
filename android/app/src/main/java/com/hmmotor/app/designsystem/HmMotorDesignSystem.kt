@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,7 +33,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -64,55 +67,53 @@ private data class HmMotorPalette(
     val infoSurface: Color
 )
 
-private val HmAbyss = Color(0xFF061D18)
-private val HmForest = Color(0xFF0B2A22)
-private val HmEvergreen = Color(0xFF143A30)
-private val HmPale = Color(0xFFF1F5EF)
-private val HmAccent = Color(0xFFC5E1AD)
-private val HmHighlight = Color(0xFFD7EBC4)
-private val HmTextMuted = Color(0xFFA8B8AF)
-private val HmOnAccent = HmAbyss
+// NEW RAJAWALI MOTOR primitives: pure black surfaces with racing red accent.
+private val HmAbyss = Color(0xFF000000)
+private val HmForest = Color(0xFF141414)
+private val HmEvergreen = Color(0xFF1C1C1C)
+private val HmPale = Color(0xFFFFFFFF)
+private val HmAccent = Color(0xFFE00027)
+private val HmHighlight = Color(0xFFFF3355)
+private val HmTextMuted = Color(0xFFA3A3A3)
+private val HmOnAccent = Color(0xFFFFFFFF)
 
 private val DarkHmMotorPalette = HmMotorPalette(
     brandRed = HmAccent,
     deepRed = HmPale,
-    // Dark "pale" surface must stay dark so pale Ink/DeepRed text and the
-    // Accent brand foreground remain readable on it (was HmHighlight ~1.15:1).
     paleRed = HmEvergreen,
     ink = HmPale,
     muted = HmTextMuted,
     page = HmAbyss,
-    panel = HmEvergreen,
-    panelSoft = HmForest,
-    success = HmAccent,
-    successSurface = HmEvergreen,
-    warning = Color(0xFFFFD083),
-    warningSurface = Color(0xFF49350E),
-    danger = Color(0xFFFF8A80),
-    dangerSurface = Color(0xFF4A2523),
+    panel = HmForest,
+    panelSoft = HmEvergreen,
+    success = Color(0xFF22C55E),
+    successSurface = Color(0xFF0B2E1D),
+    warning = Color(0xFFF59E0B),
+    warningSurface = Color(0xFF33270A),
+    danger = Color(0xFFFF6B6B),
+    dangerSurface = Color(0xFF3A1517),
     info = HmPale,
     infoSurface = HmForest
 )
 
 private val LightHmMotorPalette = HmMotorPalette(
-    // Foreground brand colour in light theme: Evergreen is 12.5:1 on white,
-    // whereas the pale Accent was ~1.4:1 as text/icons on light surfaces.
-    brandRed = HmEvergreen,
-    deepRed = HmEvergreen,
-    paleRed = HmPale,
-    ink = HmForest,
-    muted = Color(0xFF5E6E66),
-    page = HmPale,
+    // Racing red darkened slightly so small text/icons stay legible on white.
+    brandRed = Color(0xFFC40023),
+    deepRed = Color(0xFF111111),
+    paleRed = Color(0xFFF5F5F5),
+    ink = Color(0xFF111111),
+    muted = Color(0xFF6B7280),
+    page = Color(0xFFFFFFFF),
     panel = Color(0xFFFFFFFF),
-    panelSoft = Color(0xFFE8EFE4),
-    success = HmEvergreen,
-    successSurface = HmPale,
-    warning = Color(0xFF8A4F00),
-    warningSurface = Color(0xFFFFF0D5),
-    danger = Color(0xFFB3261E),
-    dangerSurface = Color(0xFFFCE8E6),
-    info = HmForest,
-    infoSurface = HmPale
+    panelSoft = Color(0xFFF5F5F5),
+    success = Color(0xFF15803D),
+    successSurface = Color(0xFFE8F5EE),
+    warning = Color(0xFFB45309),
+    warningSurface = Color(0xFFFEF3C7),
+    danger = Color(0xFFDC2626),
+    dangerSurface = Color(0xFFFEE2E2),
+    info = Color(0xFF111111),
+    infoSurface = Color(0xFFF5F5F5)
 )
 
 private val LocalHmMotorPalette = staticCompositionLocalOf { DarkHmMotorPalette }
@@ -178,7 +179,7 @@ internal fun HmMotorTheme(
             primary = palette.brandRed,
             onPrimary = HmOnAccent,
             secondary = palette.deepRed,
-            onSecondary = HmOnAccent,
+            onSecondary = HmAbyss,
             background = palette.page,
             onBackground = palette.ink,
             surface = palette.panel,
@@ -190,7 +191,7 @@ internal fun HmMotorTheme(
             error = palette.danger,
             onError = HmAbyss,
             outline = HmTextMuted,
-            outlineVariant = HmEvergreen
+            outlineVariant = Color(0xFF292929)
         )
     } else {
         lightColorScheme(
@@ -422,5 +423,23 @@ internal fun HmMoneyText(
         },
         fontWeight = if (prominent) FontWeight.Black else FontWeight.SemiBold,
         textAlign = textAlign
+    )
+}
+
+/**
+ * Official NEW RAJAWALI MOTOR logo. The supplied artwork is used unmodified
+ * on light surfaces; on the pure-black dark surface a derived variant whose
+ * black wordmark pixels are white (same shapes/proportions) keeps it legible.
+ */
+@Composable
+internal fun RajawaliLogo(modifier: Modifier = Modifier) {
+    val isDarkSurface = MaterialTheme.colorScheme.background == Color.Black
+    Image(
+        painter = painterResource(
+            if (isDarkSurface) R.drawable.rajawali_logo_dark else R.drawable.rajawali_logo
+        ),
+        contentDescription = "NEW RAJAWALI MOTOR",
+        modifier = modifier,
+        contentScale = ContentScale.Fit
     )
 }

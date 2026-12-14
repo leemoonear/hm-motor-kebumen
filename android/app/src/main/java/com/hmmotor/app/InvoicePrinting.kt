@@ -48,7 +48,7 @@ fun printInvoicePdf(
           </style>
         </head>
         <body>
-          <h1>HM MOTOR</h1>
+          <h1>NEW RAJAWALI MOTOR</h1>
           <div class="subtle">Bengkel Profesional · Kebumen</div>
           <div class="row">
             <div class="block"><strong>INVOICE</strong><br>${htmlEscape(invoice.invoiceNumber)}<br>
@@ -67,7 +67,7 @@ fun printInvoicePdf(
             <div><span>Status</span><span>${htmlEscape(invoice.paymentStatus)}</span></div>
             ${invoice.dueAt?.let { "<div><span>Jatuh tempo</span><span>${htmlEscape(formatDate(it.take(10)))}</span></div>" }.orEmpty()}
           </div>
-          <p class="subtle">Terima kasih telah menggunakan layanan HM MOTOR.</p>
+          <p class="subtle">Terima kasih telah menggunakan layanan NEW RAJAWALI MOTOR.</p>
         </body></html>
     """.trimIndent()
     val webView = WebView(context)
@@ -81,7 +81,7 @@ fun printInvoicePdf(
                 val adapter = view.createPrintDocumentAdapter(invoice.invoiceNumber)
                 val attributes = PrintAttributes.Builder()
                     .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                    .setResolution(PrintAttributes.Resolution("hm-motor-invoice", "HM MOTOR Invoice", 300, 300))
+                    .setResolution(PrintAttributes.Resolution("rajawali-motor-invoice", "NEW RAJAWALI MOTOR Invoice", 300, 300))
                     .setMinMargins(PrintAttributes.Margins(300, 300, 300, 300))
                     .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
                     .build()
@@ -187,7 +187,7 @@ fun printFinancialReportPdf(
           tr { break-inside: avoid; }
         </style></head>
         <body>
-          <h1>HM MOTOR · LAPORAN KEUANGAN</h1>
+          <h1>NEW RAJAWALI MOTOR · LAPORAN KEUANGAN</h1>
           <p class="subtle">Periode ${htmlEscape(formatDate(startDate))} – ${htmlEscape(formatDate(endDate))} · Asia/Jakarta</p>
           <div class="totals">
             <div><span>Pemasukan tercatat</span><strong>${htmlEscape(formatRupiah(incomeTotal))}</strong></div>
@@ -214,7 +214,7 @@ fun printFinancialReportPdf(
                 val adapter = view.createPrintDocumentAdapter("Laporan Keuangan")
                 val attributes = PrintAttributes.Builder()
                     .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                    .setResolution(PrintAttributes.Resolution("hm-motor-finance", "HM MOTOR Laporan Keuangan", 300, 300))
+                    .setResolution(PrintAttributes.Resolution("rajawali-motor-finance", "NEW RAJAWALI MOTOR Laporan Keuangan", 300, 300))
                     .setMinMargins(PrintAttributes.Margins(250, 250, 250, 250))
                     .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
                     .build()

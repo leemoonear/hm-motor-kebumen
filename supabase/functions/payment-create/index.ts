@@ -189,7 +189,7 @@ Deno.serve(async (request) => {
             },
             item_details: [{
               id: invoice.invoice_number,
-              name: invoice.description?.trim().slice(0, 50) || "Servis HM MOTOR",
+              name: invoice.description?.trim().slice(0, 50) || "Servis NEW RAJAWALI MOTOR",
               price: grossAmount,
               quantity: 1,
             }],

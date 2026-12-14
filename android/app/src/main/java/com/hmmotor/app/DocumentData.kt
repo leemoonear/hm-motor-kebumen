@@ -268,7 +268,7 @@ private fun StoredImagePreview(
         Surface(
             modifier = Modifier.fillMaxWidth().fillMaxHeight(0.9f).padding(12.dp),
             shape = RoundedCornerShape(14.dp),
-            color = Color(0xFF061D18)
+            color = Color(0xFF000000)
         ) {
             Column {
                 Row(

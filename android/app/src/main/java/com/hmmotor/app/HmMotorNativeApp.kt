@@ -79,6 +79,9 @@ import androidx.compose.material.icons.filled.OilBarrel
 import androidx.compose.material.icons.filled.SettingsSuggest
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.TireRepair
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.FormatPaint
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -166,6 +169,7 @@ import com.hmmotor.app.designsystem.Page
 import com.hmmotor.app.designsystem.PaleRed
 import com.hmmotor.app.designsystem.Panel
 import com.hmmotor.app.designsystem.PanelSoft
+import com.hmmotor.app.designsystem.RajawaliLogo
 import com.hmmotor.app.designsystem.SuccessSurface
 import com.hmmotor.app.designsystem.SuccessTint
 import com.hmmotor.app.designsystem.WarningTint
@@ -416,6 +420,103 @@ private val serviceOptions = listOf(
             "Penjelasan temuan dan prioritas perbaikan",
             "Perbaikan atau penggantian sesuai persetujuan",
             "Uji jalan dan pengecekan akhir",
+        ),
+    ),
+    ServiceOption(
+        id = "ac-service",
+        title = "Servis AC Mobil",
+        note = "Kabin kembali dingin",
+        icon = Icons.Filled.AcUnit,
+        longDescription = "Pemeriksaan menyeluruh sistem AC mobil mulai dari kompresor, evaporator, dan condenser hingga filter kabin, disertai perbaikan bocor dan pengisian freon sesuai kondisi kendaraan.",
+        problems = listOf(
+            "AC tidak dingin atau hanya mengeluarkan angin",
+            "Suhu kabin tidak turun meski AC dinyalakan lama",
+            "Freon cepat habis karena kebocoran",
+            "Kompresor berbunyi atau AC mati total",
+        ),
+        symptoms = listOf(
+            "Udara dari ventilasi terasa hangat",
+            "Muncul bau apek dari AC",
+            "Kompresor tidak berputar atau bersuara kasar",
+            "Kaca mobil cepat berembun dari dalam",
+        ),
+        benefits = listOf(
+            "Suhu kabin kembali dingin dan stabil",
+            "Sumber kebocoran freon ditemukan dan diperbaiki",
+            "Performa kompresor diperiksa menyeluruh",
+            "Udara kabin lebih bersih dengan filter yang layak",
+        ),
+        procedures = listOf(
+            "Inspeksi dan diagnosa sistem AC",
+            "Pemeriksaan tekanan dan pengisian freon",
+            "Deteksi dan perbaikan kebocoran",
+            "Pembersihan evaporator dan condenser",
+            "Pemeriksaan kompresor dan filter kabin",
+            "Uji suhu akhir di kabin",
+        ),
+    ),
+    ServiceOption(
+        id = "car-modification",
+        title = "Modifikasi Mobil",
+        note = "Tampil beda, tetap aman",
+        icon = Icons.Filled.DirectionsCar,
+        longDescription = "Modifikasi kendaraan untuk tampilan dan fungsi, mulai dari eksterior dan interior hingga upgrade pencahayaan serta pemasangan aksesori dengan memperhatikan keamanan instalasi.",
+        problems = listOf(
+            "Tampilan kendaraan terasa standar dan membosankan",
+            "Pencahayaan malam hari kurang terang",
+            "Aksesori yang diinginkan belum terpasang",
+            "Kenyamanan kabin ingin ditingkatkan",
+        ),
+        symptoms = listOf(
+            "Lampu bawaan terasa kurang terang di malam hari",
+            "Interior terasa polos dan kurang fungsional",
+            "Pemasangan aksesori pernah gagal atau longgar",
+            "Tampilan mobil ingin dibedakan dari standar",
+        ),
+        benefits = listOf(
+            "Tampilan mobil lebih personal dan segar",
+            "Pencahayaan dan visibilitas malam meningkat",
+            "Aksesori terpasang rapi dan berfungsi baik",
+            "Bodi dan kelistrikan diperiksa sebelum pemasangan",
+        ),
+        procedures = listOf(
+            "Konsultasi konsep dan kebutuhan modifikasi",
+            "Pemeriksaan bodi dan kelistrikan kendaraan",
+            "Penjelasan opsi pemasangan dan estimasi",
+            "Pemasangan sesuai persetujuan",
+            "Uji fungsi dan pengecekan akhir",
+        ),
+    ),
+    ServiceOption(
+        id = "body-repainting",
+        title = "Body Repair & Cat",
+        note = "Rapikan penampilan",
+        icon = Icons.Filled.FormatPaint,
+        longDescription = "Perbaikan kerusakan bodi seperti penyok dan panel yang tidak rata, dilanjutkan pengecatan ulang dan restorasi cat agar tampilan kendaraan kembali rapi dan warnanya segar.",
+        problems = listOf(
+            "Bodi penyok atau panel tidak rata",
+            "Cat baret, terkelupas, atau kusam",
+            "Warna cat tidak seragam antar panel",
+            "Tampilan kendaraan terlihat lelah dan tua",
+        ),
+        symptoms = listOf(
+            "Ada lekukan atau gelombang pada panel bodi",
+            "Cat mengelupas sampai ke dasar",
+            "Warna pudar karena usia dan cuaca",
+            "Panel bergeser atau celah tidak sejajar",
+        ),
+        benefits = listOf(
+            "Permukaan bodi kembali rata dan rapi",
+            "Warna cat segar dan lebih seragam",
+            "Perlindungan bodi dari korosi meningkat",
+            "Nilai tampilan kendaraan kembali naik",
+        ),
+        procedures = listOf(
+            "Inspeksi kerusakan bodi dan cat",
+            "Perbaikan penyok dan panel sesuai kondisi",
+            "Persiapan permukaan dan pendempulan",
+            "Pengecatan dan penyelarasan warna",
+            "Poles akhir dan inspeksi hasil",
         ),
     ),
 )
@@ -714,7 +815,7 @@ fun HmMotorNativeApp(activity: Activity) {
                     throw error
                 } catch (_: Exception) {
                     Log.w("CustomerChat", "AI request failed; replying from the local FAQ.")
-                    chatNotice = "Layanan AI tidak tersedia; jawaban tetap diberikan dari FAQ HM MOTOR."
+                    chatNotice = "Layanan AI tidak tersedia; jawaban tetap diberikan dari FAQ NEW RAJAWALI MOTOR."
                     source = "faq"
                     FaqBot.reply(text)
                 }
@@ -816,7 +917,7 @@ fun HmMotorNativeApp(activity: Activity) {
                                     submittedId = null
                                     navigate(CustomerTab.BOOKING)
                                 },
-                                onContact = { contactCustomerService("Halo HM MOTOR, saya ingin bertanya tentang layanan ${detailService.title}.") }
+                                onContact = { contactCustomerService("Halo NEW RAJAWALI MOTOR, saya ingin bertanya tentang layanan ${detailService.title}.") }
                             )
                         } else {
                             HomeScreen(
@@ -890,7 +991,7 @@ fun HmMotorNativeApp(activity: Activity) {
                         },
                         onHistory = { navigate(CustomerTab.HISTORY) },
                         onContact = {
-                            contactCustomerService(submittedId?.let { "Halo HM MOTOR, saya ingin konfirmasi booking $it." })
+                            contactCustomerService(submittedId?.let { "Halo NEW RAJAWALI MOTOR, saya ingin konfirmasi booking $it." })
                         },
                         onAccount = { navigate(CustomerTab.ACCOUNT) }
                     )
@@ -1367,23 +1468,20 @@ private fun AppHeader(
             .padding(horizontal = 20.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
+        RajawaliLogo(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(13.dp))
-                .background(BrandRed),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Filled.Build, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(23.dp))
-        }
+                .width(104.dp)
+                .height(35.dp)
+        )
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                "HM MOTOR",
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.Black),
-                color = Ink
+                "NEW RAJAWALI MOTOR",
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.Black),
+                color = Ink,
+                maxLines = 1
             )
-            Text("AUTOMOTIVE CARE", fontSize = 9.sp, letterSpacing = 1.4.sp, color = Muted)
+            Text("AUTOMOTIVE WORKSHOP", fontSize = 9.sp, letterSpacing = 1.4.sp, color = Muted, maxLines = 1)
         }
         IconButton(onClick = onRefresh, enabled = !refreshing) {
             if (refreshing) {
@@ -1588,7 +1686,7 @@ private fun HomeScreen(
                         Modifier
                             .fillMaxWidth()
                             .height(330.dp)
-                            .background(Brush.linearGradient(listOf(Color(0xFF061D18), Color(0xFF0B2A22), Color(0xFF143A30))))
+                            .background(Brush.linearGradient(listOf(Color(0xFF000000), Color(0xFF141414), Color(0xFF1C1C1C))))
                     ) {
                         CarHeroIllustration(
                             Modifier
@@ -1625,7 +1723,7 @@ private fun HomeScreen(
                                 ),
                                 color = Color.White
                             )
-                            Text("Pilih layanan dan jadwal servis favoritmu.", color = Color(0xFFF1F5EF), fontSize = 12.sp)
+                            Text("Pilih layanan dan jadwal servis favoritmu.", color = Color(0xFFFFFFFF), fontSize = 12.sp)
                             Button(
                                 onClick = onBook,
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
@@ -1806,7 +1904,7 @@ private fun HomeScreen(
             TextButton(onClick = onContact, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.Person, contentDescription = null, tint = BrandRed)
                 Spacer(Modifier.width(8.dp))
-                Text("Butuh bantuan? Chat HM MOTOR", color = BrandRed)
+                Text("Butuh bantuan? Chat NEW RAJAWALI MOTOR", color = BrandRed)
             }
         }
     }
@@ -1875,7 +1973,7 @@ private fun CarHeroIllustration(modifier: Modifier = Modifier) {
                 size = Size(76f, 76f),
                 style = Stroke(width = 1.6f)
             )
-            drawCircle(Color(0xFFD7EBC4), 3.5f, Offset(292f, 58f))
+            drawCircle(Color(0xFFFFFFFF), 3.5f, Offset(292f, 58f))
             drawLine(
                 color = Color(0x446F747F),
                 start = Offset(24f, 163f),
@@ -1906,12 +2004,12 @@ private fun CarHeroIllustration(modifier: Modifier = Modifier) {
             drawPath(
                 body,
                 brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFFF1F5EF), Color(0xFFD7EBC4), Color(0xFFC5E1AD)),
+                    colors = listOf(Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFFE00027)),
                     start = Offset(90f, 50f),
                     end = Offset(245f, 150f)
                 )
             )
-            drawPath(body, color = Color(0xFFD7EBC4), style = Stroke(width = 1.2f))
+            drawPath(body, color = Color(0xFFFFFFFF), style = Stroke(width = 1.2f))
 
             val rearWindow = Path().apply {
                 moveTo(121f, 84f)
@@ -1932,15 +2030,15 @@ private fun CarHeroIllustration(modifier: Modifier = Modifier) {
             drawPath(frontWindow, color = Color(0xFF19232C))
             drawLine(Color(0xFF63717B), Offset(151f, 57f), Offset(161f, 55f), 1.4f)
             drawLine(Color(0xFF687780), Offset(194f, 59f), Offset(206f, 61f), 1.2f)
-            drawLine(Color(0xFFD7EBC4), Offset(178f, 88f), Offset(178f, 126f), 1.2f)
+            drawLine(Color(0xFFFFFFFF), Offset(178f, 88f), Offset(178f, 126f), 1.2f)
             drawRoundRect(
-                color = Color(0xFFF1F5EF),
+                color = Color(0xFFFFFFFF),
                 topLeft = Offset(296f, 108f),
                 size = Size(7f, 11f),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f)
             )
             drawRoundRect(
-                color = Color(0xFFC5E1AD),
+                color = Color(0xFFE00027),
                 topLeft = Offset(37f, 108f),
                 size = Size(7f, 12f),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f)
@@ -1950,7 +2048,7 @@ private fun CarHeroIllustration(modifier: Modifier = Modifier) {
                 val center = Offset(wheelX, 133f)
                 drawCircle(Color(0xFF090B0F), 29f, center)
                 drawCircle(Color(0xFF5B6068), 21f, center, style = Stroke(width = 2f))
-                drawCircle(Color(0xFF143A30), 16f, center)
+                drawCircle(Color(0xFF141414), 16f, center)
                 repeat(6) { spoke ->
                     val radians = Math.toRadians((wheelRotation + spoke * 60f).toDouble())
                     val cosine = cos(radians).toFloat()
@@ -1962,8 +2060,8 @@ private fun CarHeroIllustration(modifier: Modifier = Modifier) {
                         strokeWidth = 2f
                     )
                 }
-                drawCircle(Color(0xFFF1F5EF), 4f, center)
-                drawCircle(Color(0xFFD7EBC4), 1.8f, center)
+                drawCircle(Color(0xFFFFFFFF), 4f, center)
+                drawCircle(Color(0xFFFFFFFF), 1.8f, center)
             }
         }
     }
@@ -2463,7 +2561,7 @@ private fun ChatScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column {
-            Text("ASISTEN HM MOTOR", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("ASISTEN NEW RAJAWALI MOTOR", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Text("Ada yang bisa dibantu?", fontSize = 23.sp, fontWeight = FontWeight.Bold)
             Text("Tanyakan servis, booking, atau cara menggunakan aplikasi.", color = Muted, fontSize = 13.sp)
         }
@@ -2496,7 +2594,7 @@ private fun ChatScreen(
             if (messages.isEmpty()) {
                 item {
                     ChatBubble(
-                        text = "Halo! Saya asisten HM MOTOR. Saya bisa membantu pertanyaan umum. Untuk harga, ketersediaan jadwal, atau status kendaraan yang spesifik, saya akan arahkan ke admin.",
+                        text = "Halo! Saya asisten NEW RAJAWALI MOTOR. Saya bisa membantu pertanyaan umum. Untuk harga, ketersediaan jadwal, atau status kendaraan yang spesifik, saya akan arahkan ke admin.",
                         fromCustomer = false
                     )
                 }
@@ -2580,7 +2678,7 @@ private fun ChatBubble(text: String, fromCustomer: Boolean, fromFaq: Boolean = f
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (fromFaq && !fromCustomer) {
-                    Text("FAQ HM MOTOR", color = BrandRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("FAQ NEW RAJAWALI MOTOR", color = BrandRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
                 Text(text, color = Ink, fontSize = 14.sp)
             }
@@ -2634,7 +2732,7 @@ private fun HistoryScreen(
                         value = code,
                         onValueChange = onCodeChange,
                         label = { Text("Kode booking (opsional)") },
-                        placeholder = { Text("HM-2026-A1B2C3D4E5F60718") },
+                        placeholder = { Text("RJW-2026-A1B2C3D4E5F60718") },
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                         singleLine = true,
@@ -2755,8 +2853,8 @@ private fun HistoryScreen(
                     Icon(Icons.Filled.Build, contentDescription = null, tint = BrandRed)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("HM MOTOR · Kebumen", fontWeight = FontWeight.Bold)
-                        Text("Butuh bantuan? Kami siap membantu.", color = Muted, fontSize = 12.sp)
+                        Text("NEW RAJAWALI MOTOR · Kebumen", fontWeight = FontWeight.Bold)
+                        Text("Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia", color = Muted, fontSize = 12.sp)
                     }
                     TextButton(onClick = { openMaps(context) }) { Text("Peta", color = BrandRed) }
                 }
@@ -3213,7 +3311,7 @@ private fun AccountScreen(
             OutlinedButton(onClick = onContact, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.Person, contentDescription = null, tint = BrandRed)
                 Spacer(Modifier.width(7.dp))
-                Text("Perlu bantuan? Hubungi HM MOTOR", color = BrandRed)
+                Text("Perlu bantuan? Hubungi NEW RAJAWALI MOTOR", color = BrandRed)
             }
         }
     }
@@ -3253,7 +3351,7 @@ private fun PaymentMethodsCard(settings: PaymentSettingsRecord, error: String) {
                     Text("QRIS", color = BrandRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     AsyncImage(
                         model = settings.qrisImageUrl,
-                        contentDescription = localizedUiText("QRIS pembayaran HM MOTOR"),
+                        contentDescription = localizedUiText("QRIS pembayaran NEW RAJAWALI MOTOR"),
                         modifier = Modifier.width(240.dp).clip(RoundedCornerShape(10.dp))
                     )
                     StoredFileActions(
@@ -3271,7 +3369,7 @@ private fun PaymentMethodsCard(settings: PaymentSettingsRecord, error: String) {
                     Text("Pembayaran online melalui Midtrans tersedia saat memilih metode pada tagihan.", color = Muted, fontSize = 12.sp)
                 }
                 if (published.isEmpty()) {
-                    Text("Informasi pembayaran belum tersedia. Silakan hubungi HM MOTOR.", color = Muted, fontSize = 12.sp)
+                    Text("Informasi pembayaran belum tersedia. Silakan hubungi NEW RAJAWALI MOTOR.", color = Muted, fontSize = 12.sp)
                 }
                 if (settings.instructions.isNotBlank()) {
                     Text(settings.instructions, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
@@ -3359,7 +3457,7 @@ private fun BillingProposalCard(
             proposal.dueAt?.let { Text("Batas penawaran: ${formatDate(it.take(10))}", color = Muted, fontSize = 12.sp) }
             Text(
                 "Metode: ${if (proposal.paymentMethod == "qris") "QRIS" else "Transfer bank"} · $paymentStatusText",
-                color = if (proposal.paymentStatus == "verified") Color(0xFF66C58A) else Muted,
+                color = if (proposal.paymentStatus == "verified") SuccessTint else Muted,
                 fontSize = 12.sp
             )
             proposal.proofObjectPath?.let { path ->
@@ -3884,10 +3982,10 @@ internal fun formatRupiah(amount: Double): String =
 private fun openWhatsApp(
     context: android.content.Context,
     message: String?,
-    phoneNumber: String = "6281249082558"
+    phoneNumber: String = "6281213429736"
 ) {
     val text = message.orEmpty()
-    val normalizedPhone = phoneNumber.filter(Char::isDigit).ifBlank { "6281249082558" }
+    val normalizedPhone = phoneNumber.filter(Char::isDigit).ifBlank { "6281213429736" }
     val uri = Uri.parse("https://wa.me/$normalizedPhone" + if (text.isBlank()) "" else "?text=${Uri.encode(text)}")
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, uri))
@@ -3898,7 +3996,7 @@ private fun openWhatsApp(
 
 private fun openMaps(context: android.content.Context) {
     try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/?q=HM+MOTOR+Kebumen")))
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=-7.665361,109.661494")))
     } catch (_: ActivityNotFoundException) {
         android.widget.Toast.makeText(context, "Browser tidak ditemukan untuk membuka peta.", android.widget.Toast.LENGTH_SHORT).show()
     }

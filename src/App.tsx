@@ -12,6 +12,7 @@ import {
   ArrowRight,
   CalendarDays,
   Car,
+  CarFront,
   Check,
   ChevronRight,
   CircleGauge,
@@ -21,9 +22,11 @@ import {
   Menu,
   MapPin,
   MessageCircle,
+  Paintbrush,
   Phone,
   Search,
   ShieldCheck,
+  Snowflake,
   Sun,
   Wrench,
   X,
@@ -38,6 +41,9 @@ const servicePartIcons: Record<ServicePart, LucideIcon> = {
   'brake-disc': Disc3,
   battery: Zap,
   shock: Car,
+  ac: Snowflake,
+  modification: CarFront,
+  paint: Paintbrush,
 }
 
 function ServiceIcon({ part, size = 22 }: { part: ServicePart; size?: number }) {
@@ -150,7 +156,7 @@ function App() {
   const [submitted, setSubmitted] = useState<Booking | null>(null)
   const [bookings, setBookings] = useState<Booking[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem('hm-motor-bookings') || '[]') as Booking[]
+      return JSON.parse(localStorage.getItem('rajawali-motor-bookings') || '[]') as Booking[]
     } catch {
       return []
     }
@@ -765,7 +771,7 @@ function App() {
     }
 
     const next = [booking, ...bookings]
-    localStorage.setItem('hm-motor-bookings', JSON.stringify(next))
+    localStorage.setItem('rajawali-motor-bookings', JSON.stringify(next))
     setBookings(next)
     setSubmitted(booking)
     if (sessionData.session) setCustomerBookings((current) => [booking, ...current])
@@ -816,7 +822,7 @@ function App() {
   }
 
   const copyMessage = (booking: Booking) => {
-    const message = `Halo HM MOTOR, saya ingin konfirmasi booking ${booking.id} atas nama ${booking.name}.`
+    const message = `Halo NEW RAJAWALI MOTOR, saya ingin konfirmasi booking ${booking.id} atas nama ${booking.name}.`
     const url = `https://wa.me/${customerServiceWhatsapp}?text=${encodeURIComponent(message)}`
     window.open(url, '_blank', 'noopener,noreferrer')
   }
@@ -830,9 +836,9 @@ function App() {
     <MotionConfig reducedMotion="user">
     <div className={`app ${darkMode ? 'theme-dark' : 'theme-light'}`}>
       <header className="header">
-        <a className="brand" href="#" aria-label="HM MOTOR beranda">
-          <span className="brand-mark"><img src="/favicon.svg" alt="" /></span>
-          <span className="brand-lockup"><span className="brand-name"><strong>HM</strong><b>MOTOR</b></span><small>AUTOMOTIVE CARE · KEBUMEN</small></span>
+        <a className="brand" href="#" aria-label="NEW RAJAWALI MOTOR beranda">
+          <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+          <span className="brand-lockup"><span className="brand-name"><strong>NEW RAJAWALI</strong><b>MOTOR</b></span><small>AUTOMOTIVE WORKSHOP · KEBUMEN</small></span>
         </a>
         <nav className={menuOpen ? 'nav nav-open' : 'nav'} aria-label="Navigasi utama">
           <button onClick={() => scrollTo('beranda')}>Beranda</button>
@@ -902,7 +908,7 @@ function App() {
             <div className="about-image">
               <img
                 src="https://images.unsplash.com/photo-1487754180451-c456f719a1fc?auto=format&fit=crop&w=1200&q=85"
-                alt="Mekanik HM MOTOR sedang memperbaiki kendaraan"
+                alt="Mekanik NEW RAJAWALI MOTOR sedang memperbaiki kendaraan"
               />
               <div className="experience-card"><strong>Profesional</strong><span>Setiap pekerjaan</span></div>
             </div>
@@ -910,7 +916,7 @@ function App() {
               <div className="section-label">Dibangun di atas kepercayaan</div>
               <h2>Partner perawatan kendaraan yang <em>dapat dipercaya.</em></h2>
               <p>
-                HM MOTOR hadir sebagai bengkel umum yang melayani kendaraan pribadi, niaga,
+                NEW RAJAWALI MOTOR hadir sebagai bengkel umum yang melayani kendaraan pribadi, niaga,
                 armada perusahaan, truk ringan dan berat, serta bus. Kami mengutamakan
                 pemeriksaan menyeluruh, komunikasi yang jelas, dan hasil kerja yang rapi.
               </p>
@@ -977,11 +983,11 @@ function App() {
         <section className="section payment-section" id="pembayaran">
           <div className="section-heading">
             <div><div className="section-label">Pembayaran langsung</div><h2>Bayar melalui <em>rekening atau QRIS.</em></h2></div>
-            <p className="section-intro">Admin HM MOTOR mengatur informasi pembayaran. Invoice resmi tersedia setelah pembayaran lunas.</p>
+            <p className="section-intro">Admin NEW RAJAWALI MOTOR mengatur informasi pembayaran. Invoice resmi tersedia setelah pembayaran lunas.</p>
           </div>
           {paymentSettingsError && <p className="payment-method-note" role="alert">{paymentSettingsError}</p>}
           {!paymentSettingsError && paymentSettings.enabled_methods.length === 0 ? (
-            <p className="payment-method-note">Admin belum memasukkan rekening atau QRIS. Silakan hubungi HM MOTOR untuk informasi pembayaran.</p>
+            <p className="payment-method-note">Admin belum memasukkan rekening atau QRIS. Silakan hubungi NEW RAJAWALI MOTOR untuk informasi pembayaran.</p>
           ) : (
             <div className="payment-details-grid">
               {paymentSettings.enabled_methods.includes('bank_transfer') && paymentSettings.bank_account_number && (
@@ -995,7 +1001,7 @@ function App() {
               {paymentSettings.enabled_methods.includes('qris') && paymentSettings.qris_image_url && (
                 <article className="payment-method-card payment-qris-card">
                   <span>QRIS</span>
-                  <img src={paymentSettings.qris_image_url} alt="QRIS pembayaran HM MOTOR" loading="lazy" />
+                  <img src={paymentSettings.qris_image_url} alt="QRIS pembayaran NEW RAJAWALI MOTOR" loading="lazy" />
                   <PaymentFileActions
                     fileName="QRIS pembayaran"
                     contentType="image/jpeg"
@@ -1057,7 +1063,7 @@ function App() {
               <span className="gallery-tag">PERAWATAN BERKALA</span><strong>Jaga performa kendaraan tetap prima.</strong>
             </motion.article>
             <motion.article className="gallery-card gallery-accent" initial={{ opacity: 0, scale: .98 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} transition={{ duration: .5, delay: .16 }}>
-              <span className="gallery-tag">KOMITMEN HM MOTOR</span><strong>“Dijelaskan dulu. Dikerjakan dengan sungguh-sungguh.”</strong>
+              <span className="gallery-tag">KOMITMEN NEW RAJAWALI MOTOR</span><strong>“Dijelaskan dulu. Dikerjakan dengan sungguh-sungguh.”</strong>
               <span className="gallery-sign">Standar pelayanan kami</span>
             </motion.article>
           </div>
@@ -1082,9 +1088,9 @@ function App() {
               <h2>Temukan kami di Kebumen.</h2>
             </div>
             <div className="contact-details">
-              <a href="https://maps.google.com/?q=Jl.+KH+Ahmad+Dahlan,+Serut,+Kebulusan,+Pejagoan,+Kebumen" target="_blank" rel="noreferrer">
+              <a href="https://www.google.com/maps/search/?api=1&query=-7.665361,109.661494" target="_blank" rel="noreferrer">
                 <span className="contact-icon"><MapPin size={20} /></span>
-                <span><small>Alamat</small>Jl. KH Ahmad Dahlan, Serut, Kebulusan, Pejagoan, Kebumen</span>
+                <span><small>Alamat</small>Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia</span>
               </a>
               <a href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer">
                 <span className="contact-icon"><Phone size={20} /></span>
@@ -1096,19 +1102,20 @@ function App() {
               </div>
             </div>
             <div className="location-map">
-              <iframe title="Peta lokasi HM MOTOR di Kebumen" loading="lazy" referrerPolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=Jl.%20KH%20Ahmad%20Dahlan%2C%20Serut%2C%20Kebulusan%2C%20Pejagoan%2C%20Kebumen&t=&z=14&ie=UTF8&iwloc=&output=embed" />
+              <iframe title="Peta lokasi NEW RAJAWALI MOTOR di Kebumen" loading="lazy" referrerPolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=-7.665361,109.661494&t=&z=16&ie=UTF8&iwloc=&output=embed" />
             </div>
           </div>
         </section>
       </main>
 
       <footer>
-        <a className="brand brand-footer" href="#"><span className="brand-mark"><img src="/favicon.svg" alt="" /></span><span className="brand-lockup"><span className="brand-name"><strong>HM</strong><b>MOTOR</b></span><small>AUTOMOTIVE CARE · KEBUMEN</small></span></a>
+        <a className="brand brand-footer" href="#"><span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span><span className="brand-lockup"><span className="brand-name"><strong>NEW RAJAWALI</strong><b>MOTOR</b></span><small>AUTOMOTIVE WORKSHOP · KEBUMEN</small></span></a>
         <p>Profesional dalam Perawatan, Terpercaya dalam Pelayanan.</p>
-        <span>© {currentYear} HM MOTOR</span>
+        <p>Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia · WhatsApp {customerServiceDisplayNumber}</p>
+        <span>© {currentYear} NEW RAJAWALI MOTOR</span>
       </footer>
 
-      <a className="floating-whatsapp" href={`https://wa.me/${customerServiceWhatsapp}?text=Halo%20HM%20MOTOR%2C%20saya%20ingin%20bertanya%20tentang%20layanan%20servis.`} target="_blank" rel="noreferrer" aria-label="Chat WhatsApp">
+      <a className="floating-whatsapp" href={`https://wa.me/${customerServiceWhatsapp}?text=Halo%20NEW%20RAJAWALI%20MOTOR%2C%20saya%20ingin%20bertanya%20tentang%20layanan%20servis.`} target="_blank" rel="noreferrer" aria-label="Chat WhatsApp">
         <MessageCircle size={24} />
       </a>
 
@@ -1137,7 +1144,7 @@ function App() {
             >
               <button ref={serviceDetailCloseRef} className="modal-close service-detail-close" onClick={closeServiceDetail} aria-label="Tutup detail layanan"><X /></button>
               <header className="service-detail-hero">
-                <div className="section-label">Layanan HM MOTOR</div>
+                <div className="section-label">Layanan NEW RAJAWALI MOTOR</div>
                 <h1>{service.title}</h1>
                 <p>{service.longDescription}</p>
                 <span className="service-detail-art" aria-hidden="true"><ServiceIcon part={service.part} size={72} /></span>
@@ -1163,7 +1170,7 @@ function App() {
               <p className="service-detail-note">Estimasi durasi dan biaya dikonfirmasi admin sebelum pengerjaan dimulai.</p>
               <div className="service-detail-footer">
                 <button className="primary-button" onClick={() => bookServiceFromDetail(service.id)}>Booking layanan ini <ArrowRight size={17} /></button>
-                <a className="secondary-button" href={`https://wa.me/${customerServiceWhatsapp}?text=${encodeURIComponent(`Halo HM MOTOR, saya ingin bertanya tentang layanan ${service.title}.`)}`} target="_blank" rel="noreferrer">
+                <a className="secondary-button" href={`https://wa.me/${customerServiceWhatsapp}?text=${encodeURIComponent(`Halo NEW RAJAWALI MOTOR, saya ingin bertanya tentang layanan ${service.title}.`)}`} target="_blank" rel="noreferrer">
                   <MessageCircle size={17} /> Tanya admin
                 </a>
               </div>
@@ -1292,7 +1299,7 @@ function App() {
           setAccountOpen(false)
           if (window.history.state?.hmOverlay) window.history.replaceState({}, '', window.location.href)
         }}>
-          <div className="account-modal" role="dialog" aria-modal="true" aria-label="Portal pelanggan HM MOTOR">
+          <div className="account-modal" role="dialog" aria-modal="true" aria-label="Portal pelanggan NEW RAJAWALI MOTOR">
             <button className="modal-close" onClick={() => {
               setAccountOpen(false)
               if (window.history.state?.hmOverlay) window.history.replaceState({}, '', window.location.href)
@@ -1369,7 +1376,7 @@ function App() {
                   )}
                   {paymentSettings.enabled_methods.includes('qris') && paymentSettings.qris_image_url && (
                     <>
-                      <img className="customer-payment-qris" src={paymentSettings.qris_image_url} alt="QRIS pembayaran HM MOTOR" />
+                      <img className="customer-payment-qris" src={paymentSettings.qris_image_url} alt="QRIS pembayaran NEW RAJAWALI MOTOR" />
                       <PaymentFileActions
                         fileName="QRIS pembayaran"
                         contentType="image/jpeg"

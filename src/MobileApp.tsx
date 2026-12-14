@@ -33,9 +33,11 @@ import {
   MapPin,
   MessageCircle,
   Moon,
+  Paintbrush,
   RefreshCw,
   Search,
   ShieldCheck,
+  Snowflake,
   Sparkles,
   Sun,
   UserRound,
@@ -152,7 +154,7 @@ const chatTimestamp = () => new Date().getTime()
 
 const nativeOAuthRedirect = 'com.hmmotor.app://auth'
 const customerScreenStorageKey = 'hm-customer-screen'
-const paymentProofDatabase = 'hm-motor-payment-drafts'
+const paymentProofDatabase = 'rajawali-motor-payment-drafts'
 const paymentProofStore = 'files'
 
 function isCustomerScreen(value: unknown): value is Screen {
@@ -274,6 +276,9 @@ const serviceIconById: Record<string, typeof Wrench> = {
   'tune-up': Sparkles,
   kelistrikan: Zap,
   'kaki-kaki': CircleGauge,
+  'ac-service': Snowflake,
+  'car-modification': CarFront,
+  'body-repainting': Paintbrush,
 }
 
 const vehicleTypes = ['Mobil', 'Mobil Niaga', 'Truk', 'Bus', 'Armada Perusahaan']
@@ -950,7 +955,7 @@ function MobileApp() {
       setChatMessages((current) => [...current, assistantReply].slice(-24))
     } catch {
       console.error('AI chatbot request failed; replying from the local FAQ.')
-      setChatNotice('Layanan AI tidak tersedia; jawaban tetap diberikan dari FAQ HM MOTOR.')
+      setChatNotice('Layanan AI tidak tersedia; jawaban tetap diberikan dari FAQ NEW RAJAWALI MOTOR.')
       const localReply: ChatTurn = { role: 'assistant', content: replyToFaq(message), source: 'faq', at: chatTimestamp() }
       setChatMessages((current) => [...current, localReply].slice(-24))
     } finally {
@@ -1401,7 +1406,7 @@ function MobileApp() {
     }
 
   const whatsappBooking = (item: Booking) => {
-    const message = `Halo HM MOTOR, saya ingin konfirmasi booking ${item.id} atas nama ${item.name}.`
+    const message = `Halo NEW RAJAWALI MOTOR, saya ingin konfirmasi booking ${item.id} atas nama ${item.name}.`
     window.open(`https://wa.me/${customerServiceWhatsapp}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
   }
 
@@ -1418,9 +1423,9 @@ function MobileApp() {
       <div className={`mobile-app theme-${theme}`}>
         <div className="mobile-app-content">
           <header className="mobile-topbar">
-            <a className="mobile-brand" href="/app.html" aria-label={`HM MOTOR ${t('Beranda')}`}>
-              <span className="mobile-brand-mark"><img src="/favicon.svg" alt="" /></span>
-              <span className="mobile-brand-lockup"><span className="mobile-brand-name"><strong>HM</strong><b>MOTOR</b></span><small>AUTOMOTIVE CARE</small></span>
+            <a className="mobile-brand" href="/app.html" aria-label={`NEW RAJAWALI MOTOR ${t('Beranda')}`}>
+              <span className="mobile-brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+              <span className="mobile-brand-lockup"><span className="mobile-brand-name"><strong>NEW RAJAWALI</strong><b>MOTOR</b></span><small>AUTOMOTIVE WORKSHOP</small></span>
             </a>
             <select
               className="mobile-language-select"
@@ -1487,7 +1492,7 @@ function MobileApp() {
                     </div>
                     <motion.div
                       className="hero-car-art"
-                      aria-label="Ilustrasi mobil HM MOTOR"
+                      aria-label="Ilustrasi mobil NEW RAJAWALI MOTOR"
                       animate={{ y: [0, -6, 0], rotate: [-8, -6, -8], scale: [1, 1.02, 1] }}
                       transition={{ duration: 3.8, repeat: Infinity, ease: 'easeInOut' }}
                     >
@@ -1597,7 +1602,7 @@ function MobileApp() {
                     </button>
                   )}
                   <a className="mobile-contact" href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer">
-                    <MessageCircle size={17} /> {t('Butuh bantuan? Chat HM MOTOR')}
+                    <MessageCircle size={17} /> {t('Butuh bantuan? Chat NEW RAJAWALI MOTOR')}
                   </a>
                 </section>
               )}
@@ -1654,7 +1659,7 @@ function MobileApp() {
                     <button className="mobile-primary-button full-width" type="button" onClick={() => bookServiceFromDetail(detailService)}>
                       {t('Booking layanan ini')} <ArrowRight size={17} />
                     </button>
-                    <a className="mobile-secondary-button full-width" href={`https://wa.me/${customerServiceWhatsapp}?text=${encodeURIComponent(`Halo HM MOTOR, saya ingin bertanya tentang layanan ${detailService.title}.`)}`} target="_blank" rel="noreferrer">
+                    <a className="mobile-secondary-button full-width" href={`https://wa.me/${customerServiceWhatsapp}?text=${encodeURIComponent(`Halo NEW RAJAWALI MOTOR, saya ingin bertanya tentang layanan ${detailService.title}.`)}`} target="_blank" rel="noreferrer">
                       <MessageCircle size={16} /> {t('Tanya admin')}
                     </a>
                   </div>
@@ -1855,7 +1860,7 @@ function MobileApp() {
                   ) : (
                     <div className="empty-history-card"><CalendarDays size={24} /><strong>{t('Belum ada riwayat servis')}</strong><p>{t('Booking pertamamu akan muncul di halaman ini.')}</p><button className="mobile-secondary-button" onClick={() => changeScreen('booking')}>{t('Buat booking')}</button></div>
                   )}
-                  <div className="mobile-address-card"><MapPin size={17} /><div><strong>HM MOTOR · Kebumen</strong><small>{t('Butuh bantuan? Kami siap membantu.')}</small></div><a href="https://maps.google.com/?q=HM+MOTOR+Kebumen" target="_blank" rel="noreferrer" aria-label={t('Lihat lokasi')}><ArrowRight size={16} /></a></div>
+                  <div className="mobile-address-card"><MapPin size={17} /><div><strong>NEW RAJAWALI MOTOR · Kebumen</strong><small>Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia</small></div><a href="https://www.google.com/maps/search/?api=1&query=-7.665361,109.661494" target="_blank" rel="noreferrer" aria-label={t('Lihat lokasi')}><ArrowRight size={16} /></a></div>
                 </section>
               )}
 
@@ -2090,14 +2095,14 @@ function MobileApp() {
                       <div className="auth-security-note"><ShieldCheck size={15} /> {t('Data pelanggan terlindungi.')}</div>
                     </div>
                   )}
-                  <div className="mobile-help-card"><MessageCircle size={18} /><div><strong>{t('Perlu bantuan?')}</strong><small>{t('Hubungi tim HM MOTOR via WhatsApp.')}</small></div><a href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer" aria-label="Chat WhatsApp"><ArrowRight size={16} /></a></div>
+                  <div className="mobile-help-card"><MessageCircle size={18} /><div><strong>{t('Perlu bantuan?')}</strong><small>{t('Hubungi tim NEW RAJAWALI MOTOR via WhatsApp.')}</small></div><a href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer" aria-label="Chat WhatsApp"><ArrowRight size={16} /></a></div>
                 </section>
               )}
 
               {screen === 'chat' && (
                 <section className="mobile-chat-screen">
                   <div className="mobile-page-heading">
-                    <div><span className="mobile-eyebrow">{t('BANTUAN HM MOTOR')}</span><h1>{chatMode === 'admin' && session ? t('Chat admin') : t('Chat asisten')}</h1></div>
+                    <div><span className="mobile-eyebrow">{t('BANTUAN NEW RAJAWALI MOTOR')}</span><h1>{chatMode === 'admin' && session ? t('Chat admin') : t('Chat asisten')}</h1></div>
                     <span className="page-heading-icon"><MessageCircle size={20} /></span>
                   </div>
                   {!session && <p className="mobile-chat-notice" role="status">{t('FAQ tersedia tanpa login. Masuk untuk fitur chat AI dan riwayat akun.')}</p>}
@@ -2129,7 +2134,7 @@ function MobileApp() {
                           </div>
                         ) : chatMessages.map((message, index) => (
                           <div className={`mobile-chat-message ${message.role}`} key={`${index}-${message.role}`}>
-                            <small>{message.role === 'assistant' ? (message.source === 'faq' ? 'FAQ HM MOTOR' : t('ASISTEN HM MOTOR')) : t('Anda')}</small>
+                            <small>{message.role === 'assistant' ? (message.source === 'faq' ? 'FAQ NEW RAJAWALI MOTOR' : t('ASISTEN NEW RAJAWALI MOTOR')) : t('Anda')}</small>
                             <p>{message.content}</p>
                             {typeof message.at === 'number' && (
                               <time dateTime={new Date(message.at).toISOString()}>
@@ -2138,7 +2143,7 @@ function MobileApp() {
                             )}
                           </div>
                         ))}
-                        {chatBusy && <div className="mobile-chat-message assistant"><small>{t('ASISTEN HM MOTOR')}</small><p>{t('Menyiapkan jawaban...')}</p></div>}
+                        {chatBusy && <div className="mobile-chat-message assistant"><small>{t('ASISTEN NEW RAJAWALI MOTOR')}</small><p>{t('Menyiapkan jawaban...')}</p></div>}
                         {chatNotice && <p className="mobile-chat-notice" role="status">{chatNotice}</p>}
                       </div>
                       <form className="mobile-chat-composer" onSubmit={submitChat}>
@@ -2156,7 +2161,7 @@ function MobileApp() {
                           {chatBusy ? t('Mengirim...') : t('Kirim pesan')} <ArrowRight size={17} />
                         </button>
                       </form>
-                      <div className="mobile-help-card"><MessageCircle size={18} /><div><strong>{t('Butuh bantuan langsung?')}</strong><small>{t('Hubungi admin HM MOTOR via WhatsApp.')}</small></div><a href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer" aria-label="Chat WhatsApp"><ArrowRight size={16} /></a></div>
+                      <div className="mobile-help-card"><MessageCircle size={18} /><div><strong>{t('Butuh bantuan langsung?')}</strong><small>{t('Hubungi admin NEW RAJAWALI MOTOR via WhatsApp.')}</small></div><a href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer" aria-label="Chat WhatsApp"><ArrowRight size={16} /></a></div>
                     </>
                   )}
                 </section>
@@ -2522,7 +2527,7 @@ function PaymentSettingsView({ settings, error, language }: { settings: PaymentS
       {hasQris && (
         <div className="mobile-payment-qris">
           <strong>QRIS</strong>
-          <img src={settings.qris_image_url} alt="QRIS pembayaran HM MOTOR" loading="lazy" />
+          <img src={settings.qris_image_url} alt="QRIS pembayaran NEW RAJAWALI MOTOR" loading="lazy" />
           <PaymentFileActions
             fileName="QRIS pembayaran"
             contentType="image/jpeg"
@@ -2610,6 +2615,30 @@ function ServicePartArt({ kind, className }: { kind: ServicePartKind; className:
         <path className="part-metal" d="M24 11v27" />
         <path className="part-accent" d="m17 13 14 4-14 4 14 4-14 4 14 4-7 3" />
         <path className="part-shell" d="M20 12h8v3h-8zM20 34h8v4h-8z" />
+      </>
+    ),
+    ac: (
+      <>
+        <circle className="part-shell" cx="24" cy="24" r="15" />
+        <path className="part-metal" d="M24 13v22M14.5 18.5l19 11M33.5 18.5l-19 11" />
+        <circle className="part-accent-fill" cx="24" cy="24" r="2.5" />
+      </>
+    ),
+    modification: (
+      <>
+        <path className="part-shell" d="M10 32l3-10c.6-2 2-3 4-3h14c2 0 3.4 1 4 3l3 10v8H10z" />
+        <path className="part-metal" d="M14 27h20M18 40h12" />
+        <circle className="part-accent-fill" cx="16" cy="34" r="2" />
+        <circle className="part-accent-fill" cx="32" cy="34" r="2" />
+      </>
+    ),
+    paint: (
+      <>
+        <rect className="part-shell" x="13" y="12" width="16" height="24" rx="3" />
+        <path className="part-metal" d="M29 17h7l5 4v5H29M18 22h6M18 28h6M18 36h12" />
+        <circle className="part-accent-fill" cx="42" cy="16" r="1.5" />
+        <circle className="part-accent-fill" cx="44" cy="21" r="1.5" />
+        <circle className="part-accent-fill" cx="42" cy="26" r="1.5" />
       </>
     ),
   }

@@ -115,7 +115,7 @@ function CustomerSupportChat({ userId, t, locale, whatsapp }: Props) {
   return (
     <div className="support-chat">
       <p className="mobile-chat-disclaimer">
-        {t('Pesan Anda diteruskan ke admin HM MOTOR. Balasan masuk otomatis tanpa memuat ulang halaman.')}
+        {t('Pesan Anda diteruskan ke admin NEW RAJAWALI MOTOR. Balasan masuk otomatis tanpa memuat ulang halaman.')}
       </p>
 
       <div className="mobile-chat-thread" ref={threadRef} onScroll={handleThreadScroll}>
@@ -131,7 +131,7 @@ function CustomerSupportChat({ userId, t, locale, whatsapp }: Props) {
           const fromCustomer = message.sender_id === userId
           return (
             <div className={`mobile-chat-message ${fromCustomer ? 'user' : 'assistant'}`} key={message.id}>
-              <small>{fromCustomer ? t('Anda') : t('ADMIN HM MOTOR')}</small>
+              <small>{fromCustomer ? t('Anda') : t('ADMIN NEW RAJAWALI MOTOR')}</small>
               <p>{message.body}</p>
               <time dateTime={message.created_at}>{formatSupportTime(message.created_at, locale)}</time>
             </div>
@@ -166,7 +166,7 @@ function CustomerSupportChat({ userId, t, locale, whatsapp }: Props) {
         <MessageCircle size={18} />
         <div>
           <strong>{t('Butuh bantuan langsung?')}</strong>
-          <small>{t('Hubungi admin HM MOTOR via WhatsApp.')}</small>
+          <small>{t('Hubungi admin NEW RAJAWALI MOTOR via WhatsApp.')}</small>
         </div>
         <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer" aria-label="Chat WhatsApp"><ArrowRight size={16} /></a>
       </div>

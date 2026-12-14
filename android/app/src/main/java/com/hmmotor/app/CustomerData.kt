@@ -254,7 +254,7 @@ data class PaymentSettingsRecord(
     @SerialName("qris_image_url") val qrisImageUrl: String = "",
     val instructions: String = "",
     @SerialName("enabled_methods") val enabledMethods: List<String> = emptyList(),
-    @SerialName("customer_service_whatsapp") val customerServiceWhatsapp: String = "6281249082558",
+    @SerialName("customer_service_whatsapp") val customerServiceWhatsapp: String = "6281213429736",
     @SerialName("updated_at") val updatedAt: String = ""
 )
 
@@ -280,7 +280,7 @@ object CustomerData {
         val suffix = ByteArray(8).also { random.nextBytes(it) }
             .joinToString("") { "%02X".format(it) }
         val year = Calendar.getInstance().get(Calendar.YEAR)
-        return "HM-$year-$suffix"
+        return "RJW-$year-$suffix"
     }
 
     suspend fun createBooking(id: String, booking: BookingDraft) {

@@ -1,6 +1,6 @@
-# HM MOTOR — Workshop Management
+# NEW RAJAWALI MOTOR — Workshop Management
 
-Website bengkel HM MOTOR Kebumen berbasis React, TypeScript, Vite, Supabase, Framer Motion, dan lucide-react.
+Website bengkel NEW RAJAWALI MOTOR Kebumen berbasis React, TypeScript, Vite, Supabase, Framer Motion, dan lucide-react.
 
 ## Jalankan lokal
 
@@ -88,8 +88,10 @@ Admin: https://hm-motor-kebumen-app-3hh.pages.dev/admin
 Web dibangun sebagai situs statis ke folder `dist`. Untuk rilis berikutnya:
 
 ```bash
-npx wrangler pages deploy dist --project-name hm-motor-kebumen-app
+npx wrangler pages deploy dist --project-name hm-motor-kebumen-app --branch master
 ```
+
+Catatan: project Cloudflare memakai branch produksi `master`; tanpa `--branch master` deployment masuk sebagai preview dan alias produksi tidak berubah.
 
 Bangun aplikasi dengan `VITE_SUPABASE_URL` serta `VITE_SUPABASE_PUBLISHABLE_KEY` tersedia di environment build. Cloudflare Pages menyajikan `/app` dan `/admin` sebagai clean URLs untuk file HTML terkait. Domain produksi sudah ditambahkan sebagai Site URL dan allowed redirect URL di Supabase Authentication → URL Configuration. Google OAuth tetap menggunakan callback Supabase.
 

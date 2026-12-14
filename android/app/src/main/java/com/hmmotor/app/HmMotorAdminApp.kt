@@ -119,6 +119,8 @@ import com.hmmotor.app.designsystem.Page
 import com.hmmotor.app.designsystem.PaleRed
 import com.hmmotor.app.designsystem.Panel
 import com.hmmotor.app.designsystem.PanelSoft
+import com.hmmotor.app.designsystem.SuccessTint
+import com.hmmotor.app.designsystem.RajawaliLogo
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
@@ -365,7 +367,7 @@ fun HmMotorAdminApp() {
                     modifier = Modifier.padding(insets)
                 )
                 roleChecked && role == null -> AccessPanel(
-                    message = "Akun ini belum terdaftar sebagai staf HM MOTOR.",
+                    message = "Akun ini belum terdaftar sebagai staf NEW RAJAWALI MOTOR.",
                     onSignOut = {
                         scope.launch { SupabaseBackend.client.auth.signOut() }
                     },
@@ -928,7 +930,13 @@ private fun AdminLoginScreen(
                 .padding(horizontal = 24.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.Center
         ) {
-        Text("HM MOTOR", color = BrandRed, fontWeight = FontWeight.Black, fontSize = 14.sp, letterSpacing = 1.6.sp)
+        RajawaliLogo(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .width(240.dp)
+                .height(80.dp)
+        )
+        Spacer(Modifier.height(12.dp))
         Text("Panel Operasional", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text("Masuk dengan akun staf yang terdaftar.", color = Muted)
         Spacer(Modifier.height(12.dp))
@@ -1254,8 +1262,14 @@ private fun AdminDashboard(
         ) {
         if (!imeVisible && selectedTab != "chat") {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                RajawaliLogo(
+                    modifier = Modifier
+                        .width(92.dp)
+                        .height(31.dp)
+                )
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("HM MOTOR · BENGKEL", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("NEW RAJAWALI MOTOR · BENGKEL", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text("Operasional bengkel", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("${profile?.fullName?.takeIf(String::isNotBlank) ?: email} · ${role.replaceFirstChar(Char::uppercase)}", color = Muted, fontSize = 11.sp)
                 }
@@ -2064,7 +2078,7 @@ private fun AdminBillingProposalCard(
             Text(
                 "$statusText · ${if (proposal.paymentMethod == "qris") "QRIS" else "Transfer bank"} · $paymentStateText",
                 color = if (proposal.paymentStatus == "verified" || proposal.adminPaymentStatus == "paid") {
-                    Color(0xFF66C58A)
+                    SuccessTint
                 } else {
                     Muted
                 },
@@ -2517,7 +2531,7 @@ private fun AdminPaymentSettingsForm(
                 maxLines = 4,
                 modifier = Modifier.fillMaxWidth()
             )
-            if (notice.isNotBlank()) Text(notice, color = Color(0xFF9EE6B0), fontSize = 12.sp)
+            if (notice.isNotBlank()) Text(notice, color = SuccessTint, fontSize = 12.sp)
             Button(
                 onClick = {
                     val bankFields = listOf(bankName.trim(), bankAccountNumber.trim(), bankAccountName.trim())
@@ -2617,7 +2631,7 @@ private fun AdminProfileDialog(
                 OutlinedButton(onClick = onToggleTheme, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                     Text(if (darkTheme) "Mode terang" else "Mode gelap")
                 }
-                if (notice.isNotBlank()) Text(notice, color = Color(0xFF69C58B), fontSize = 12.sp)
+                if (notice.isNotBlank()) Text(notice, color = SuccessTint, fontSize = 12.sp)
             }
         },
         confirmButton = {
@@ -2644,7 +2658,7 @@ private fun AdminAiAgentPanel(
                 enabled = false,
                 model = "gpt-4o-mini",
                 endpoint = "https://api.openai.com/v1/chat/completions",
-                systemPrompt = "Kamu adalah asisten layanan pelanggan HM MOTOR. Jawab dalam Bahasa Indonesia dengan ramah dan singkat. Bantu pertanyaan umum tentang servis, booking, pembayaran, dan penggunaan aplikasi. Jangan mengarang harga, jam operasional, ketersediaan slot, status kendaraan, atau data transaksi; arahkan pelanggan menghubungi admin melalui WhatsApp untuk informasi spesifik. Jangan meminta kata sandi, OTP, nomor kartu, atau data sensitif. Kamu tidak memiliki akses atau izin untuk mengubah data booking, pembayaran, atau operasional.",
+                systemPrompt = "Kamu adalah asisten layanan pelanggan NEW RAJAWALI MOTOR. Jawab dalam Bahasa Indonesia dengan ramah dan singkat. Bantu pertanyaan umum tentang servis, booking, pembayaran, dan penggunaan aplikasi. Jangan mengarang harga, jam operasional, ketersediaan slot, status kendaraan, atau data transaksi; arahkan pelanggan menghubungi admin melalui WhatsApp untuk informasi spesifik. Jangan meminta kata sandi, OTP, nomor kartu, atau data sensitif. Kamu tidak memiliki akses atau izin untuk mengubah data booking, pembayaran, atau operasional.",
                 temperature = 0.3,
                 telegramEnabled = false,
                 telegramAdminBindings = emptyMap(),
@@ -2702,7 +2716,7 @@ private fun AdminAiAgentPanel(
                             Text("Memuat konfigurasi...")
                         }
                     } else if (!loaded) {
-                        if (errorMessage.isNotBlank()) Text(errorMessage, color = Color(0xFFEF6A6A), fontSize = 12.sp)
+                        if (errorMessage.isNotBlank()) Text(errorMessage, color = DangerTint, fontSize = 12.sp)
                         OutlinedButton(
                             onClick = { loadAttempt += 1 },
                             modifier = Modifier.fillMaxWidth()
@@ -2917,8 +2931,8 @@ private fun AdminAiAgentPanel(
                             if (webhookBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                             else Text("Hubungkan webhook Telegram")
                         }
-                        if (errorMessage.isNotBlank()) Text(errorMessage, color = Color(0xFFEF6A6A), fontSize = 12.sp)
-                        if (notice.isNotBlank()) Text(notice, color = Color(0xFF69C58B), fontSize = 12.sp)
+                        if (errorMessage.isNotBlank()) Text(errorMessage, color = DangerTint, fontSize = 12.sp)
+                        if (notice.isNotBlank()) Text(notice, color = SuccessTint, fontSize = 12.sp)
                     }
                     Text("Webhook URL", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                     SelectionContainer {
@@ -3522,7 +3536,7 @@ private fun AdminPaymentCard(
                 if (!payment.reference.isNullOrBlank()) Text(payment.reference, color = Muted, fontSize = 11.sp)
                 if (canConfirm) {
                     TextButton(onClick = { confirmPayment = true }, enabled = !busy) {
-                        Text(if (busy) "Memproses..." else "Konfirmasi pembayaran", color = Color(0xFF9FE0A8), fontSize = 11.sp)
+                        Text(if (busy) "Memproses..." else "Konfirmasi pembayaran", color = SuccessTint, fontSize = 11.sp)
                     }
                 }
                 if (canVoid) {

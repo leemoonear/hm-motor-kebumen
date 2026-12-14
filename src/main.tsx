@@ -9,8 +9,8 @@ const isNative = Capacitor.isNativePlatform()
 root.render(
   <div className="app-startup" role="status" aria-live="polite">
     <header className="app-startup-header">
-      <img src="/favicon.svg" alt="" />
-      <strong>HM MOTOR</strong>
+      <img src="/logo/rajawali-logo-dark.png" alt="NEW RAJAWALI MOTOR" />
+      <strong>NEW RAJAWALI MOTOR</strong>
       <span>Menyiapkan aplikasi...</span>
     </header>
     <div className="app-startup-skeleton" aria-hidden="true">
@@ -32,10 +32,10 @@ void app.then(({ default: App }) => {
     </StrictMode>,
   )
 }).catch((error: unknown) => {
-  console.error('HM MOTOR gagal dimuat.', error)
+  console.error('NEW RAJAWALI MOTOR gagal dimuat.', error)
   root.render(
     <div className="app-startup app-startup-error" role="alert">
-      <strong>HM MOTOR belum dapat dibuka</strong>
+      <strong>NEW RAJAWALI MOTOR belum dapat dibuka</strong>
       <span>Periksa koneksi, lalu muat ulang aplikasi.</span>
       <button type="button" onClick={() => window.location.reload()}>Muat ulang</button>
     </div>,

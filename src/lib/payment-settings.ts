@@ -18,7 +18,7 @@ export const emptyPaymentSettings: PaymentSettings = {
   qris_image_url: '',
   instructions: '',
   enabled_methods: [],
-  customer_service_whatsapp: '6281249082558',
+  customer_service_whatsapp: '6281213429736',
   updated_at: '',
 }
 
@@ -42,7 +42,7 @@ export const createPaymentContactLink = (
   amount: number,
 ) => {
   const message = [
-    'Halo HM MOTOR, saya ingin membayar tagihan servis.',
+    'Halo NEW RAJAWALI MOTOR, saya ingin membayar tagihan servis.',
     `Referensi tagihan: ${reference}`,
     `Rincian: ${description}`,
     `Sisa tagihan: Rp ${amount.toLocaleString('id-ID')}`,

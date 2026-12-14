@@ -1,2 +1,5 @@
-export const CUSTOMER_SERVICE_WHATSAPP = '6281249082558'
-export const CUSTOMER_SERVICE_DISPLAY_NUMBER = '0812-4908-2558'
+export const WORKSHOP_NAME = 'NEW RAJAWALI MOTOR'
+export const WORKSHOP_ADDRESS = 'Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia'
+export const WORKSHOP_MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=-7.665361,109.661494'
+export const CUSTOMER_SERVICE_WHATSAPP = '6281213429736'
+export const CUSTOMER_SERVICE_DISPLAY_NUMBER = '0812-1342-9736'

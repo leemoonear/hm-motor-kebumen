@@ -178,7 +178,7 @@ function withCommandAudit(action: Json, fields: Record<string, Json>): Json {
   return { ...record, audit: { ...audit, ...fields } };
 }
 
-const systemPrompt = `You are a constrained operations planner for HM MOTOR. Convert the administrator's Indonesian message into exactly one JSON object and no prose. Never execute anything and never invent record IDs. If a necessary value or ID is missing, return {"action":"clarify","question":"..."}.
+const systemPrompt = `You are a constrained operations planner for NEW RAJAWALI MOTOR. Convert the administrator's Indonesian message into exactly one JSON object and no prose. Never execute anything and never invent record IDs. If a necessary value or ID is missing, return {"action":"clarify","question":"..."}.
 Allowed actions and exact fields:
 {"action":"summary"}
 {"action":"list_bookings"}
@@ -854,7 +854,7 @@ async function processMessage(
     await sendMessage(
       token,
       message.chat.id,
-      "Asisten operasional HM MOTOR siap membantu. Tanyakan ringkasan/daftar booking, inventaris, keuangan, bukti menunggu, ubah status, buat penawaran, terbitkan invoice, tinjau bukti pembayaran, konfirmasi pembayaran manual, atau undang staf. Setiap perubahan memerlukan konfirmasi tombol dan mengikuti peran akun staf Anda.",
+      "Asisten operasional NEW RAJAWALI MOTOR siap membantu. Tanyakan ringkasan/daftar booking, inventaris, keuangan, bukti menunggu, ubah status, buat penawaran, terbitkan invoice, tinjau bukti pembayaran, konfirmasi pembayaran manual, atau undang staf. Setiap perubahan memerlukan konfirmasi tombol dan mengikuti peran akun staf Anda.",
     );
     return;
   }

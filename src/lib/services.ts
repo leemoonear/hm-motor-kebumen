@@ -1,4 +1,4 @@
-export type ServicePart = 'piston' | 'oil-filter' | 'brake-disc' | 'spark-plug' | 'battery' | 'shock'
+export type ServicePart = 'piston' | 'oil-filter' | 'brake-disc' | 'spark-plug' | 'battery' | 'shock' | 'ac' | 'modification' | 'paint'
 
 export type ServiceDefinition = {
   id: string
@@ -216,6 +216,106 @@ export const services: ServiceDefinition[] = [
       'Penjelasan temuan dan prioritas perbaikan',
       'Perbaikan atau penggantian sesuai persetujuan',
       'Uji jalan dan pengecekan akhir',
+    ],
+  },
+  {
+    id: 'ac-service',
+    title: 'Servis AC Mobil',
+    note: 'Kabin kembali dingin',
+    description: 'Inspeksi, pengisian freon, dan perbaikan AC mobil.',
+    longDescription: 'Pemeriksaan menyeluruh sistem AC mobil mulai dari kompresor, evaporator, dan condenser hingga filter kabin, disertai perbaikan bocor dan pengisian freon sesuai kondisi kendaraan.',
+    part: 'ac',
+    problems: [
+      'AC tidak dingin atau hanya mengeluarkan angin',
+      'Suhu kabin tidak turun meski AC dinyalakan lama',
+      'Freon cepat habis karena kebocoran',
+      'Kompresor berbunyi atau AC mati total',
+    ],
+    symptoms: [
+      'Udara dari ventilasi terasa hangat',
+      'Muncul bau apek dari AC',
+      'Kompresor tidak berputar atau bersuara kasar',
+      'Kaca mobil cepat berembun dari dalam',
+    ],
+    benefits: [
+      'Suhu kabin kembali dingin dan stabil',
+      'Sumber kebocoran freon ditemukan dan diperbaiki',
+      'Performa kompresor diperiksa menyeluruh',
+      'Udara kabin lebih bersih dengan filter yang layak',
+    ],
+    procedures: [
+      'Inspeksi dan diagnosa sistem AC',
+      'Pemeriksaan tekanan dan pengisian freon',
+      'Deteksi dan perbaikan kebocoran',
+      'Pembersihan evaporator dan condenser',
+      'Pemeriksaan kompresor dan filter kabin',
+      'Uji suhu akhir di kabin',
+    ],
+  },
+  {
+    id: 'car-modification',
+    title: 'Modifikasi Mobil',
+    note: 'Tampil beda, tetap aman',
+    description: 'Modifikasi eksterior, interior, dan pencahayaan.',
+    longDescription: 'Modifikasi kendaraan untuk tampilan dan fungsi, mulai dari eksterior dan interior hingga upgrade pencahayaan serta pemasangan aksesori dengan memperhatikan keamanan instalasi.',
+    part: 'modification',
+    problems: [
+      'Tampilan kendaraan terasa standar dan membosankan',
+      'Pencahayaan malam hari kurang terang',
+      'Aksesori yang diinginkan belum terpasang',
+      'Kenyamanan kabin ingin ditingkatkan',
+    ],
+    symptoms: [
+      'Lampu bawaan terasa kurang terang di malam hari',
+      'Interior terasa polos dan kurang fungsional',
+      'Pemasangan aksesori pernah gagal atau longgar',
+      'Tampilan mobil ingin dibedakan dari standar',
+    ],
+    benefits: [
+      'Tampilan mobil lebih personal dan segar',
+      'Pencahayaan dan visibilitas malam meningkat',
+      'Aksesori terpasang rapi dan berfungsi baik',
+      'Bodi dan kelistrikan diperiksa sebelum pemasangan',
+    ],
+    procedures: [
+      'Konsultasi konsep dan kebutuhan modifikasi',
+      'Pemeriksaan bodi dan kelistrikan kendaraan',
+      'Penjelasan opsi pemasangan dan estimasi',
+      'Pemasangan sesuai persetujuan',
+      'Uji fungsi dan pengecekan akhir',
+    ],
+  },
+  {
+    id: 'body-repainting',
+    title: 'Body Repair & Cat',
+    note: 'Rapikan penampilan',
+    description: 'Perbaikan bodi penyok dan pengecatan ulang.',
+    longDescription: 'Perbaikan kerusakan bodi seperti penyok dan panel yang tidak rata, dilanjutkan pengecatan ulang dan restorasi cat agar tampilan kendaraan kembali rapi dan warnanya segar.',
+    part: 'paint',
+    problems: [
+      'Bodi penyok atau panel tidak rata',
+      'Cat baret, terkelupas, atau kusam',
+      'Warna cat tidak seragam antar panel',
+      'Tampilan kendaraan terlihat lelah dan tua',
+    ],
+    symptoms: [
+      'Ada lekukan atau gelombang pada panel bodi',
+      'Cat mengelupas sampai ke dasar',
+      'Warna pudar karena usia dan cuaca',
+      'Panel bergeser atau celah tidak sejajar',
+    ],
+    benefits: [
+      'Permukaan bodi kembali rata dan rapi',
+      'Warna cat segar dan lebih seragam',
+      'Perlindungan bodi dari korosi meningkat',
+      'Nilai tampilan kendaraan kembali naik',
+    ],
+    procedures: [
+      'Inspeksi kerusakan bodi dan cat',
+      'Perbaikan penyok dan panel sesuai kondisi',
+      'Persiapan permukaan dan pendempulan',
+      'Pengecatan dan penyelarasan warna',
+      'Poles akhir dan inspeksi hasil',
     ],
   },
 ]

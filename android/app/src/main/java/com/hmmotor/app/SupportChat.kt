@@ -190,7 +190,7 @@ internal fun CustomerSupportChat(
             TextButton(onClick = onBack) { Text("Kembali") }
             Column {
                 Text("CHAT ADMIN", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text("Bantuan langsung HM MOTOR", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Bantuan langsung NEW RAJAWALI MOTOR", fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
         }
 
