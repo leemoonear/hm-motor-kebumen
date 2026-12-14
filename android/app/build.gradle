@@ -1,0 +1,148 @@
+apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+apply plugin: 'org.jetbrains.kotlin.plugin.serialization'
+
+def readLocalEnv = { String key ->
+    def envFile = rootProject.file('../.env.local')
+    if (!envFile.isFile()) {
+        throw new GradleException('Missing .env.local required to configure Supabase for Android.')
+    }
+
+    def line = envFile.readLines('UTF-8').find { it.trim().startsWith("${key}=") }
+    if (line == null) {
+        throw new GradleException("Missing ${key} in .env.local.")
+    }
+
+    def value = line.trim().substring(key.length() + 1).trim()
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+        value = value.substring(1, value.length() - 1)
+    }
+    if (value.isEmpty()) {
+        throw new GradleException("${key} in .env.local must not be empty.")
+    }
+    value
+}
+
+def buildConfigString = { String value ->
+    '"' + value.replace('\\', '\\\\').replace('"', '\\"') + '"'
+}
+
+// Release signing is optional: when android/keystore.properties (gitignored,
+// never committed) exists, release builds are signed with it; otherwise
+// they stay unsigned.
+def keystorePropsFile = rootProject.file("keystore.properties")
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystoreProps.load(new FileInputStream(keystorePropsFile))
+}
+
+android {
+    namespace = "com.rajawalimotor.app"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.rajawalimotor.app"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 4
+        versionName "2.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField "String", "SUPABASE_URL", buildConfigString(readLocalEnv('VITE_SUPABASE_URL'))
+        buildConfigField "String", "SUPABASE_PUBLISHABLE_KEY", buildConfigString(readLocalEnv('VITE_SUPABASE_PUBLISHABLE_KEY'))
+        buildConfigField "String", "GOOGLE_WEB_CLIENT_ID", buildConfigString(readLocalEnv('GOOGLE_WEB_CLIENT_ID'))
+    }
+
+    flavorDimensions "application"
+    productFlavors {
+        customer {
+            dimension "application"
+            applicationId "com.rajawalimotor.app"
+            buildConfigField "String", "APP_KIND", '"customer"'
+            buildConfigField "String", "OAUTH_SCHEME", '"com.rajawalimotor.app"'
+        }
+        admin {
+            dimension "application"
+            applicationId "com.rajawalimotor.admin"
+            buildConfigField "String", "APP_KIND", '"admin"'
+            buildConfigField "String", "OAUTH_SCHEME", '"com.rajawalimotor.admin"'
+        }
+    }
+
+    signingConfigs {
+        if (keystorePropsFile.exists()) {
+            release {
+                storeFile file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (keystorePropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    buildFeatures {
+        compose true
+        buildConfig true
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs = []
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled true
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation 'androidx.activity:activity-compose:1.12.4'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.10.0'
+
+    implementation platform('androidx.compose:compose-bom:2025.12.00')
+    implementation 'androidx.compose.animation:animation'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material:material-icons-extended'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-core'
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-tooling-preview'
+    implementation 'io.coil-kt:coil-compose:2.7.0'
+
+    implementation 'androidx.credentials:credentials:1.6.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.2.1'
+
+    implementation platform('io.github.jan-tennert.supabase:bom:3.2.6')
+    implementation 'io.github.jan-tennert.supabase:auth-kt'
+    implementation 'io.github.jan-tennert.supabase:postgrest-kt'
+    implementation 'io.github.jan-tennert.supabase:realtime-kt'
+    implementation 'io.github.jan-tennert.supabase:functions-kt'
+    implementation 'io.github.jan-tennert.supabase:storage-kt'
+    implementation 'io.ktor:ktor-client-android:3.3.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0'
+
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}

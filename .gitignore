@@ -1,0 +1,49 @@
+# Local MCP/tool configuration (machine-specific, not project source)
+.mcp.json
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+supabase/functions/.env
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+aapt2
+
+# Generated application artifacts
+*.apk
+*.aab
+*.idsig
+*.tmp.apk
+supabase/.temp/
+.wrangler/
+android/.kotlin/
+
+# Android signing keys and credentials
+*.jks
+*.keystore
+keystore.properties
+signing.properties
