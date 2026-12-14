@@ -9,7 +9,7 @@ const isNative = Capacitor.isNativePlatform()
 root.render(
   <div className="app-startup" role="status" aria-live="polite">
     <header className="app-startup-header">
-      <img src="/logo/rajawali-logo-dark.png" alt="NEW RAJAWALI MOTOR" />
+      <img src="/logo/rajawali-head.png" alt="NEW RAJAWALI MOTOR" />
       <strong>NEW RAJAWALI MOTOR</strong>
       <span>Menyiapkan aplikasi...</span>
     </header>

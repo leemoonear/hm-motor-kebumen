@@ -2325,7 +2325,7 @@ function AdminApp() {
       {!isLoading && session && staffRole && (
         <aside className="admin-sidebar">
           <a className="brand admin-brand" href="/" aria-label="NEW RAJAWALI MOTOR beranda">
-            <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+            <span className="brand-mark"><img src="/logo/rajawali-head.png" alt="" /></span>
             <span className="brand-lockup"><span className="brand-name"><strong>NEW RAJAWALI</strong><b>MOTOR</b></span><small>AUTOMOTIVE WORKSHOP</small></span>
           </a>
           <nav className="admin-nav" aria-label={language === 'en' ? 'Admin navigation' : 'Navigasi admin'}>
@@ -2356,7 +2356,7 @@ function AdminApp() {
         ) : !session ? (
           <section className="admin-login">
             <div className="admin-login-card">
-              <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+              <span className="brand-mark"><img src="/logo/rajawali-head.png" alt="NEW RAJAWALI MOTOR" /></span>
               <select
                 className="admin-language-select"
                 aria-label={t('Pilih bahasa')}
@@ -2384,7 +2384,7 @@ function AdminApp() {
         ) : !staffRole ? (
           <section className="admin-login">
             <div className="admin-login-card">
-              <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+              <span className="brand-mark"><img src="/logo/rajawali-head.png" alt="NEW RAJAWALI MOTOR" /></span>
               <div className="section-label">{t('Akses admin')}</div>
               <h1>{t('Akun staf diperlukan')}</h1>
               <p>{adminError || t('Akun ini tidak memiliki akses ke dashboard admin.')}</p>

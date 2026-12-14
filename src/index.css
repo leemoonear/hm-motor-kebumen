@@ -1520,5 +1520,5 @@ section[id^="admin-"] { scroll-margin-top: 24px; }
 .theme-light .brand-logo-dark { display: block; }
 .theme-light .brand-logo-light { display: none; }
 .brand-mark { background: transparent; box-shadow: none; overflow: visible; }
-.admin-login-card > .brand-mark { width: 220px; height: 74px; background: transparent; }
-.app-startup-header img { width: 210px; height: auto; }
+.admin-login-card > .brand-mark { width: 150px; height: 120px; background: transparent; }
+.app-startup-header img { width: 112px; height: auto; }

@@ -145,7 +145,7 @@
 
 ## NEW RAJAWALI MOTOR rebranding (2026-12-14, in progress on `rebranding-rajawali`)
 
-- Full visual identity change to pure black (#000000) × racing red (#E00027) via the existing design-token systems on Android and Web (light variants derived for contrast); supplied Rajawali logo used unmodified, with a mechanically derived white-wordmark variant for dark surfaces. Launcher/splash/favicon use the full logo.
+- Full visual identity change to pure black (#000000) × racing red (#E00027) via the existing design-token systems on Android and Web (light variants derived for contrast); supplied Rajawali logo used unmodified, with a mechanically derived white-wordmark variant for dark surfaces. Launcher/splash/favicon use the eagle-head mark cropped proportionally from the supplied logo.
 - All visible HM MOTOR branding replaced (app labels, headers, login, splash, invoice/receipt printing, WhatsApp templates, AI/Telegram prompts, web titles/meta). Internal package IDs, database identifiers, and auth contracts unchanged.
 - Service catalog extended from 6 to 9 entries with preserved IDs plus new `ac-service` (Servis AC Mobil), `car-modification`, and `body-repainting`, with matching Android entries and EN translations; no invented prices/durations.
 - Official contact integration: WhatsApp 0812-1342-9736 (6281213429736), Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, and Google Maps coordinates -7.665361,109.661494 across landing, customer portal, Android, and FAQ bots.

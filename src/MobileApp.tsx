@@ -1424,7 +1424,7 @@ function MobileApp() {
         <div className="mobile-app-content">
           <header className="mobile-topbar">
             <a className="mobile-brand" href="/app.html" aria-label={`NEW RAJAWALI MOTOR ${t('Beranda')}`}>
-              <span className="mobile-brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+              <span className="mobile-brand-mark"><img src="/logo/rajawali-head.png" alt="" /></span>
               <span className="mobile-brand-lockup"><span className="mobile-brand-name"><strong>NEW RAJAWALI</strong><b>MOTOR</b></span><small>AUTOMOTIVE WORKSHOP</small></span>
             </a>
             <select

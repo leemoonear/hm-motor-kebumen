@@ -21,7 +21,7 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:background">@color/window_background</item>
         <item name="windowSplashScreenBackground">@color/window_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/rajawali_logo_dark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/rajawali_head</item>
         <item name="postSplashScreenTheme">@style/AppTheme</item>
     </style>
 

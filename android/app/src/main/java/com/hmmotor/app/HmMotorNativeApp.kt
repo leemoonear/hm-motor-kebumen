@@ -1469,9 +1469,7 @@ private fun AppHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         RajawaliLogo(
-            modifier = Modifier
-                .width(104.dp)
-                .height(35.dp)
+            modifier = Modifier.size(40.dp)
         )
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {

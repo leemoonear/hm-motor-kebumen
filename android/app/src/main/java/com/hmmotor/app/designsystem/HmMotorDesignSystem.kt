@@ -427,17 +427,16 @@ internal fun HmMoneyText(
 }
 
 /**
- * Official NEW RAJAWALI MOTOR logo. The supplied artwork is used unmodified
- * on light surfaces; on the pure-black dark surface a derived variant whose
- * black wordmark pixels are white (same shapes/proportions) keeps it legible.
+ * Official NEW RAJAWALI MOTOR brand mark: the eagle head cropped
+ * proportionally (no distortion) from the supplied full logo. The head's
+ * red/blue artwork is legible on both light and pure-black surfaces, so a
+ * single asset serves both themes. The full lockup is kept unchanged in
+ * `rajawali_logo`/`rajawali_logo_dark` for large-format placements.
  */
 @Composable
 internal fun RajawaliLogo(modifier: Modifier = Modifier) {
-    val isDarkSurface = MaterialTheme.colorScheme.background == Color.Black
     Image(
-        painter = painterResource(
-            if (isDarkSurface) R.drawable.rajawali_logo_dark else R.drawable.rajawali_logo
-        ),
+        painter = painterResource(R.drawable.rajawali_head),
         contentDescription = "NEW RAJAWALI MOTOR",
         modifier = modifier,
         contentScale = ContentScale.Fit

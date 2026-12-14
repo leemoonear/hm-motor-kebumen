@@ -933,8 +933,7 @@ private fun AdminLoginScreen(
         RajawaliLogo(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .width(240.dp)
-                .height(80.dp)
+                .size(132.dp)
         )
         Spacer(Modifier.height(12.dp))
         Text("Panel Operasional", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -1263,9 +1262,7 @@ private fun AdminDashboard(
         if (!imeVisible && selectedTab != "chat") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RajawaliLogo(
-                    modifier = Modifier
-                        .width(92.dp)
-                        .height(31.dp)
+                    modifier = Modifier.size(36.dp)
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {

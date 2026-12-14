@@ -837,7 +837,7 @@ function App() {
     <div className={`app ${darkMode ? 'theme-dark' : 'theme-light'}`}>
       <header className="header">
         <a className="brand" href="#" aria-label="NEW RAJAWALI MOTOR beranda">
-          <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+          <span className="brand-mark"><img src="/logo/rajawali-head.png" alt="" /></span>
           <span className="brand-lockup"><span className="brand-name"><strong>NEW RAJAWALI</strong><b>MOTOR</b></span><small>AUTOMOTIVE WORKSHOP · KEBUMEN</small></span>
         </a>
         <nav className={menuOpen ? 'nav nav-open' : 'nav'} aria-label="Navigasi utama">
@@ -1109,7 +1109,7 @@ function App() {
       </main>
 
       <footer>
-        <a className="brand brand-footer" href="#"><span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span><span className="brand-lockup"><span className="brand-name"><strong>NEW RAJAWALI</strong><b>MOTOR</b></span><small>AUTOMOTIVE WORKSHOP · KEBUMEN</small></span></a>
+        <a className="brand brand-footer" href="#"><span className="brand-mark"><img src="/logo/rajawali-head.png" alt="" /></span><span className="brand-lockup"><span className="brand-name"><strong>NEW RAJAWALI</strong><b>MOTOR</b></span><small>AUTOMOTIVE WORKSHOP · KEBUMEN</small></span></a>
         <p>Profesional dalam Perawatan, Terpercaya dalam Pelayanan.</p>
         <p>Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia · WhatsApp {customerServiceDisplayNumber}</p>
         <span>© {currentYear} NEW RAJAWALI MOTOR</span>
