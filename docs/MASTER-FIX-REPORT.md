@@ -96,7 +96,10 @@ WhatsApp brand (`#25D366`), paid/success indicators.
    removed locally. **Intentionally unchanged**: `com.hmmotor.app`
    package/deep-link, `hm-motor-kebumen` package name, `--hm-*` tokens,
    `hm_*` storage keys, vault secret names (internal contracts).
-10. **Domain** — see Phase 3. `_redirects` added (`/app`, `/admin` rewrites).
+10. **Domain** — see Phase 3. A `_redirects` rewrite was tried and removed:
+    it looped `308 /app -> /app` on Cloudflare Pages staging, while Pages
+    clean URLs already serve `/app` and `/admin` natively (verified on
+    staging: all routes HTTP 200 with correct titles).
 11–12. **Invoice & financial PDFs** — `@page A4`; invoice logo already 54px
    (web + Android `InvoicePrinting`, unchanged size, correct aspect);
    booking shown as customer-facing code; overlapping ledger summary line
@@ -129,10 +132,15 @@ WhatsApp brand (`#25D366`), paid/success indicators.
     otherwise byte-identical), system-prompt rebrand re-asserted.
     RLS remains enabled everywhere; nothing was disabled.
     **Implemented as migration file; apply + live verification = External.**
-17. **Deployment** — `deploy-supabase.sh` now deploys all 6 functions;
-    `public/_redirects` added; Android release signing remains external
-    (add `signingConfigs` + keystore outside git when available).
-    No production deployment was performed.
+17. **Deployment** — `deploy-supabase.sh` now deploys all 6 functions.
+    Web **staging deployed and verified**: branch deployment `staging` at
+    https://staging.hm-motor-kebumen-app-3hh.pages.dev (`/`, `/app`,
+    `/admin` all HTTP 200). Booking-code selects fall back gracefully
+    before the migration is applied, so deploy order is safe. Production
+    (`master`) was NOT touched. Android release signing remains external
+    (add `signingConfigs` + keystore outside git when available); debug
+    APKs of both flavors were built and copied to
+    `Documents/MY/NEW-RAJAWALI-MOTOR-{CUSTOMER,ADMIN}-debug.apk`.
 18. **Parity** — palette, taglines, logo animation, chat colors,
     booking-code display, and upload hardening applied to both Android
     flavors and both web apps.
@@ -150,6 +158,8 @@ on Android), softer alpha. Original artwork untouched.
   chat components).
 - Android: **BUILD SUCCESSFUL** — `:app:assembleCustomerDebug` +
   `:app:assembleAdminDebug` (offline, JDK 17, 8m33s).
+- Staging (Cloudflare Pages preview branch): deployed and curl-verified
+  200 on `/`, `/app`, `/admin` (correct page titles). Production untouched.
 - Grep sweeps: `#1677FF` tokens present web+Android; decorative greens
   removed (remaining greens are WhatsApp/success semantics); shine
   keyframes left→right in both CSS files; `AUTOMOTIVE CARE` ×2,
