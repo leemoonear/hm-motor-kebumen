@@ -4,7 +4,7 @@ import { MotionConfig, motion } from 'framer-motion'
 import PaymentFileActions from './PaymentFileActions'
 import { supabase } from './lib/supabase'
 import { CUSTOMER_SERVICE_DISPLAY_NUMBER, CUSTOMER_SERVICE_WHATSAPP } from './lib/contact'
-import { createBookingId } from './lib/booking'
+import { bookingDisplayCode, createBookingId, withServerBookingCode } from './lib/booking'
 import { calculatePaidForInvoice } from './lib/payment'
 import { createPaymentContactLink, emptyPaymentSettings, type PaymentSettings } from './lib/payment-settings'
 import { findService, services, type ServicePart } from './lib/services'
@@ -69,6 +69,7 @@ function ServiceIcon({ part, size = 22 }: { part: ServicePart; size?: number }) 
 
 type Booking = {
   id: string
+  booking_code?: string | null
   name: string
   phone: string
   vehicleType: string
@@ -515,6 +516,7 @@ function App() {
       date: item.date,
       time: String(item.time).slice(0, 5),
       status: item.status,
+      booking_code: item.booking_code ?? null,
       createdAt: item.created_at,
     })))
     if (profileResult.error) setAccountError(profileResult.error.message)
@@ -786,11 +788,16 @@ function App() {
       return
     }
 
-    const next = [booking, ...bookings]
+    const savedBooking = await withServerBookingCode(booking, async (bookingId) => {
+      const { data } = await supabase.rpc('search_booking', { p_query: bookingId })
+      const row = Array.isArray(data) ? (data[0] as { booking_code?: string | null } | undefined) : undefined
+      return row?.booking_code ?? null
+    })
+    const next = [savedBooking, ...bookings]
     localStorage.setItem('rajawali-motor-bookings', JSON.stringify(next))
     setBookings(next)
-    setSubmitted(booking)
-    if (sessionData.session) setCustomerBookings((current) => [booking, ...current])
+    setSubmitted(savedBooking)
+    if (sessionData.session) setCustomerBookings((current) => [savedBooking, ...current])
   }
 
   const findStatus = async (event: FormEvent<HTMLFormElement>) => {
@@ -821,6 +828,7 @@ function App() {
     const found = data?.[0]
     setStatusResult(found ? {
       id: found.id,
+      booking_code: (found as { booking_code?: string | null }).booking_code ?? null,
       name: '',
       phone: '',
       vehicleType: '',
@@ -838,7 +846,7 @@ function App() {
   }
 
   const copyMessage = (booking: Booking) => {
-    const message = `Halo NEW RAJAWALI MOTOR, saya ingin konfirmasi booking ${booking.id} atas nama ${booking.name}.`
+    const message = `Halo NEW RAJAWALI MOTOR, saya ingin konfirmasi booking ${bookingDisplayCode(booking)} atas nama ${booking.name}.`
     const url = `https://wa.me/${customerServiceWhatsapp}?text=${encodeURIComponent(message)}`
     window.open(url, '_blank', 'noopener,noreferrer')
   }
@@ -1267,7 +1275,7 @@ function App() {
                 <div className="section-label">Booking diterima</div>
                 <h2>Permintaan Anda telah tercatat.</h2>
                 <p>Nomor booking Anda:</p>
-                <strong className="booking-code">{submitted.id}</strong>
+                <strong className="booking-code">{bookingDisplayCode(submitted)}</strong>
                 <div className="booking-summary">
                   <span><CalendarDays size={16} /> {new Date(submitted.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
                   <span><Clock3 size={16} /> {submitted.time} WIB</span>
@@ -1307,7 +1315,7 @@ function App() {
               <div className="status-result">
                 <span>Status terkini</span>
                 <strong>{statusResult.status}</strong>
-                <p>{statusResult.id} • {statusResult.brand} {statusResult.model}</p>
+                <p>{bookingDisplayCode(statusResult)} • {statusResult.brand} {statusResult.model}</p>
               </div>
             ) : statusError ? (
               <p className="status-empty">{statusError}</p>

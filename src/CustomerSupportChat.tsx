@@ -127,11 +127,12 @@ function CustomerSupportChat({ userId, t, locale, whatsapp }: Props) {
             <strong>{t('Mulai percakapan dengan admin')}</strong>
             <p>{t('Sampaikan pertanyaan tentang booking, pembayaran, atau kondisi kendaraan Anda.')}</p>
           </div>
-        ) : messages.map((message) => {
+        ) : messages.map((message, index) => {
           const fromCustomer = message.sender_id === userId
+          const showLabel = index === 0 || (messages[index - 1].sender_id === userId) !== fromCustomer
           return (
             <div className={`mobile-chat-message ${fromCustomer ? 'user' : 'assistant'}`} key={message.id}>
-              <small>{fromCustomer ? t('Anda') : t('ADMIN NEW RAJAWALI MOTOR')}</small>
+              {showLabel && <small>{fromCustomer ? t('Anda') : t('ADMIN NEW RAJAWALI MOTOR')}</small>}
               <p>{message.body}</p>
               <time dateTime={message.created_at}>{formatSupportTime(message.created_at, locale)}</time>
             </div>

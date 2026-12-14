@@ -48,7 +48,7 @@ import {
 import { supabase } from './lib/supabase'
 import { calculatePaidForInvoice } from './lib/payment'
 import { CUSTOMER_SERVICE_WHATSAPP } from './lib/contact'
-import { createBookingId } from './lib/booking'
+import { bookingDisplayCode, createBookingId, withServerBookingCode } from './lib/booking'
 import { replyToFaq } from './lib/faq'
 import { emptyPaymentSettings, type PaymentSettings } from './lib/payment-settings'
 import { readThemePreference, saveThemePreference } from './lib/theme'
@@ -59,6 +59,7 @@ type Screen = 'home' | 'service' | 'booking' | 'history' | 'account' | 'chat'
 type AccountMode = 'login' | 'signup'
 type Booking = {
   id: string
+  booking_code?: string | null
   name: string
   phone: string
   vehicleType: string
@@ -554,7 +555,7 @@ function MobileApp() {
       const [bookingResult, invoiceResult, itemResult, paymentResult, proofResult, proposalResult, profileResult] = await Promise.all([
         supabase
         .from('bookings')
-        .select('id, name, phone, vehicle_type, brand, model, plate, year, service, complaint, date, time, status')
+        .select('id, name, phone, vehicle_type, brand, model, plate, year, service, complaint, date, time, status, booking_code')
         .order('created_at', { ascending: false }),
         supabase
           .from('invoices')
@@ -585,6 +586,7 @@ function MobileApp() {
       if (bookingResult.error) setAccountError(bookingResult.error.message)
       else setBookings((bookingResult.data || []).map((item) => ({
         id: item.id,
+        booking_code: item.booking_code ?? null,
         name: item.name,
         phone: item.phone,
         vehicleType: item.vehicle_type,
@@ -1154,8 +1156,13 @@ function MobileApp() {
           : `Booking belum berhasil disimpan: ${error.message}`)
         return
       }
-      setSubmitted(newBooking)
-      if (session) setBookings((current) => [newBooking, ...current])
+      const savedBooking = await withServerBookingCode(newBooking, async (bookingId) => {
+        const { data } = await supabase.rpc('search_booking', { p_query: bookingId })
+        const row = Array.isArray(data) ? (data[0] as { booking_code?: string | null } | undefined) : undefined
+        return row?.booking_code ?? null
+      })
+      setSubmitted(savedBooking)
+      if (session) setBookings((current) => [savedBooking, ...current])
     } catch (error) {
       setBookingError(error instanceof Error
         ? `Booking belum berhasil disimpan: ${error.message}`
@@ -1198,6 +1205,7 @@ function MobileApp() {
       }
       setStatusResult({
         id: found.id,
+        booking_code: (found as { booking_code?: string | null }).booking_code ?? null,
         name: '',
         phone: '',
         vehicleType: '',
@@ -1406,7 +1414,7 @@ function MobileApp() {
     }
 
   const whatsappBooking = (item: Booking) => {
-    const message = `Halo NEW RAJAWALI MOTOR, saya ingin konfirmasi booking ${item.id} atas nama ${item.name}.`
+    const message = `Halo NEW RAJAWALI MOTOR, saya ingin konfirmasi booking ${bookingDisplayCode(item)} atas nama ${item.name}.`
     window.open(`https://wa.me/${customerServiceWhatsapp}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
   }
 
@@ -1424,7 +1432,10 @@ function MobileApp() {
         <div className="mobile-app-content">
           <header className="mobile-topbar">
             <a className="mobile-brand" href="/app.html" aria-label={`NEW RAJAWALI MOTOR ${t('Beranda')}`}>
-              <span className="mobile-brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+              <span className="mobile-brand-text">
+                <span className="mobile-brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+                <small className="mobile-brand-tagline">AUTOMOTIVE CARE</small>
+              </span>
             </a>
             <select
               className="mobile-language-select"
@@ -1507,12 +1518,12 @@ function MobileApp() {
                             <stop offset="1" stopColor="#192129" />
                           </linearGradient>
                         </defs>
-                        <ellipse cx="184" cy="158" rx="137" ry="12" fill="#3B9BFF" opacity=".24" />
+                        <ellipse cx="184" cy="158" rx="137" ry="12" fill="#258BFF" opacity=".24" />
                         <path d="M26 133 34 106q4-14 29-19l44-8 29-33q10-11 27-11h49q21 1 39 22l20 24 37 8q18 5 22 23l-2 22-29 3h-21a30 30 0 0 0-58 0h-66a30 30 0 0 0-58 0l-31-2z" fill="url(#hm-car-paint)" stroke="#FFFFFF" strokeWidth="2" strokeLinejoin="round" />
                         <path d="m117 77 25-29q7-8 21-8h23v37z" fill="url(#hm-car-glass)" stroke="#a8b1b8" strokeWidth="1.5" />
                         <path d="M194 40h17q16 1 31 18l16 19h-64z" fill="url(#hm-car-glass)" stroke="#a8b1b8" strokeWidth="1.5" />
                         <path d="M185 42v38M113 84h144M198 85v42" fill="none" stroke="#E5E5E5" strokeOpacity=".72" strokeWidth="1.5" />
-                        <path d="m34 103 20-2M311 105l14 5" fill="none" stroke="#F1F5EF" strokeLinecap="round" strokeWidth="4" />
+                        <path d="m34 103 20-2M311 105l14 5" fill="none" stroke="#FFFFFF" strokeLinecap="round" strokeWidth="4" />
                         <motion.g
                           animate={{ rotate: 360 }}
                           transition={{ duration: 4.5, repeat: Infinity, ease: 'linear' }}
@@ -1521,7 +1532,7 @@ function MobileApp() {
                           <circle cx="107" cy="133" r="29" fill="#111111" stroke="#8b9098" strokeWidth="2" />
                           <circle cx="107" cy="133" r="17" fill="#1C1C1C" stroke="#b8bec5" strokeWidth="2" />
                           <path d="M107 117v32m-16-16h32m-27-11 22 22m0-22-22 22" stroke="#b8bec5" strokeWidth="3" />
-                          <circle cx="107" cy="133" r="5" fill="#3B9BFF" />
+                          <circle cx="107" cy="133" r="5" fill="#258BFF" />
                         </motion.g>
                         <motion.g
                           animate={{ rotate: 360 }}
@@ -1531,13 +1542,13 @@ function MobileApp() {
                           <circle cx="271" cy="133" r="29" fill="#111111" stroke="#8b9098" strokeWidth="2" />
                           <circle cx="271" cy="133" r="17" fill="#1C1C1C" stroke="#b8bec5" strokeWidth="2" />
                           <path d="M271 117v32m-16-16h32m-27-11 22 22m0-22-22 22" stroke="#b8bec5" strokeWidth="3" />
-                          <circle cx="271" cy="133" r="5" fill="#3B9BFF" />
+                          <circle cx="271" cy="133" r="5" fill="#258BFF" />
                         </motion.g>
                         <motion.circle
                           cx="327"
                           cy="110"
                           r="8"
-                          fill="#F1F5EF"
+                          fill="#FFFFFF"
                           animate={{ opacity: [.55, 1, .55] }}
                           transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
                         />
@@ -1677,7 +1688,7 @@ function MobileApp() {
                       <span className="mobile-eyebrow">{t('BOOKING TERCATAT')}</span>
                       <h2>{t('Siap, kami tunggu!')}</h2>
                       <p>{t('Gunakan kode ini untuk melihat status booking.')}</p>
-                      <strong className="mobile-booking-code">{submitted.id}</strong>
+                      <strong className="mobile-booking-code">{bookingDisplayCode(submitted)}</strong>
                       <div className="success-detail"><CalendarDays size={16} /> {new Date(`${submitted.date}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long' })}<span>·</span><Clock3 size={16} /> {submitted.time} WIB</div>
                       <button className="mobile-primary-button full-width" onClick={() => whatsappBooking(submitted)}><MessageCircle size={17} /> {t('Konfirmasi via WhatsApp')}</button>
                       <button className="mobile-secondary-button full-width" onClick={() => changeScreen('history')}>{t('Lihat status booking')}</button>
@@ -1849,7 +1860,7 @@ function MobileApp() {
                       <button className="mobile-primary-button" type="submit" disabled={statusBusy}>{statusBusy ? t('Mencari...') : t('Cek status')}</button>
                     </form>
                     {statusError && <p className="mobile-error" role="alert">{statusError}</p>}
-                    {statusResult && <div className="lookup-result"><span className="status-pulse" /><div><small>{statusResult.id} · {statusResult.brand} {statusResult.model}</small><strong>{t(statusResult.status)}</strong><small>{new Date(`${statusResult.date}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long' })} · {statusResult.time} WIB</small></div></div>}
+                    {statusResult && <div className="lookup-result"><span className="status-pulse" /><div><small>{bookingDisplayCode(statusResult)} · {statusResult.brand} {statusResult.model}</small><strong>{t(statusResult.status)}</strong><small>{new Date(`${statusResult.date}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long' })} · {statusResult.time} WIB</small></div></div>}
                   </div>
                   <div className="mobile-section-heading history-heading"><div><span className="mobile-eyebrow">{t('AKUN SAYA')}</span><h2>{t('Riwayat servis')}</h2></div>{session && <span className="history-count">{bookings.length}</span>}</div>
                   {!session ? (
@@ -1921,7 +1932,6 @@ function MobileApp() {
                       <button className="account-signout" onClick={() => { void signOut() }}><LogOut size={16} /> {t('Keluar dari akun')}</button>
                       <div className="mobile-invoice-section">
                         <div className="mobile-section-heading"><div><span className="mobile-eyebrow">{t('PEMBAYARAN')}</span><h2>{t('Tagihan & invoice')}</h2></div><WalletCards size={19} /></div>
-                        <PaymentSettingsView settings={paymentSettings} error={paymentSettingsError} language={language} />
                         <p className="mobile-payment-note">{t('Setelah pembayaran diterima dan dicatat admin, invoice resmi akan tampil di sini.')}</p>
                         {paymentActionNotice && <p className="mobile-notice" role="status">{paymentActionNotice}</p>}
                         {accountError && <p className="mobile-error" role="alert">{accountError}</p>}
@@ -2133,7 +2143,9 @@ function MobileApp() {
                           </div>
                         ) : chatMessages.map((message, index) => (
                           <div className={`mobile-chat-message ${message.role}`} key={`${index}-${message.role}`}>
-                            <small>{message.role === 'assistant' ? (message.source === 'faq' ? 'FAQ NEW RAJAWALI MOTOR' : t('ASISTEN NEW RAJAWALI MOTOR')) : t('Anda')}</small>
+                            {(index === 0 || chatMessages[index - 1].role !== message.role || chatMessages[index - 1].source !== message.source) && (
+                              <small>{message.role === 'assistant' ? (message.source === 'faq' ? 'FAQ NEW RAJAWALI MOTOR' : t('ASISTEN NEW RAJAWALI MOTOR')) : t('Anda')}</small>
+                            )}
                             <p>{message.content}</p>
                             {typeof message.at === 'number' && (
                               <time dateTime={new Date(message.at).toISOString()}>
@@ -2658,7 +2670,7 @@ function BookingCard({ booking, language }: { booking: Booking; language: 'id' |
       <div className="booking-card-top"><span className="booking-card-icon"><CarFront size={19} /></span><span className="booking-status-badge"><i />{translateUi(booking.status, language)}</span></div>
       <strong>{booking.brand} {booking.model}</strong>
       <small>{booking.plate} <span>·</span> {booking.service}</small>
-      <div className="booking-card-bottom"><span><CalendarDays size={14} /> {new Date(`${booking.date}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</span><span><Clock3 size={14} /> {booking.time}</span><span className="booking-card-code">{booking.id}</span></div>
+      <div className="booking-card-bottom"><span><CalendarDays size={14} /> {new Date(`${booking.date}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</span><span><Clock3 size={14} /> {booking.time}</span><span className="booking-card-code">{bookingDisplayCode(booking)}</span></div>
       <div className="booking-timeline" aria-label={`Tahap status ${Math.max(1, statusIndex + 1)} dari ${bookingStatuses.length}`}>
         <i className="timeline-active" style={{ width: `${Math.min(100, Math.max(12, ((statusIndex + 1) / bookingStatuses.length) * 100))}%` }} />
       </div>

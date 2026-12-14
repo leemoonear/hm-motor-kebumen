@@ -4,7 +4,7 @@
   border: 1px solid rgba(120,124,132,.3); border-radius: 8px; color: inherit; background: rgba(120,124,132,.08);
   font: inherit; font-size: 12px; font-weight: 700;
 }
-.payment-file-action:hover:not(:disabled) { border-color: var(--accent-text, var(--mobile-accent-text, #C5E1AD)); color: var(--accent-text, var(--mobile-accent-text, #C5E1AD)); }
+.payment-file-action:hover:not(:disabled) { border-color: var(--accent-text, var(--mobile-accent-text, #1677FF)); color: var(--accent-text, var(--mobile-accent-text, #1677FF)); }
 .payment-file-action:disabled { opacity: .6; cursor: wait; }
 .payment-file-error { flex-basis: 100%; color: var(--hm-danger, #FF9A8B); font-size: 12px; }
 .payment-file-backdrop {

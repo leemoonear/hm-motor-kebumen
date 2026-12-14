@@ -12,6 +12,7 @@ import {
 } from './lib/payment-files'
 import { supabase } from './lib/supabase'
 import { CUSTOMER_SERVICE_DISPLAY_NUMBER } from './lib/contact'
+import { bookingDisplayCode } from './lib/booking'
 import { calculatePaidForInvoice } from './lib/payment'
 import { emptyPaymentSettings, normalizeWhatsappNumber, type PaymentSettings } from './lib/payment-settings'
 import { readThemePreference, saveThemePreference } from './lib/theme'
@@ -19,6 +20,7 @@ import { localizeUiNode, readLanguagePreference, saveLanguagePreference, transla
 
 type AdminBooking = {
   id: string
+  booking_code?: string | null
   name: string
   phone: string
   brand: string
@@ -681,6 +683,7 @@ function AdminApp() {
       'ai-agent-settings',
     ]
     const onScroll = () => {
+      if (filePickerActive.current) return
       let current = 'overview'
       let bestTop = -Infinity
       for (const id of sectionIds) {
@@ -705,11 +708,13 @@ function AdminApp() {
 
   useEffect(() => {
     const handleWindowFocus = () => {
-      if (filePickerActive.current) releaseAdminFilePicker()
+      // Delay release like the customer apps: the picker return can still
+      // fire scroll/focus bursts that would reset the admin section.
+      if (filePickerActive.current) window.setTimeout(() => releaseAdminFilePicker(), 2500)
     }
     const handleVisibility = () => {
       if (document.visibilityState === 'visible' && filePickerActive.current) {
-        releaseAdminFilePicker()
+        window.setTimeout(() => releaseAdminFilePicker(), 2500)
       }
     }
     window.addEventListener('focus', handleWindowFocus)
@@ -842,7 +847,7 @@ function AdminApp() {
       const [bookingResult, invoiceResult, itemResult, paymentResult, proofResult, proposalResult, expenseResult, inventoryResult, supplierResult, movementResult, paymentSettingsResult] = await Promise.all([
         supabase
           .from('bookings')
-          .select('id, name, phone, brand, model, plate, service, date, time, status, customer_id')
+          .select('id, name, phone, brand, model, plate, service, date, time, status, customer_id, booking_code')
           .order('created_at', { ascending: false }),
         supabase
           .from('invoices')
@@ -2116,6 +2121,38 @@ function AdminApp() {
     }
   }
 
+  const deletePaymentQris = async () => {
+    if (!paymentSettings.qris_image_url) return
+    if (!window.confirm('Hapus gambar QRIS dari tampilan customer? Metode bank transfer dan Midtrans tidak berubah. QRIS akan dinonaktifkan sampai gambar baru diunggah.')) return
+    setQrisUploadBusy(true)
+    setPaymentSettingsError('')
+    setPaymentSettingsNotice('')
+    try {
+      const marker = '/payment-qris/'
+      const objectPath = paymentSettings.qris_image_url.includes(marker)
+        ? paymentSettings.qris_image_url.split(marker).pop()?.split('?')[0]
+        : undefined
+      if (objectPath) void supabase.storage.from('payment-qris').remove([objectPath])
+      const remainingMethods = paymentSettings.enabled_methods.filter((method) => method !== 'qris')
+      const { error } = await supabase
+        .from('payment_settings')
+        .update({ qris_image_url: '', enabled_methods: remainingMethods, updated_at: new Date().toISOString() })
+        .eq('id', true)
+      if (error) {
+        setPaymentSettingsError(`Gambar QRIS gagal dihapus: ${error.message}`)
+        return
+      }
+      setPaymentSettings((current) => ({
+        ...current,
+        qris_image_url: '',
+        enabled_methods: current.enabled_methods.filter((method) => method !== 'qris'),
+      }))
+      setPaymentSettingsNotice('Gambar QRIS dihapus dari tampilan customer. Metode pembayaran lain tidak berubah.')
+    } finally {
+      setQrisUploadBusy(false)
+    }
+  }
+
   const uploadPaymentQris = async (event: ChangeEvent<HTMLInputElement>) => {
     releaseAdminFilePicker()
     const file = event.currentTarget.files?.[0]
@@ -2142,6 +2179,9 @@ function AdminApp() {
         'image/webp': 'webp',
       }
       const objectPath = `qris/${crypto.randomUUID()}.${extensionByType[file.type]}`
+      const discardUploadedQris = async () => {
+        await supabase.storage.from('payment-qris').remove([objectPath]).catch(() => undefined)
+      }
       const { error } = await supabase.storage
         .from('payment-qris')
         .upload(objectPath, file, {
@@ -2160,10 +2200,12 @@ function AdminApp() {
         .eq('id', true)
         .maybeSingle()
       if (currentSettingsError) {
+        await discardUploadedQris()
         setPaymentSettingsError(`QRIS terunggah, tetapi konfigurasi belum dapat dibaca: ${currentSettingsError.message}`)
         return
       }
       if (!currentSettings) {
+        await discardUploadedQris()
         setPaymentSettingsError('QRIS terunggah, tetapi konfigurasi pembayaran tidak ditemukan.')
         return
       }
@@ -2181,10 +2223,12 @@ function AdminApp() {
         .select('id')
         .maybeSingle()
       if (saveError) {
+        await discardUploadedQris()
         setPaymentSettingsError(`QRIS terunggah, tetapi gagal dipublikasikan: ${saveError.message}`)
         return
       }
       if (!savedSettings) {
+        await discardUploadedQris()
         setPaymentSettingsError('QRIS terunggah, tetapi belum dipublikasikan. Pastikan akun ini memiliki akses admin.')
         return
       }
@@ -2244,15 +2288,15 @@ function AdminApp() {
         setExpenseBusy(false)
         return
       }
-      const allowed = ['image/jpeg', 'image/png', 'application/pdf']
-      if (!allowed.includes(attachmentFile.type) || attachmentFile.size > 5_000_000) {
+      const expenseContentType = paymentUploadContentType(attachmentFile.type, attachmentFile.name)
+      const ext = expenseContentType ? paymentFileExtension(expenseContentType) : null
+      if (!expenseContentType || !ext || attachmentFile.size > PAYMENT_FILE_MAX_BYTES) {
         setAdminError('Bukti pengeluaran harus JPG/PNG/PDF maksimal 5 MB.')
         setExpenseBusy(false)
         return
       }
-      const ext = (attachmentFile.name.split('.').pop() || 'bin').toLowerCase()
       attachmentPath = `${session.user.id}/${crypto.randomUUID()}.${ext}`
-      const { error: uploadError } = await supabase.storage.from('expense-receipts').upload(attachmentPath, attachmentFile)
+      const { error: uploadError } = await supabase.storage.from('expense-receipts').upload(attachmentPath, attachmentFile, { contentType: expenseContentType, upsert: false })
       if (uploadError) {
         setAdminError(uploadError.message)
         setExpenseBusy(false)
@@ -2427,7 +2471,6 @@ function AdminApp() {
   const printTax = selectedPreviewItems
     .filter((item) => item.item_type === 'tax')
     .reduce((sum, item) => sum + Number(item.line_total), 0)
-  const printPaidLedger = selectedPreviewPayments.reduce((sum, payment) => sum + Number(payment.amount), 0)
   const monthlyRevenue = adminInvoices.reduce((sum, invoice) => {
     const thisMonth = invoicePayments.filter((payment) =>
       payment.invoice_id === invoice.id &&
@@ -2591,6 +2634,7 @@ function AdminApp() {
         <aside className="admin-sidebar">
           <a className="brand admin-brand" href="/" aria-label="NEW RAJAWALI MOTOR beranda">
             <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+            <small className="brand-tagline">OPERASIONAL BENGKEL</small>
           </a>
           <nav className="admin-nav" aria-label={language === 'en' ? 'Admin navigation' : 'Navigasi admin'}>
             <button className={activeAdminSection === 'overview' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('overview'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><CircleGauge size={18} /> {t('Overview')}</button>
@@ -2620,7 +2664,7 @@ function AdminApp() {
         ) : !session ? (
           <section className="admin-login">
             <div className="admin-login-card">
-              <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+              <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span><small className="brand-tagline">OPERASIONAL BENGKEL</small>
               <select
                 className="admin-language-select"
                 aria-label={t('Pilih bahasa')}
@@ -2634,7 +2678,7 @@ function AdminApp() {
               <h1>Masuk ke NEW RAJAWALI MOTOR</h1>
               <p>Gunakan akun staf yang sudah diberi akses admin.</p>
               <form onSubmit={adminLogin}>
-                <label>Email<input type="email" autoComplete="username" value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} required placeholder="admin@hmmotor.com" /></label>
+                <label>Email<input type="email" autoComplete="username" value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} required placeholder="Email akun staf" /></label>
                 <label>Password<input type="password" autoComplete="current-password" value={adminPassword} onChange={(event) => setAdminPassword(event.target.value)} required placeholder="Password akun" /></label>
                 {adminError && <div className="admin-error" role="alert">{adminError}</div>}
                 {archiveNotice && <div className="account-notice" role="status">{archiveNotice}</div>}
@@ -2648,7 +2692,7 @@ function AdminApp() {
         ) : !staffRole ? (
           <section className="admin-login">
             <div className="admin-login-card">
-              <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+              <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span><small className="brand-tagline">OPERASIONAL BENGKEL</small>
               <div className="section-label">{t('Akses admin')}</div>
               <h1>{t('Akun staf diperlukan')}</h1>
               <p>{adminError || t('Akun ini tidak memiliki akses ke dashboard admin.')}</p>
@@ -2886,12 +2930,20 @@ function AdminApp() {
                   )}
                   {financePrint && (
                     <section className="finance-print-view" aria-label="Laporan keuangan untuk dicetak">
-                      <h1>NEW RAJAWALI MOTOR · LAPORAN KEUANGAN</h1>
-                      <p>Periode {formatReportDate(dailyReportRange.start, locale)} – {formatReportDate(dailyReportRange.end, locale)} · Zona waktu Asia/Jakarta</p>
+                      <div className="invoice-print-brand">
+                        <img className="invoice-print-logo" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" />
+                        <div>
+                          <h1>NEW RAJAWALI MOTOR · LAPORAN KEUANGAN</h1>
+                          <p>Periode {formatReportDate(dailyReportRange.start, locale)} – {formatReportDate(dailyReportRange.end, locale)} · Zona waktu Asia/Jakarta</p>
+                        </div>
+                      </div>
                       <div className="finance-print-summary">
                         <div><span>Pemasukan tercatat</span><strong>{money(dailyReportTotals.income)}</strong></div>
                         <div><span>Pengeluaran tercatat</span><strong>{money(dailyReportTotals.expenses)}</strong></div>
                         <div><span>Arus kas bersih</span><strong>{money(dailyReportTotals.net)}</strong></div>
+                        {financialDashboard && <div><span>Piutang pelanggan</span><strong>{money(Number(financialDashboard.receivable_total))}</strong></div>}
+                        {financialDashboard && <div><span>Utang supplier</span><strong>{money(Number(financialDashboard.payable_total))}</strong></div>}
+                        <div><span>Jumlah transaksi periode</span><strong>{reportPayments.length + reportExpenses.length}</strong></div>
                       </div>
                       <h2>Rincian pemasukan</h2>
                       <table>
@@ -2907,13 +2959,16 @@ function AdminApp() {
                       </table>
                       <h2>Rincian pengeluaran, gaji, dan belanja</h2>
                       <table>
-                        <thead><tr><th>Tanggal</th><th>Kode</th><th>Kategori</th><th>Uraian</th><th>Penerima</th><th>Metode</th><th>Status</th><th>Nominal</th><th>Aksi</th></tr></thead>
+                        <thead><tr><th>Tanggal</th><th>Kode</th><th>Kategori</th><th>Uraian</th><th>Penerima</th><th>Metode</th><th>Status</th><th>Nominal</th></tr></thead>
                         <tbody>{reportExpenses.map((expense) => (
                           <tr key={expense.id}>
                             <td>{new Date(expense.incurred_at).toLocaleString(locale, { timeZone: 'Asia/Jakarta' })}</td>
+                            <td>{expense.transaction_number || '—'}</td>
                             <td>{expense.category}</td>
                             <td>{expense.description}</td>
+                            <td>{expense.recipient_name || '—'}</td>
                             <td>{paymentMethods.find(([value]) => value === expense.payment_method)?.[1] ?? expense.payment_method}</td>
+                            <td>{expense.payment_status === 'unpaid' ? 'Belum dibayar' : 'Terbayar'}</td>
                             <td>{money(Number(expense.amount))}</td>
                           </tr>
                         ))}</tbody>
@@ -3232,6 +3287,7 @@ function AdminApp() {
                         language={language}
                         resolveUrl={() => paymentSettings.qris_image_url}
                       />
+                      <button className="secondary-button" type="button" onClick={() => { void deletePaymentQris() }} disabled={qrisUploadBusy || paymentSettingsBusy}>Hapus gambar QRIS</button>
                     </div>
                   )}
                   {paymentSettingsError && <p className="admin-error" role="alert">{paymentSettingsError}</p>}
@@ -3257,7 +3313,7 @@ function AdminApp() {
                     <select name="proposalBookingId" required defaultValue="">
                       <option value="" disabled>Pilih pelanggan dan booking</option>
                       {adminBookings.filter((booking) => booking.customer_id).map((booking) => (
-                        <option key={booking.id} value={booking.id}>{booking.name} · {booking.brand} {booking.model} · {booking.id}</option>
+                        <option key={booking.id} value={booking.id}>{booking.name} · {booking.brand} {booking.model} · {bookingDisplayCode(booking)}</option>
                       ))}
                     </select>
                   </label>
@@ -3325,7 +3381,7 @@ function AdminApp() {
                     <select name="bookingId" required={!editingInvoiceId} defaultValue="">
                       <option value="" disabled>Pilih pelanggan dan booking</option>
                       {adminBookings.filter((booking) => booking.customer_id).map((booking) => (
-                        <option key={booking.id} value={booking.id}>{booking.name} · {booking.brand} {booking.model} · {booking.id}</option>
+                        <option key={booking.id} value={booking.id}>{booking.name} · {booking.brand} {booking.model} · {bookingDisplayCode(booking)}</option>
                       ))}
                     </select>
                   </label>
@@ -3522,7 +3578,7 @@ function AdminApp() {
                     <div><span>Nomor invoice</span><strong>{selectedPreview.invoice_number}</strong></div>
                     <div><span>Tanggal terbit</span><strong>{new Date(selectedPreview.created_at).toLocaleDateString(locale)}</strong></div>
                     <div><span>Jatuh tempo</span><strong>{selectedPreview.due_at ? new Date(selectedPreview.due_at).toLocaleDateString(locale) : '—'}</strong></div>
-                    <div><span>Booking</span><strong>{selectedPreview.booking_id ?? '—'}</strong></div>
+                    <div><span>Booking</span><strong>{selectedPreviewBooking ? bookingDisplayCode(selectedPreviewBooking) : (selectedPreview.booking_id ?? '—')}</strong></div>
                   </div>
                   <div className="invoice-print-customer">
                     <span>Ditagihkan kepada</span>
@@ -3551,7 +3607,6 @@ function AdminApp() {
                     <div><span>Pajak</span><strong>{money(printTax)}</strong></div>
                     <div><span>Total tagihan</span><strong>{money(Number(selectedPreview.amount))}</strong></div>
                     <div><span>Uang muka</span><strong>{money(Number(selectedPreview.deposit_amount))}</strong></div>
-                    <div><span>Pembayaran tercatat</span><strong>{money(printPaidLedger)}</strong></div>
                     <div><span>Sudah dibayar</span><strong>{money(paidForInvoice(selectedPreview))}</strong></div>
                     <div><span>Sisa tagihan</span><strong>{money(Math.max(0, Number(selectedPreview.amount) - paidForInvoice(selectedPreview)))}</strong></div>
                     <div><span>Status</span><strong>{selectedPreview.payment_status}</strong></div>
@@ -3949,14 +4004,14 @@ function AdminApp() {
                     <tbody>
                       {adminBookings.map((booking) => (
                         <tr key={booking.id}>
-                          <td><strong>{booking.id}</strong><small>{booking.phone}</small></td>
+                          <td><strong>{bookingDisplayCode(booking)}</strong><small>{booking.phone}</small></td>
                           <td>{booking.name}<small>{booking.service}</small></td>
                           <td>{booking.brand} {booking.model}<small>{booking.plate}</small></td>
                           <td>{new Date(booking.date).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}<small>{booking.time}</small></td>
                           <td>
                             <select
                               className="status-select"
-                              aria-label={`Status booking ${booking.id}`}
+                              aria-label={`Status booking ${bookingDisplayCode(booking)}`}
                               value={booking.status}
                               onChange={(event) => { void updateBookingStatus(booking.id, event.target.value) }}
                             >

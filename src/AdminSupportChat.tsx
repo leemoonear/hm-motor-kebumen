@@ -182,11 +182,12 @@ function AdminSupportChat({ staffId, t, locale }: Props) {
               <div className="admin-support-thread" ref={threadRef} onScroll={handleThreadScroll}>
                 {messages.length === 0 ? (
                   <p className="admin-support-empty">{t('Belum ada pesan pada percakapan ini.')}</p>
-                ) : messages.map((message) => {
+                ) : messages.map((message, index) => {
                   const fromStaff = message.sender_id !== selected.customer_id
+                  const showLabel = index === 0 || (messages[index - 1].sender_id !== selected.customer_id) !== fromStaff
                   return (
                     <div className={`admin-support-message ${fromStaff ? 'staff' : 'customer'}`} key={message.id}>
-                      <small>{fromStaff ? t('Admin NEW RAJAWALI MOTOR') : `${t('Pelanggan')} · ${selected.customer_id.slice(0, 8)}`}</small>
+                      {showLabel && <small>{fromStaff ? t('Admin NEW RAJAWALI MOTOR') : `${t('Pelanggan')} · ${selected.customer_id.slice(0, 8)}`}</small>}
                       <p>{message.body}</p>
                       <time dateTime={message.created_at}>{formatSupportTime(message.created_at, locale)}</time>
                     </div>

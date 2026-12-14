@@ -45,6 +45,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -77,7 +78,9 @@ private data class HmMotorPalette(
     val dangerSurface: Color,
     val info: Color,
     val infoSurface: Color,
-    val blue: Color
+    val blue: Color,
+    val blueSecondary: Color,
+    val blueDeep: Color
 )
 
 // NEW RAJAWALI MOTOR primitives: pure black surfaces with racing red accent.
@@ -105,9 +108,11 @@ private val DarkHmMotorPalette = HmMotorPalette(
     warningSurface = Color(0xFF33270A),
     danger = Color(0xFFFF6B6B),
     dangerSurface = Color(0xFF3A1517),
-    info = Color(0xFF3B9BFF),
+    info = Color(0xFF1677FF),
     infoSurface = Color(0xFF0A2547),
-    blue = Color(0xFF3B9BFF)
+    blue = Color(0xFF1677FF),
+    blueSecondary = Color(0xFF258BFF),
+    blueDeep = Color(0xFF0B3D91)
 )
 
 private val LightHmMotorPalette = HmMotorPalette(
@@ -126,9 +131,11 @@ private val LightHmMotorPalette = HmMotorPalette(
     warningSurface = Color(0xFFFEF3C7),
     danger = Color(0xFFDC2626),
     dangerSurface = Color(0xFFFEE2E2),
-    info = Color(0xFF004FAB),
+    info = Color(0xFF0B3D91),
     infoSurface = Color(0xFFEAF2FD),
-    blue = Color(0xFF004FAB)
+    blue = Color(0xFF1677FF),
+    blueSecondary = Color(0xFF258BFF),
+    blueDeep = Color(0xFF0B3D91)
 )
 
 private val LocalHmMotorPalette = staticCompositionLocalOf { DarkHmMotorPalette }
@@ -148,6 +155,8 @@ internal val SuccessSurface: Color @Composable get() = LocalHmMotorPalette.curre
 internal val DangerTint: Color @Composable get() = LocalHmMotorPalette.current.danger
 internal val WarningTint: Color @Composable get() = LocalHmMotorPalette.current.warning
 internal val BlueAccent: Color @Composable get() = LocalHmMotorPalette.current.blue
+internal val BlueSecondary: Color @Composable get() = LocalHmMotorPalette.current.blueSecondary
+internal val BlueDeep: Color @Composable get() = LocalHmMotorPalette.current.blueDeep
 internal val HmMotionEnabled: Boolean @Composable get() = LocalHmMotionEnabled.current
 
 private val LocalStatusColors = staticCompositionLocalOf {
@@ -471,7 +480,7 @@ internal fun RajawaliLogo(modifier: Modifier = Modifier) {
     } else {
         remember { mutableStateOf(0f) }
     }
-    Box(modifier) {
+    Box(modifier.clipToBounds()) {
         Image(
             painter = painterResource(
                 if (isDarkSurface) R.drawable.rajawali_logo_dark else R.drawable.rajawali_logo
@@ -484,14 +493,14 @@ internal fun RajawaliLogo(modifier: Modifier = Modifier) {
             Canvas(Modifier.fillMaxSize()) {
                 val sweep = sweepState.value
                 val bandWidth = size.width * 0.5f
-                // Band travels right -> left across the logo bounds.
-                val bandX = (1f - sweep) * (size.width + bandWidth) - bandWidth
+                // Band travels left -> right, clipped to the logo bounds.
+                val bandX = sweep * (size.width + bandWidth) - bandWidth
                 withTransform({ rotate(-16f, center) }) {
                     drawRect(
                         brush = Brush.horizontalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                Color.White.copy(alpha = 0.38f),
+                                Color.White.copy(alpha = 0.28f),
                                 Color.Transparent
                             ),
                             startX = bandX,

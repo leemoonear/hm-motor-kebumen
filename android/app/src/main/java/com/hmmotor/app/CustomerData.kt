@@ -126,8 +126,14 @@ data class BookingRecord(
     val time: String,
     val status: String,
     @SerialName("created_at") val createdAt: String,
-    @SerialName("customer_id") val customerId: String? = null
+    @SerialName("customer_id") val customerId: String? = null,
+    @SerialName("booking_code") val bookingCode: String? = null
 )
+
+// Customer-facing code RJW-001... (server booking_code_seq); historical
+// bookings without the column fall back to the internal id.
+internal fun BookingRecord.displayCode(): String = bookingCode?.takeIf { it.isNotBlank() } ?: id
+internal fun BookingStatusResult.displayCode(): String = bookingCode?.takeIf { it.isNotBlank() } ?: id
 
 @Serializable
 data class BookingStatusResult(
@@ -136,7 +142,8 @@ data class BookingStatusResult(
     val model: String,
     val status: String,
     @SerialName("booking_date") val bookingDate: String,
-    @SerialName("booking_time") val bookingTime: String
+    @SerialName("booking_time") val bookingTime: String,
+    @SerialName("booking_code") val bookingCode: String? = null
 )
 
 @Serializable
@@ -290,6 +297,8 @@ object CustomerData {
         )
             .decodeList<ArchivedHistoryRecord>()
 
+    // Internal bookings.id PK only; the customer-facing RJW-001 code is
+    // generated server-side (booking_code_seq) — see fetchBookingCode.
     fun newBookingId(): String {
         val suffix = ByteArray(8).also { random.nextBytes(it) }
             .joinToString("") { "%02X".format(it) }
@@ -316,6 +325,15 @@ object CustomerData {
                 customerId = booking.customerId
             )
         )
+    }
+
+    suspend fun fetchBookingCode(id: String): String? = try {
+        SupabaseBackend.client.postgrest.rpc(
+            function = "search_booking",
+            parameters = buildJsonObject { put("p_query", id) }
+        ).decodeList<BookingStatusResult>().firstOrNull()?.bookingCode
+    } catch (_: Exception) {
+        null
     }
 
     suspend fun bookingsFor(customerId: String): List<BookingRecord> =

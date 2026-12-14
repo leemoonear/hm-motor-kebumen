@@ -157,6 +157,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import com.hmmotor.app.designsystem.BlueAccent
+import com.hmmotor.app.designsystem.BlueSecondary
 import com.hmmotor.app.designsystem.BrandRed
 import com.hmmotor.app.designsystem.DangerTint
 import com.hmmotor.app.designsystem.DeepRed
@@ -982,7 +983,7 @@ fun HmMotorNativeApp(activity: Activity) {
                                     )
                                 }
                                 if (result != null) {
-                                    submittedId = id
+                                    submittedId = CustomerData.fetchBookingCode(id) ?: id
                                     if (customerId != null) {
                                         val refreshed = runCustomerRequest({ accountError = it }) {
                                             CustomerData.bookingsFor(customerId)
@@ -1473,11 +1474,20 @@ private fun AppHeader(
             .padding(horizontal = 20.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RajawaliLogo(
-            modifier = Modifier
-                .width(148.dp)
-                .height(50.dp)
-        )
+        Column {
+            RajawaliLogo(
+                modifier = Modifier
+                    .width(148.dp)
+                    .height(50.dp)
+            )
+            Text(
+                "AUTOMOTIVE CARE",
+                color = BlueSecondary,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 2.4.sp
+            )
+        }
         Spacer(Modifier.weight(1f))
         IconButton(onClick = onRefresh, enabled = !refreshing) {
             if (refreshing) {
@@ -1734,7 +1744,7 @@ private fun HomeScreen(
                                 .align(Alignment.TopEnd)
                                 .padding(top = 15.dp, end = 15.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(Color(0xCC061D18))
+                                .background(Color(0xCC141414))
                                 .padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1996,12 +2006,12 @@ private fun CarHeroIllustration(modifier: Modifier = Modifier) {
             scale(unitScale, unitScale, pivot = Offset.Zero)
         }) {
             drawCircle(
-                color = Color(0x22D7EBC4).copy(alpha = glow),
+                color = Color(0x22258BFF).copy(alpha = glow),
                 radius = 72f,
                 center = Offset(194f, 104f)
             )
             drawArc(
-                color = Color(0x66D7EBC4),
+                color = Color(0x66258BFF),
                 startAngle = wheelRotation * .45f,
                 sweepAngle = 110f,
                 useCenter = false,
@@ -2017,7 +2027,7 @@ private fun CarHeroIllustration(modifier: Modifier = Modifier) {
                 strokeWidth = 1.4f
             )
             drawRoundRect(
-                color = Color(0x1AD7EBC4),
+                color = Color(0x1A258BFF),
                 topLeft = Offset(55f, 150f),
                 size = Size(245f, 9f),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f)
@@ -2582,7 +2592,7 @@ private fun ChatScreen(
     onAccount: () -> Unit,
     onContact: () -> Unit
 ) {
-    var showingSupportChat by remember { mutableStateOf(false) }
+    var showingSupportChat by rememberSaveable { mutableStateOf(false) }
     if (showingSupportChat) {
         CustomerSupportChat(
             customerId = customerId,
@@ -2710,13 +2720,14 @@ private fun ChatBubble(text: String, fromCustomer: Boolean, fromFaq: Boolean = f
                 bottomStart = if (fromCustomer) 16.dp else 4.dp,
                 bottomEnd = if (fromCustomer) 4.dp else 16.dp
             ),
-            color = if (fromCustomer) PaleRed else Panel
+            color = if (fromCustomer) BlueAccent else PanelSoft,
+            border = if (fromCustomer) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (fromFaq && !fromCustomer) {
-                    Text("FAQ NEW RAJAWALI MOTOR", color = BrandRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("FAQ NEW RAJAWALI MOTOR", color = BlueSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(text, color = Ink, fontSize = 14.sp)
+                Text(text, color = if (fromCustomer) Color.White else Ink, fontSize = 14.sp)
             }
         }
     }
@@ -2768,7 +2779,7 @@ private fun HistoryScreen(
                         value = code,
                         onValueChange = onCodeChange,
                         label = { Text("Kode booking (opsional)") },
-                        placeholder = { Text("RJW-2026-A1B2C3D4E5F60718") },
+                        placeholder = { Text("RJW-001") },
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                         singleLine = true,
@@ -2801,7 +2812,7 @@ private fun HistoryScreen(
                     if (error.isNotBlank()) ErrorMessage(error)
                     if (result != null) {
                         HorizontalDivider()
-                        Text("${result.id} · ${result.brand} ${result.model}", color = Muted, fontSize = 12.sp)
+                        Text("${result.displayCode()} · ${result.brand} ${result.model}", color = Muted, fontSize = 12.sp)
                         Text(result.status, color = BrandRed, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                         Text("${formatDate(result.bookingDate)} · ${result.bookingTime} WIB", color = Muted, fontSize = 13.sp)
                     }
@@ -3907,7 +3918,7 @@ private fun BookingCard(booking: BookingRecord) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(formatDate(booking.date), color = Muted, fontSize = 12.sp)
                 Text(booking.time.take(5), color = Muted, fontSize = 12.sp)
-                Text(booking.id, color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(booking.displayCode(), color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
             Box(
                 Modifier

@@ -90,7 +90,7 @@ Deno.serve(async (request) => {
   const serviceClient = createClient(supabaseUrl, serviceKey);
   const { data: payment, error: paymentLookupError } = await serviceClient
     .from("invoice_payments")
-    .select("id,amount")
+    .select("id,amount,status")
     .eq("provider", "midtrans")
     .eq("provider_transaction_id", notification.order_id)
     .maybeSingle();
@@ -99,6 +99,22 @@ Deno.serve(async (request) => {
   if (!payment) return new Response("Payment order not found", { status: 404 });
   if (Number(payment.amount) !== notifiedAmount) {
     return new Response("Transaction amount does not match the invoice payment", { status: 409 });
+  }
+
+  // Idempotent status transitions: a replayed or out-of-order notification
+  // must never regress a settled payment. "paid" is terminal except for a
+  // genuine refund; "refunded" is fully terminal; a late "pending" after a
+  // failure is ignored. Ignored notifications still return 200 so Midtrans
+  // stops retrying them.
+  const currentStatus = payment.status as string;
+  if (currentStatus === "refunded") {
+    return new Response("OK (payment already refunded)", { status: 200 });
+  }
+  if (currentStatus === "paid" && paymentStatus !== "paid" && paymentStatus !== "refunded") {
+    return new Response("OK (stale notification ignored)", { status: 200 });
+  }
+  if (currentStatus === "failed" && paymentStatus === "pending") {
+    return new Response("OK (stale notification ignored)", { status: 200 });
   }
 
   const { error: updateError } = await serviceClient

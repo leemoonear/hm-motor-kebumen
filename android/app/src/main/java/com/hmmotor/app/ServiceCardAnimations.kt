@@ -65,7 +65,7 @@ import kotlin.math.sin
  * static frame; cards scrolled out of the LazyColumn leave the composition
  * and their clocks stop with them.
  */
-private val TireDark = Color(0xFF1F2C26)
+private val TireDark = Color(0xFF1C1C1C)
 
 private const val DESIGN_W = 260f
 private const val DESIGN_H = 120f
@@ -80,8 +80,8 @@ private data class AnimPalette(
     val blue: Color
 )
 
-// Monochrome brand palette only: main is pale in dark theme and deep green
-// in light theme, so highlights stay readable on the card surface in both.
+// Monochrome brand palette only: main is pale in dark theme and deep
+// neutral ink in light theme, so highlights stay readable on the card.
 @Composable
 private fun rememberAnimPalette(): AnimPalette {
     return AnimPalette(

@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -172,10 +173,10 @@ internal fun StoredFileActions(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var downloading by remember(fileName) { mutableStateOf(false) }
-    var opening by remember(fileName) { mutableStateOf(false) }
-    var error by remember(fileName) { mutableStateOf("") }
-    var previewUrl by remember(fileName) { mutableStateOf<String?>(null) }
+    var downloading by rememberSaveable(fileName) { mutableStateOf(false) }
+    var opening by rememberSaveable(fileName) { mutableStateOf(false) }
+    var error by rememberSaveable(fileName) { mutableStateOf("") }
+    var previewUrl by rememberSaveable(fileName) { mutableStateOf<String?>(null) }
     fun launchOpen() {
         scope.launch {
             opening = true

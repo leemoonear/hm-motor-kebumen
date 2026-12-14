@@ -123,6 +123,7 @@ import com.hmmotor.app.designsystem.Page
 import com.hmmotor.app.designsystem.PaleRed
 import com.hmmotor.app.designsystem.Panel
 import com.hmmotor.app.designsystem.BlueAccent
+import com.hmmotor.app.designsystem.BlueSecondary
 import com.hmmotor.app.designsystem.PanelSoft
 import com.hmmotor.app.designsystem.SuccessTint
 import com.hmmotor.app.designsystem.RajawaliLogo
@@ -1381,14 +1382,23 @@ private fun AdminDashboard(
         ) {
         if (!imeVisible && selectedTab != "chat") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RajawaliLogo(
-                    modifier = Modifier
-                        .width(132.dp)
-                        .height(44.dp)
-                )
+                Column {
+                    RajawaliLogo(
+                        modifier = Modifier
+                            .width(132.dp)
+                            .height(44.dp)
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        "OPERASIONAL BENGKEL",
+                        color = BlueSecondary,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 2.2.sp
+                    )
+                }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Operasional bengkel", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("${profile?.fullName?.takeIf(String::isNotBlank) ?: email} · ${role.replaceFirstChar(Char::uppercase)}", color = Muted, fontSize = 11.sp)
                 }
                 IconButton(onClick = onRefreshData, enabled = !dataLoading) {
@@ -1555,7 +1565,9 @@ private fun AdminDashboard(
             "keuangan" -> if (!canReadFinance) {
                 AccessMessage("Role ini tidak memiliki akses ke data keuangan.")
             } else {
-                val financePager = rememberPagerState(pageCount = { 5 })
+                var financePage by rememberSaveable { mutableStateOf(0) }
+                val financePager = rememberPagerState(initialPage = financePage.coerceIn(0, 4), pageCount = { 5 })
+                LaunchedEffect(financePager.currentPage) { financePage = financePager.currentPage }
                 Column(Modifier.fillMaxSize()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -2037,7 +2049,7 @@ private fun AdminBillingProposalForm(
                 DropdownMenu(expanded = bookingMenuOpen, onDismissRequest = { bookingMenuOpen = false }) {
                     bookings.forEach { booking ->
                         DropdownMenuItem(
-                            text = { Text("${booking.name} · ${booking.brand} ${booking.model} · ${booking.id}") },
+                            text = { Text("${booking.name} · ${booking.brand} ${booking.model} · ${booking.displayCode()}") },
                             onClick = {
                                 selectedBookingId = booking.id
                                 if (description.isBlank()) description = booking.service
@@ -2541,14 +2553,14 @@ private fun AdminPaymentSettingsForm(
     onUpload: suspend (Uri) -> String?
 ) {
     val scope = rememberCoroutineScope()
-    var bankName by remember(settings) { mutableStateOf(settings.bankName) }
-    var bankAccountNumber by remember(settings) { mutableStateOf(settings.bankAccountNumber) }
-    var bankAccountName by remember(settings) { mutableStateOf(settings.bankAccountName) }
-    var qrisImageUrl by remember(settings) { mutableStateOf(settings.qrisImageUrl) }
-    var instructions by remember(settings) { mutableStateOf(settings.instructions) }
-    var enabledMethods by remember(settings) { mutableStateOf(settings.enabledMethods) }
-    var customerServiceWhatsapp by remember(settings) { mutableStateOf(settings.customerServiceWhatsapp) }
-    var notice by remember { mutableStateOf("") }
+    var bankName by rememberSaveable(settings.updatedAt) { mutableStateOf(settings.bankName) }
+    var bankAccountNumber by rememberSaveable(settings.updatedAt) { mutableStateOf(settings.bankAccountNumber) }
+    var bankAccountName by rememberSaveable(settings.updatedAt) { mutableStateOf(settings.bankAccountName) }
+    var qrisImageUrl by rememberSaveable(settings.updatedAt) { mutableStateOf(settings.qrisImageUrl) }
+    var instructions by rememberSaveable(settings.updatedAt) { mutableStateOf(settings.instructions) }
+    var enabledMethods by rememberSaveable(settings.updatedAt) { mutableStateOf(settings.enabledMethods) }
+    var customerServiceWhatsapp by rememberSaveable(settings.updatedAt) { mutableStateOf(settings.customerServiceWhatsapp) }
+    var notice by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -3124,7 +3136,7 @@ private fun AdminDailyFinancialReport(
 ) {
     val reportContext = LocalContext.current
     val reportScope = rememberCoroutineScope()
-    var pendingCsv by remember { mutableStateOf<String?>(null) }
+    var pendingCsv by rememberSaveable { mutableStateOf<String?>(null) }
     val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) {
             val csv = pendingCsv
@@ -3369,7 +3381,7 @@ private fun AdminInvoiceForm(
             Box {
                 OutlinedButton(onClick = { bookingMenuOpen = true }, modifier = Modifier.fillMaxWidth(), enabled = bookings.isNotEmpty()) {
                     Text(
-                        selectedBooking?.let { "${it.name} · ${it.id}" }
+                        selectedBooking?.let { "${it.name} · ${it.displayCode()}" }
                             ?: if (bookings.isEmpty()) "Belum ada booking terhubung ke akun pelanggan" else "Pilih booking pelanggan",
                         modifier = Modifier.weight(1f)
                     )
@@ -3378,7 +3390,7 @@ private fun AdminInvoiceForm(
                 DropdownMenu(expanded = bookingMenuOpen, onDismissRequest = { bookingMenuOpen = false }) {
                     bookings.forEach { booking ->
                         DropdownMenuItem(
-                            text = { Text("${booking.name} · ${booking.brand} ${booking.model} · ${booking.id}") },
+                            text = { Text("${booking.name} · ${booking.brand} ${booking.model} · ${booking.displayCode()}") },
                             onClick = {
                                 selectedBookingId = booking.id
                                 if (description.isBlank()) description = booking.service
@@ -3998,7 +4010,7 @@ private fun AdminExpenseForm(
     var recipient by rememberSaveable { mutableStateOf("") }
     var paymentStatus by rememberSaveable { mutableStateOf("paid") }
     var notes by rememberSaveable { mutableStateOf("") }
-    var attachmentUri by remember { mutableStateOf<Uri?>(null) }
+    var attachmentUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     val expenseContext = LocalContext.current
     val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -4666,7 +4678,7 @@ private fun AdminBookingDetail(
                 Text(booking.name, fontWeight = FontWeight.Bold, fontSize = 22.sp, modifier = Modifier.weight(1f))
                 HmStatusBadge(booking.status)
             }
-            Text("${booking.phone} · ${booking.id}", color = Muted, fontSize = 13.sp)
+            Text("${booking.phone} · ${booking.displayCode()}", color = Muted, fontSize = 13.sp)
             HorizontalDivider()
             Text("${booking.brand} ${booking.model} · ${booking.plate}", fontWeight = FontWeight.SemiBold)
             Text("${booking.vehicleType}${booking.year?.let { " · $it" }.orEmpty()}", color = Muted, fontSize = 13.sp)
@@ -4698,7 +4710,7 @@ private fun AdminBookingCard(
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
                         Text(booking.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text("${booking.phone} · ${booking.id}", color = Muted, fontSize = 11.sp)
+                        Text("${booking.phone} · ${booking.displayCode()}", color = Muted, fontSize = 11.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.Build, contentDescription = null, tint = BrandRed, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(7.dp))
@@ -4723,7 +4735,7 @@ private fun AdminBookingCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(booking.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            Text("${booking.phone} · ${booking.id}", color = Muted, fontSize = 11.sp)
+                            Text("${booking.phone} · ${booking.displayCode()}", color = Muted, fontSize = 11.sp)
                         }
                         BookingStatusControl(booking, busy, onUpdateStatus)
                     }

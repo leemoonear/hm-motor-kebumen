@@ -129,6 +129,6 @@ export default {
   2. Make an HTTP request:
 
   curl -i --location --request POST 'http://127.0.0.1:54321/functions/v1/ai-chat' \
-    --header 'apiKey: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH' \
+    --header 'apiKey: <publishable-anon-key>' \
     --header 'Authorization: Bearer <UserToken>'
 */

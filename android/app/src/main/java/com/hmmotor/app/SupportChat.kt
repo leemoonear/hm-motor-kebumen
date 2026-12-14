@@ -55,6 +55,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import androidx.compose.foundation.BorderStroke
+import com.hmmotor.app.designsystem.BlueAccent
 import com.hmmotor.app.designsystem.BrandRed
 import com.hmmotor.app.designsystem.DeepRed
 import com.hmmotor.app.designsystem.HmErrorState
@@ -62,6 +67,7 @@ import com.hmmotor.app.designsystem.Ink
 import com.hmmotor.app.designsystem.Muted
 import com.hmmotor.app.designsystem.PaleRed
 import com.hmmotor.app.designsystem.Panel
+import com.hmmotor.app.designsystem.PanelSoft
 
 @Serializable
 data class SupportConversationRecord(
@@ -235,12 +241,12 @@ internal fun CustomerSupportChat(
                         item {
                             SupportMessageBubble(
                                 text = "Halo! Sampaikan pertanyaan Anda. Admin akan membalas di sini.",
-                                fromCustomer = false
+                                mine = false
                             )
                         }
                     }
                     items(messages, key = SupportMessageRecord::id) { message ->
-                        SupportMessageBubble(message.body, fromCustomer = message.senderId == customerId)
+                        SupportMessageBubble(message.body, mine = message.senderId == customerId, timestamp = formatChatTime(message.createdAt))
                     }
                 }
             }
@@ -402,7 +408,7 @@ internal fun AdminSupportInbox(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(messages, key = SupportMessageRecord::id) { message ->
-                        SupportMessageBubble(message.body, fromCustomer = message.senderId != adminId)
+                        SupportMessageBubble(message.body, mine = message.senderId == adminId, timestamp = formatChatTime(message.createdAt))
                     }
                 }
             }
@@ -443,28 +449,44 @@ internal fun AdminSupportInbox(
     }
 }
 
+private fun formatChatTime(iso: String): String = try {
+    DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of("Asia/Jakarta")).format(Instant.parse(iso))
+} catch (_: Exception) {
+    iso.take(16)
+}
+
 @Composable
-private fun SupportMessageBubble(text: String, fromCustomer: Boolean) {
+private fun SupportMessageBubble(text: String, mine: Boolean, timestamp: String? = null) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (fromCustomer) Arrangement.End else Arrangement.Start
+        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(0.88f),
             shape = RoundedCornerShape(
                 topStart = 16.dp,
                 topEnd = 16.dp,
-                bottomStart = if (fromCustomer) 16.dp else 4.dp,
-                bottomEnd = if (fromCustomer) 4.dp else 16.dp
+                bottomStart = if (mine) 16.dp else 4.dp,
+                bottomEnd = if (mine) 4.dp else 16.dp
             ),
-            color = if (fromCustomer) PaleRed else Panel
+            color = if (mine) BlueAccent else PanelSoft,
+            border = if (mine) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            Text(
-                text = text,
-                modifier = Modifier.padding(14.dp),
-                color = Ink,
-                fontSize = 14.sp
-            )
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = text,
+                    color = if (mine) Color.White else Ink,
+                    fontSize = 14.sp
+                )
+                if (timestamp != null) {
+                    Text(
+                        text = timestamp,
+                        modifier = Modifier.align(Alignment.End),
+                        color = if (mine) Color.White.copy(alpha = 0.72f) else Muted,
+                        fontSize = 9.sp
+                    )
+                }
+            }
         }
     }
 }
