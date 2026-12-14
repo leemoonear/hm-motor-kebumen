@@ -185,3 +185,44 @@ on Android), softer alpha. Original artwork untouched.
    domain, Supabase redirect URLs (incl. clean `/app`/`/admin`).
 5. Android release keystore + `signingConfigs`; then production deploy of
    web (Cloudflare `master` branch) and signed APK/AAB.
+
+
+## Deployment completion — executed 2026-12-15 (approved by user)
+
+- Login: full-access CLI token obtained via browser approval flow on this
+  machine (`supabase login`, verification-code flow); earlier scoped
+  tokens pasted in chat lacked database permissions and were replaced.
+- Live counts before reset: bookings 14, invoices 7, invoice payments 8,
+  payment proofs 1, billing proposals 7, expenses 2, support messages 77;
+  preserved: staff_roles 1, auth users 8, payment_settings 1.
+- Backup: JSON exports of all public tables + auth/storage indexes in
+  `~/backups/rajawali-pre-masterfix-data-20261215/` (outside git).
+  `supabase db dump` was not usable (Docker unavailable on this host);
+  schema is version-controlled in migrations.
+- Migrations pushed to production project `lwwpxfygdirvsehetjqk`:
+  `20261214094429` (rebrand), `20261214134346` (finance upgrade — required
+  one data normalization first: expenses category `gaji karyawan` →
+  `Gaji Karyawan` to satisfy the new check constraint during backfill),
+  `20261215120000` (master fix). Verified: `booking_code` backfilled
+  `RJW-001…`, `billing-attachments` = 5 MiB jpeg/png/pdf.
+- Demo reset executed (`supabase/scripts/reset_demo_data.sql`): all
+  operational/financial tables verified 0 rows; staff_roles, auth users,
+  payment_settings untouched. Orphaned `payment-proofs` storage objects
+  (4 files) deleted via Storage API; `payment-qris` (active config image)
+  and `profile-avatars` retained.
+- Edge Functions deployed: payment-create, payment-notification (with
+  idempotency guard), ai-chat, ai-agent-config, staff-management,
+  telegram-ops (`--no-verify-jwt`).
+- Auth config pushed: `additional_redirect_urls` now includes clean
+  `/app`/`/admin` and `newrajawalimotor.id` URLs for both `.id` domain and
+  the current pages.dev host (site_url unchanged until DNS is live).
+- Web production deployed to Cloudflare Pages `master` (canonical kept on
+  pages.dev until the new domain resolves) and verified HTTP 200 on `/`,
+  `/app`, `/admin` at https://hm-motor-kebumen-app-3hh.pages.dev.
+  Staging preview: https://staging.hm-motor-kebumen-app-3hh.pages.dev.
+- Domain `newrajawalimotor.id`: not yet registered (no Cloudflare zone,
+  DNS empty, no Pages custom domains). Remaining manual step: register the
+  domain, then add the Pages custom domain + CNAME and switch
+  `site_url`/`VITE_PUBLIC_SITE_URL`.
+- Still external: Midtrans merchant activation + server key secrets
+  (sandbox first), Android release signing keystore.
