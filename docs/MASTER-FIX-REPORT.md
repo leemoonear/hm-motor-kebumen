@@ -256,3 +256,12 @@ on Android), softer alpha. Original artwork untouched.
   registered in Auth config), so no Google Cloud Console client is needed;
   both APK flavors rebuild successfully with it. Historical migration files
   and git history retain the old identifiers by design.
+
+- Final release step: a dedicated release keystore was generated locally
+  (`android/app/rajawali-release.jks`, gitignored; password stored only in
+  `~/backups/rajawali-keystore-password.txt`). `build.gradle` now signs
+  release builds when `android/keystore.properties` (also gitignored)
+  exists. Signed `assemble*Release` APKs and `bundle*Release` AABs for both
+  flavors build successfully and pass `apksigner verify` (same signer);
+  copies are in `Documents/MY/NEW-RAJAWALI-MOTOR-{CUSTOMER,ADMIN}-release.{apk,aab}`.
+  The feature branch was merged to `main` and tagged `v1.0.0`.
