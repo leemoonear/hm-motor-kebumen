@@ -150,7 +150,7 @@ private fun rememberAnimClock(label: String, staticPhase: Float): AnimClock {
 }
 
 @Composable
-private fun rememberResumed(): Boolean {
+internal fun rememberResumed(): Boolean {
     val context = LocalContext.current
     var resumed by remember(context) {
         val lifecycle = (context as? ComponentActivity)?.lifecycle
