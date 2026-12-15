@@ -2228,3 +2228,11 @@ textarea.field-input { height: auto; padding: 10px 12px; font-size: 14px; }
 /* Login card sits on dark surface in both themes: force white-text logo variant */
 .admin-login-card .brand-logo-dark { display: block !important; }
 .admin-login-card .brand-logo-light { display: none !important; }
+
+
+/* Animated vector logo (public/logo/rajawali-logo*-animated.svg) carries its own
+   glow + sheen, so the old PNG-masked shine overlay is switched off. */
+.brand-mark::after, .brand-shine::after,
+.app .header .brand-mark::after, .app.theme-light .header .brand-mark::after {
+  content: none !important; display: none !important; animation: none !important;
+}

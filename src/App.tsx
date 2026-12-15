@@ -985,7 +985,7 @@ function App() {
       <header className={headerHidden && !menuOpen ? 'header header-hidden' : 'header'}>
         <a className="brand" href="#" aria-label="NEW RAJAWALI MOTOR beranda">
           <span className="brand-lockup brand-lockup-light">
-            <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+            <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo-animated.svg" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark-animated.svg" alt="" /></span>
             <small className="brand-tagline">AUTOMOTIVE CARE</small>
           </span>
         </a>
@@ -1279,7 +1279,7 @@ function App() {
       </main>
 
       <footer>
-        <a className="brand brand-footer" href="#"><span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span></a>
+        <a className="brand brand-footer" href="#"><span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo-animated.svg" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark-animated.svg" alt="" /></span></a>
         <p>Profesional dalam Perawatan, Terpercaya dalam Pelayanan.</p>
         <p>Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia · WhatsApp {customerServiceDisplayNumber}</p>
         <p><a href="/privacy.html">Privacy Policy</a> · <a href="/privacy.html#penghapusan-akun">Penghapusan Akun</a></p>

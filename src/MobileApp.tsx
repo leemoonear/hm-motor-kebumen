@@ -1592,7 +1592,7 @@ function MobileApp() {
           <header className={topbarHidden ? 'mobile-topbar topbar-hidden' : 'mobile-topbar'}>
             <a className="mobile-brand" href="/app.html" aria-label={`NEW RAJAWALI MOTOR ${t('Beranda')}`}>
               <span className="mobile-brand-text">
-                <span className="mobile-brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+                <span className="mobile-brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo-animated.svg" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark-animated.svg" alt="" /></span>
                 <small className="mobile-brand-tagline">AUTOMOTIVE CARE</small>
               </span>
             </a>

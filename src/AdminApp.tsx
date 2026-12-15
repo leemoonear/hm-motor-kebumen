@@ -2888,7 +2888,7 @@ function AdminApp() {
       {!isLoading && session && staffRole && (
         <aside className="admin-sidebar">
           <a className="brand admin-brand" href="/" aria-label="NEW RAJAWALI MOTOR beranda">
-            <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+            <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo-animated.svg" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark-animated.svg" alt="" /></span>
             <small className="brand-tagline">OPERASIONAL BENGKEL</small>
           </a>
           <nav className="admin-nav" aria-label={language === 'en' ? 'Admin navigation' : 'Navigasi admin'}>
@@ -2919,7 +2919,7 @@ function AdminApp() {
         ) : !session ? (
           <section className="admin-login">
             <div className="admin-login-card">
-              <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span><small className="brand-tagline">OPERASIONAL BENGKEL</small>
+              <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo-animated.svg" alt="NEW RAJAWALI MOTOR" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark-animated.svg" alt="" /></span><small className="brand-tagline">OPERASIONAL BENGKEL</small>
               <select
                 className="admin-language-select"
                 aria-label={t('Pilih bahasa')}
@@ -2948,7 +2948,7 @@ function AdminApp() {
         ) : !staffRole ? (
           <section className="admin-login">
             <div className="admin-login-card">
-              <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span><small className="brand-tagline">OPERASIONAL BENGKEL</small>
+              <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo-animated.svg" alt="NEW RAJAWALI MOTOR" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark-animated.svg" alt="" /></span><small className="brand-tagline">OPERASIONAL BENGKEL</small>
               <div className="section-label">{t('Akses admin')}</div>
               <h1>{t('Akun staf diperlukan')}</h1>
               <p>{adminError || t('Akun ini tidak memiliki akses ke dashboard admin.')}</p>
@@ -3189,7 +3189,7 @@ function AdminApp() {
                   {financePrint && (
                     <section className="finance-print-view" aria-label="Laporan keuangan untuk dicetak">
                       <div className="invoice-print-brand">
-                        <img className="invoice-print-logo" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" />
+                        <img className="invoice-print-logo" src="/logo/rajawali-logo-animated.svg" alt="NEW RAJAWALI MOTOR" />
                         <div>
                           <h1>NEW RAJAWALI MOTOR · LAPORAN KEUANGAN</h1>
                           <p>Periode {formatReportDate(dailyReportRange.start, locale)} – {formatReportDate(dailyReportRange.end, locale)} · Zona waktu Asia/Jakarta</p>
@@ -3822,7 +3822,7 @@ function AdminApp() {
                 </div>
                 <div className="invoice-print-content">
                   <div className="invoice-print-brand">
-                    <img className="invoice-print-logo" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" />
+                    <img className="invoice-print-logo" src="/logo/rajawali-logo-animated.svg" alt="NEW RAJAWALI MOTOR" />
                     <div>
                       <strong>NEW RAJAWALI MOTOR</strong>
                       <span>INVOICE SERVIS</span>

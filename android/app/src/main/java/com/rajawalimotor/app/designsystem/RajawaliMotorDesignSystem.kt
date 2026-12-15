@@ -573,99 +573,15 @@ internal fun RajawaliMoneyText(
  */
 @Composable
 internal fun RajawaliLogo(modifier: Modifier = Modifier, forceLightVariant: Boolean = false, animateShine: Boolean = true) {
-    // rajawali_logo_dark is the white-wordmark (light-text) variant of the
-    // same artwork; forceLightVariant selects it on dark surfaces such as
-    // the dark premium header without touching the artwork itself.
-    // Note: no internal padding is applied — the Image fills the caller's
-    // bounds (Fit), so an aspect-ratio-correct caller box aligns exactly
-    // with the PNG bounds. The Box itself is unclipped so the halo can
-    // bleed slightly past those bounds (see below).
+    // Pure-vector logo (see RajawaliLogoArt): animated glow + sheen, sharp at
+    // any size. forceLightVariant / the pure-black dark surface select the
+    // white wordmark; the artwork's shapes are identical in both.
     val isDarkSurface = forceLightVariant || MaterialTheme.colorScheme.background == Color.Black
-    val motionEnabled = RajawaliMotionEnabled && animateShine
-    val transition = if (motionEnabled) rememberInfiniteTransition(label = "rajawali-logo-shine") else null
-    val sweepState = if (transition != null) {
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = keyframes {
-                    durationMillis = 3800
-                    0f at 0
-                    1f at 1700
-                    1f at 3800
-                },
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "logo-shine-sweep"
-        )
-    } else {
-        remember { mutableStateOf(0f) }
-    }
-    val painter = painterResource(
-        if (isDarkSurface) R.drawable.rajawali_logo_dark else R.drawable.rajawali_logo
+    RajawaliLogoArt(
+        modifier = modifier,
+        textColor = if (isDarkSurface) Color.White else Color.Black,
+        animate = RajawaliMotionEnabled && animateShine
     )
-    // NOTE: this Box intentionally does NOT clipToBounds(). The previous
-    // outer clip hard-truncated the blurred halo at the logo box edges,
-    // making it read as a solid block on some sides. The halo copy below is
-    // scaled up slightly (graphicsLayer overscan) so its blur bleeds past
-    // the logo bounds instead of being cut at them; clipping is left to the
-    // nearest clipping ancestor (e.g. the floating header's rounded shape).
-    // The shine sweep further down remains confined to the logo alpha by
-    // its own drawWithContent + BlendMode.SrcIn, and animates in the draw
-    // phase only (no recomposition).
-    Box(modifier) {
-        // Logo glow removed entirely per owner request (2026-12-15):
-        // no halo copy behind the artwork. The shine sweep below remains
-        // confined to the logo alpha via drawWithContent + SrcIn.
-        // Shine confined to the logo alpha: drawWithContent draws the main
-        // image first, then paints the moving band with BlendMode.SrcIn,
-        // which keeps source pixels only where the destination (the logo
-        // itself, drawn in this inner layer) already has alpha. The band
-        // therefore never sweeps across transparent PNG areas.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .then(
-                    if (motionEnabled) {
-                        Modifier.drawWithContent {
-                            drawContent()
-                            val sweep = sweepState.value
-                            val bandWidth = size.width * 0.5f
-                            // Band travels left -> right over the logo.
-                            val bandX = sweep * (size.width + bandWidth) - bandWidth
-                            withTransform({ rotate(-16f, center) }) {
-                                drawRect(
-                                    brush = Brush.horizontalGradient(
-                                        colors = listOf(
-                                            Color.Transparent,
-                                            Color.White.copy(alpha = 0.28f),
-                                            Color.Transparent
-                                        ),
-                                        startX = bandX,
-                                        endX = bandX + bandWidth
-                                    ),
-                                    topLeft = Offset(bandX, -size.height * 0.3f),
-                                    size = androidx.compose.ui.geometry.Size(
-                                        bandWidth,
-                                        size.height * 1.6f
-                                    ),
-                                    blendMode = BlendMode.SrcIn
-                                )
-                            }
-                        }
-                    } else {
-                        Modifier
-                    }
-                )
-        ) {
-            Image(
-                painter = painter,
-                contentDescription = "NEW RAJAWALI MOTOR",
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Fit
-            )
-        }
-    }
 }
 
 /**
@@ -694,7 +610,7 @@ internal fun RajawaliLogoLockup(
             RajawaliLogo(
                 modifier = Modifier.fillMaxSize(),
                 forceLightVariant = true,
-                animateShine = false
+                animateShine = true
             )
             Text(
                 text = tagline,
