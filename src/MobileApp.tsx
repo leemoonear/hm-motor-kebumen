@@ -16,7 +16,6 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
-  Bell,
   CalendarDays,
   CarFront,
   Check,
@@ -34,7 +33,6 @@ import {
   MessageCircle,
   Moon,
   Paintbrush,
-  RefreshCw,
   Search,
   ShieldCheck,
   Snowflake,
@@ -348,6 +346,11 @@ function MobileApp() {
   const topbarRaf = useRef<number | null>(null)
   const [serviceDetailId, setServiceDetailId] = useState<string>(getInitialServiceDetail)
   const [customerRefreshToken, setCustomerRefreshToken] = useState(0)
+  const ptrIndicatorRef = useRef<HTMLDivElement | null>(null)
+  const ptrStartYRef = useRef<number | null>(null)
+  const ptrAtTopRef = useRef(false)
+  const ptrDistanceRef = useRef(0)
+  const ptrTimerRef = useRef<number | null>(null)
   const filePickerActive = useRef(false)
   const filePickerReleaseTimer = useRef<number | null>(null)
 
@@ -466,6 +469,112 @@ function MobileApp() {
       topbarRaf.current = null
     }
   }, [handleTopbarScroll])
+
+  // Pull-to-refresh on the .mobile-screen container (touches bubble to it in
+  // both layouts). On narrow layouts the window scrolls rather than the
+  // screen element, so effective scroll = max(screen, window). Only engages
+  // when the touch starts at scrollTop 0 on both, so normal scrolling and
+  // nested scrollers/form controls are never hijacked. The indicator is
+  // driven via a ref (no re-render per touchmove).
+  useEffect(() => {
+    const el = mobileScreenRef.current
+    if (!el) return
+    const effectiveScrollTop = () => Math.max(el.scrollTop || 0, window.scrollY || document.documentElement.scrollTop || 0)
+    const updateIndicator = (distance: number, active: boolean) => {
+      const indicator = ptrIndicatorRef.current
+      if (!indicator) return
+      const opacity = active ? 1 : Math.min(1, Math.max(0, distance / 48))
+      indicator.style.opacity = String(opacity)
+      indicator.style.transform = `translate(-50%, ${active ? 0 : -10 + Math.min(18, distance * 0.35)}px)`
+      indicator.classList.toggle('ptr-active', active || distance > 64)
+    }
+    const finishPull = (shouldTrigger: boolean) => {
+      const distance = ptrDistanceRef.current
+      ptrStartYRef.current = null
+      ptrAtTopRef.current = false
+      ptrDistanceRef.current = 0
+      if (shouldTrigger && distance > 64) {
+        setCustomerRefreshToken((current) => current + 1)
+        updateIndicator(distance, true)
+        if (ptrTimerRef.current !== null) window.clearTimeout(ptrTimerRef.current)
+        ptrTimerRef.current = window.setTimeout(() => {
+          ptrTimerRef.current = null
+          updateIndicator(0, false)
+        }, 800)
+      } else {
+        updateIndicator(0, false)
+      }
+    }
+    const onTouchStart = (event: TouchEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea, select, .mobile-chat-thread')) {
+        ptrAtTopRef.current = false
+        ptrStartYRef.current = null
+        return
+      }
+      ptrAtTopRef.current = effectiveScrollTop() <= 0
+      ptrStartYRef.current = ptrAtTopRef.current ? (event.touches[0]?.clientY ?? null) : null
+      ptrDistanceRef.current = 0
+    }
+    const onTouchMove = (event: TouchEvent) => {
+      if (!ptrAtTopRef.current || ptrStartYRef.current === null) return
+      const dy = (event.touches[0]?.clientY ?? ptrStartYRef.current) - ptrStartYRef.current
+      if (dy <= 0) {
+        ptrDistanceRef.current = 0
+        updateIndicator(0, false)
+        return
+      }
+      const capped = Math.min(dy, 90)
+      ptrDistanceRef.current = capped
+      updateIndicator(capped, false)
+      // Non-passive move listener: only swallow the gesture once clearly
+      // pulling beyond a small threshold while still at the very top.
+      if (dy > 8 && effectiveScrollTop() <= 0) event.preventDefault()
+    }
+    const onTouchEnd = () => finishPull(true)
+    const onTouchCancel = () => finishPull(false)
+    el.addEventListener('touchstart', onTouchStart, { passive: true })
+    el.addEventListener('touchmove', onTouchMove, { passive: false })
+    el.addEventListener('touchend', onTouchEnd, { passive: true })
+    el.addEventListener('touchcancel', onTouchCancel, { passive: true })
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart)
+      el.removeEventListener('touchmove', onTouchMove)
+      el.removeEventListener('touchend', onTouchEnd)
+      el.removeEventListener('touchcancel', onTouchCancel)
+    }
+  }, [screen])
+
+  // Restore the home scroll position saved when leaving home (see
+  // changeScreen / openServiceDetail). AnimatePresence mode="wait" mounts
+  // the home screen only after the exit finishes, so poll via rAF until
+  // .mobile-home is in the (ref'd) screen element.
+  useEffect(() => {
+    if (screen !== 'home') return
+    let saved: string | null = null
+    try { saved = window.sessionStorage.getItem('rajawali-home-scroll') } catch { return }
+    if (saved === null) return
+    const target = Math.max(0, Number(saved) || 0)
+    let frames = 0
+    let raf = 0
+    const restore = () => {
+      const el = mobileScreenRef.current
+      if (el?.querySelector('.mobile-home')) {
+        el.scrollTop = target
+        // Narrow layout scrolls the window; wide layout scrolls the element.
+        if (el.scrollTop < target) window.scrollTo(0, target)
+        try { window.sessionStorage.removeItem('rajawali-home-scroll') } catch { /* ignore */ }
+        return
+      }
+      if (frames++ < 60) {
+        raf = window.requestAnimationFrame(restore)
+      } else {
+        try { window.sessionStorage.removeItem('rajawali-home-scroll') } catch { /* ignore */ }
+      }
+    }
+    raf = window.requestAnimationFrame(restore)
+    return () => window.cancelAnimationFrame(raf)
+  }, [screen])
 
   useEffect(() => {
     saveThemePreference('rajawalimotor-customer-theme', theme)
@@ -1011,7 +1120,15 @@ function MobileApp() {
     void sendChat(chatInput)
   }
 
+  const saveHomeScroll = () => {
+    try {
+      const pos = Math.max(mobileScreenRef.current?.scrollTop ?? 0, window.scrollY || 0)
+      window.sessionStorage.setItem('rajawali-home-scroll', String(pos))
+    } catch { /* ignore */ }
+  }
+
   const changeScreen = (nextScreen: Screen) => {
+    if (screen === 'home' && nextScreen !== 'home') saveHomeScroll()
     setTopbarHidden(false)
     if (nextScreen !== 'booking') {
       setSubmitted(null)
@@ -1030,6 +1147,7 @@ function MobileApp() {
 
   const openServiceDetail = (serviceId: string) => {
     if (!findService(serviceId)) return
+    if (screen === 'home') saveHomeScroll()
     setTopbarHidden(false)
     setServiceDetailId(serviceId)
     try { window.sessionStorage.setItem('rajawalimotor-customer-service', serviceId) } catch { /* ignore */ }
@@ -1486,15 +1604,6 @@ function MobileApp() {
                 <small className="mobile-brand-tagline">AUTOMOTIVE CARE</small>
               </span>
             </a>
-            <select
-              className="mobile-language-select"
-              aria-label={t('Pilih bahasa')}
-              value={language}
-              onChange={(event) => setLanguage(event.target.value === 'en' ? 'en' : 'id')}
-            >
-              <option value="id">ID</option>
-              <option value="en">EN</option>
-            </select>
             <button
               className="icon-button mobile-theme-toggle"
               type="button"
@@ -1505,18 +1614,21 @@ function MobileApp() {
               {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
             </button>
             <button
-              className="icon-button"
+              className="avatar-button mobile-topbar-avatar"
               type="button"
-              aria-label={t('Segarkan data')}
-              onClick={() => setCustomerRefreshToken((current) => current + 1)}
+              aria-label={t('Akun')}
+              onClick={() => changeScreen('account')}
             >
-              <RefreshCw size={18} />
-            </button>
-            <button className="icon-button notification-button" aria-label="Cek status servis" onClick={() => changeScreen('history')}>
-              <Bell size={19} />
-              {bookings.some((item) => item.status === 'Menunggu konfirmasi') && <i />}
+              {profileAvatarUrl
+                ? <img src={profileAvatarUrl} alt="" />
+                : <span aria-hidden="true">{userName.trim().charAt(0).toUpperCase() || <UserRound size={18} />}</span>}
             </button>
           </header>
+
+          <div ref={ptrIndicatorRef} className="ptr-indicator" aria-hidden="true">
+            <span className="ptr-spinner" />
+            <span>{language === 'en' ? 'Reloading…' : 'Memuat ulang…'}</span>
+          </div>
 
           <AnimatePresence mode="wait" initial={false}>
             <motion.main
@@ -1524,25 +1636,77 @@ function MobileApp() {
               ref={mobileScreenRef}
               onScroll={(event) => handleTopbarScroll(event.currentTarget.scrollTop)}
               key={screen}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+              style={{ transformOrigin: screen === 'service' ? 'left center' : 'center center', transformPerspective: 1200 }}
+              initial={screen === 'service' ? { opacity: 0, rotateY: -14, x: 40 } : { opacity: 0, y: 12 }}
+              animate={screen === 'service' ? { opacity: 1, rotateY: 0, x: 0, y: 0 } : { opacity: 1, y: 0 }}
+              exit={screen === 'service' ? { opacity: 0, rotateY: 10, x: -24 } : { opacity: 0, y: -8 }}
+              transition={screen === 'service' ? { type: 'tween', duration: .38, ease: [0.22, 1, 0.36, 1] } : { type: 'spring', stiffness: 280, damping: 28 }}
             >
               {screen === 'home' && (
                 <section className="mobile-home">
                   <div className="mobile-greeting">
                     <div><span className="mobile-eyebrow">{t('BENGKEL ANDALAN ANDA')}</span><h1>{t('Halo,')} {userName} <span>✦</span></h1><p>{t('Siap buat kendaraanmu kembali prima?')}</p></div>
-                    <button className="avatar-button" onClick={() => changeScreen('account')} aria-label={t('Akun')}>
-                      {profileAvatarUrl
-                        ? <img src={profileAvatarUrl} alt="" />
-                        : <UserRound size={20} />}
-                    </button>
                   </div>
 
                   <motion.div className="mobile-hero-card" initial={{ opacity: 0, scale: .97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: .38 }}>
                     <div className="hero-glow hero-glow-one" />
                     <div className="hero-glow hero-glow-two" />
+                    <div className="hero-car-stage">
+                      <motion.div
+                        className="hero-car-art"
+                        aria-label="Ilustrasi mobil NEW RAJAWALI MOTOR"
+                        animate={{ y: [0, -6, 0], rotate: [-8, -6, -8], scale: [1, 1.02, 1] }}
+                        transition={{ duration: 3.8, repeat: Infinity, ease: 'easeInOut' }}
+                      >
+                        <svg viewBox="0 0 360 190" role="img" aria-hidden="true">
+                          <defs>
+                            <linearGradient id="rajawali-car-paint" x1="0" y1="0" x2="1" y2="1">
+                              <stop offset="0" stopColor="#FFFFFF" />
+                              <stop offset=".48" stopColor="#2E7CD6" />
+                              <stop offset="1" stopColor="#A8D8FF" />
+                            </linearGradient>
+                            <linearGradient id="rajawali-car-glass" x1="0" y1="0" x2="1" y2="1">
+                              <stop offset="0" stopColor="#45515a" />
+                              <stop offset="1" stopColor="#192129" />
+                            </linearGradient>
+                          </defs>
+                          <ellipse cx="184" cy="158" rx="137" ry="12" fill="#258BFF" opacity=".24" />
+                          <path d="M26 133 34 106q4-14 29-19l44-8 29-33q10-11 27-11h49q21 1 39 22l20 24 37 8q18 5 22 23l-2 22-29 3h-21a30 30 0 0 0-58 0h-66a30 30 0 0 0-58 0l-31-2z" fill="url(#rajawali-car-paint)" stroke="#FFFFFF" strokeWidth="2" strokeLinejoin="round" />
+                          <path d="m117 77 25-29q7-8 21-8h23v37z" fill="url(#rajawali-car-glass)" stroke="#a8b1b8" strokeWidth="1.5" />
+                          <path d="M194 40h17q16 1 31 18l16 19h-64z" fill="url(#rajawali-car-glass)" stroke="#a8b1b8" strokeWidth="1.5" />
+                          <path d="M185 42v38M113 84h144M198 85v42" fill="none" stroke="#E5E5E5" strokeOpacity=".72" strokeWidth="1.5" />
+                          <path d="m34 103 20-2M311 105l14 5" fill="none" stroke="#FFFFFF" strokeLinecap="round" strokeWidth="4" />
+                          <motion.g
+                            animate={{ rotate: 360 }}
+                            transition={{ duration: 4.5, repeat: Infinity, ease: 'linear' }}
+                            style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
+                          >
+                            <circle cx="107" cy="133" r="29" fill="#111111" stroke="#8b9098" strokeWidth="2" />
+                            <circle cx="107" cy="133" r="17" fill="#1C1C1C" stroke="#b8bec5" strokeWidth="2" />
+                            <path d="M107 117v32m-16-16h32m-27-11 22 22m0-22-22 22" stroke="#b8bec5" strokeWidth="3" />
+                            <circle cx="107" cy="133" r="5" fill="#258BFF" />
+                          </motion.g>
+                          <motion.g
+                            animate={{ rotate: 360 }}
+                            transition={{ duration: 4.5, repeat: Infinity, ease: 'linear' }}
+                            style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
+                          >
+                            <circle cx="271" cy="133" r="29" fill="#111111" stroke="#8b9098" strokeWidth="2" />
+                            <circle cx="271" cy="133" r="17" fill="#1C1C1C" stroke="#b8bec5" strokeWidth="2" />
+                            <path d="M271 117v32m-16-16h32m-27-11 22 22m0-22-22 22" stroke="#b8bec5" strokeWidth="3" />
+                            <circle cx="271" cy="133" r="5" fill="#258BFF" />
+                          </motion.g>
+                          <motion.circle
+                            cx="327"
+                            cy="110"
+                            r="8"
+                            fill="#FFFFFF"
+                            animate={{ opacity: [.55, 1, .55] }}
+                            transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
+                          />
+                        </svg>
+                      </motion.div>
+                    </div>
                     <div className="hero-card-content">
                       <div className="hero-card-label"><Sparkles size={14} /> {t('BOOKING ONLINE')}</div>
                       <h2>{t('Servis kendaraan')}<br />{t('tanpa ribet.')}</h2>
@@ -1551,60 +1715,6 @@ function MobileApp() {
                         {t('Booking servis')} <ArrowRight size={17} />
                       </button>
                     </div>
-                    <motion.div
-                      className="hero-car-art"
-                      aria-label="Ilustrasi mobil NEW RAJAWALI MOTOR"
-                      animate={{ y: [0, -6, 0], rotate: [-8, -6, -8], scale: [1, 1.02, 1] }}
-                      transition={{ duration: 3.8, repeat: Infinity, ease: 'easeInOut' }}
-                    >
-                      <svg viewBox="0 0 360 190" role="img" aria-hidden="true">
-                        <defs>
-                          <linearGradient id="rajawali-car-paint" x1="0" y1="0" x2="1" y2="1">
-                            <stop offset="0" stopColor="#FFFFFF" />
-                            <stop offset=".48" stopColor="#2E7CD6" />
-                            <stop offset="1" stopColor="#A8D8FF" />
-                          </linearGradient>
-                          <linearGradient id="rajawali-car-glass" x1="0" y1="0" x2="1" y2="1">
-                            <stop offset="0" stopColor="#45515a" />
-                            <stop offset="1" stopColor="#192129" />
-                          </linearGradient>
-                        </defs>
-                        <ellipse cx="184" cy="158" rx="137" ry="12" fill="#258BFF" opacity=".24" />
-                        <path d="M26 133 34 106q4-14 29-19l44-8 29-33q10-11 27-11h49q21 1 39 22l20 24 37 8q18 5 22 23l-2 22-29 3h-21a30 30 0 0 0-58 0h-66a30 30 0 0 0-58 0l-31-2z" fill="url(#rajawali-car-paint)" stroke="#FFFFFF" strokeWidth="2" strokeLinejoin="round" />
-                        <path d="m117 77 25-29q7-8 21-8h23v37z" fill="url(#rajawali-car-glass)" stroke="#a8b1b8" strokeWidth="1.5" />
-                        <path d="M194 40h17q16 1 31 18l16 19h-64z" fill="url(#rajawali-car-glass)" stroke="#a8b1b8" strokeWidth="1.5" />
-                        <path d="M185 42v38M113 84h144M198 85v42" fill="none" stroke="#E5E5E5" strokeOpacity=".72" strokeWidth="1.5" />
-                        <path d="m34 103 20-2M311 105l14 5" fill="none" stroke="#FFFFFF" strokeLinecap="round" strokeWidth="4" />
-                        <motion.g
-                          animate={{ rotate: 360 }}
-                          transition={{ duration: 4.5, repeat: Infinity, ease: 'linear' }}
-                          style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
-                        >
-                          <circle cx="107" cy="133" r="29" fill="#111111" stroke="#8b9098" strokeWidth="2" />
-                          <circle cx="107" cy="133" r="17" fill="#1C1C1C" stroke="#b8bec5" strokeWidth="2" />
-                          <path d="M107 117v32m-16-16h32m-27-11 22 22m0-22-22 22" stroke="#b8bec5" strokeWidth="3" />
-                          <circle cx="107" cy="133" r="5" fill="#258BFF" />
-                        </motion.g>
-                        <motion.g
-                          animate={{ rotate: 360 }}
-                          transition={{ duration: 4.5, repeat: Infinity, ease: 'linear' }}
-                          style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
-                        >
-                          <circle cx="271" cy="133" r="29" fill="#111111" stroke="#8b9098" strokeWidth="2" />
-                          <circle cx="271" cy="133" r="17" fill="#1C1C1C" stroke="#b8bec5" strokeWidth="2" />
-                          <path d="M271 117v32m-16-16h32m-27-11 22 22m0-22-22 22" stroke="#b8bec5" strokeWidth="3" />
-                          <circle cx="271" cy="133" r="5" fill="#258BFF" />
-                        </motion.g>
-                        <motion.circle
-                          cx="327"
-                          cy="110"
-                          r="8"
-                          fill="#FFFFFF"
-                          animate={{ opacity: [.55, 1, .55] }}
-                          transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
-                        />
-                      </svg>
-                    </motion.div>
                     <span className="hero-card-orbit" />
                   </motion.div>
 
@@ -1948,6 +2058,17 @@ function MobileApp() {
               {screen === 'account' && (
                 <section className="account-screen">
                   <div className="mobile-page-heading"><div><span className="mobile-eyebrow">{t('AKUN PELANGGAN')}</span><h1>{t('Akun saya')}</h1></div><span className="page-heading-icon"><UserRound size={20} /></span></div>
+                  <label className="mobile-field mobile-account-language">
+                    <span>{language === 'en' ? 'Language' : 'Bahasa'}</span>
+                    <select
+                      aria-label={t('Pilih bahasa')}
+                      value={language}
+                      onChange={(event) => setLanguage(event.target.value === 'en' ? 'en' : 'id')}
+                    >
+                      <option value="id">ID — Indonesia</option>
+                      <option value="en">EN — English</option>
+                    </select>
+                  </label>
                   {authLoading ? (
                     <div className="account-loading"><span className="loading-spinner" /> {t('Memeriksa akun...')}</div>
                   ) : session ? (
@@ -2237,7 +2358,7 @@ function MobileApp() {
                           onChange={(event) => setChatInput(event.target.value)}
                           placeholder={t('Tulis pertanyaan...')}
                           maxLength={1000}
-                          rows={3}
+                          rows={2}
                           disabled={chatBusy}
                         />
                         <button className="mobile-primary-button full-width" type="submit" disabled={chatBusy || !chatInput.trim()}>

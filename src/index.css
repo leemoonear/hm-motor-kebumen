@@ -2059,3 +2059,187 @@ html { scroll-padding-top: 84px; }
   .admin-shell .admin-brand .brand-mark img { height: 54px; }
   .admin-shell .admin-brand .brand-tagline { display: block; }
 }
+
+/* ===== ADVANCED REFINEMENT (2026-12) — alpha logo glow in header lockups
+   only, flush lockup taglines, avatar-only account triggers, identical
+   landing service cards, minimal service detail, slimmer inputs,
+   pull-to-refresh indicator, webview hardening + admin mobile nav. ===== */
+
+/* 9a) Overflow-x guard */
+html, body { overflow-x: hidden; }
+.app, .admin-shell { max-width: 100%; }
+img, svg, video { max-width: 100%; }
+
+/* 1) Logo glow: no shine ::after in header lockups (landing header +
+   admin sidebar brand); drop-shadow on the IMG follows the PNG alpha
+   silhouette exactly. Footer / login-card lockups keep the shine. */
+.app .header .brand-mark,
+.admin-shell .admin-brand .brand-mark { overflow: visible; }
+.app .header .brand-mark::after,
+.admin-shell .admin-brand .brand-mark::after { display: none; }
+.app .header .brand-mark img,
+.admin-shell .admin-brand .brand-mark img {
+  filter: drop-shadow(0 0 8px rgba(96,165,250,.55)) drop-shadow(0 0 22px rgba(22,119,255,.28));
+}
+
+/* Tagline flush-aligned with the brand-text span (left edge -> right edge
+   of the 33.1%..98.1% brand span), NOT centered. 15-char "AUTOMOTIVE CARE"
+   at 4.0cqw / .36em fills ~65%; admin long tagline below. */
+.app .header .brand-tagline {
+  left: 33.1%; top: 64.5%; width: 65%;
+  text-align: left; padding-left: 0;
+  font-size: 4.0cqw; letter-spacing: .36em;
+  color: #8FB6FF; font-weight: 800; line-height: 1; white-space: nowrap;
+}
+.admin-shell .admin-brand .brand-tagline {
+  left: 33.1%; top: 64.5%; width: 65%;
+  text-align: left; padding-left: 0;
+  font-size: 3.3cqw; letter-spacing: .30em;
+  color: #8FB6FF; font-weight: 800; line-height: 1; white-space: nowrap;
+}
+
+/* 2) Landing account trigger: avatar/initial ONLY when logged in */
+.app .header .account-trigger:has(.account-trigger-avatar),
+.app .header .account-trigger:has(.account-trigger-initial) { padding: 0 6px; }
+.app .header .account-trigger .account-trigger-avatar,
+.app .header .account-trigger .account-trigger-initial { margin-right: 0; }
+
+/* 2) Admin header profile: avatar only, name span hidden (aria-label kept) */
+.admin-shell .admin-header .admin-header-profile { padding: 4px; }
+.admin-shell .admin-header .admin-header-profile .admin-header-profile-name,
+.admin-shell .admin-header .admin-header-profile > span:last-child { display: none; }
+
+/* 5) Landing service cards: identical fixed height, 2-line reserved title/desc */
+.app .service-card { height: 172px; display: flex; flex-direction: column; padding: 16px; }
+.app .service-card .service-icon { flex: 0 0 auto; }
+.app .service-card h3 {
+  font-size: 17px; line-height: 1.25; min-height: calc(2 * 1.25em); margin: 10px 0 4px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.app .service-card p {
+  margin: 0; font-size: 12.5px; line-height: 1.5; max-width: min(270px, calc(100% - 42px));
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.app .service-card > button, .app .service-card > .service-card-arrow { right: 16px; bottom: 16px; }
+@media (max-width: 479px) {
+  .app .service-card h3 { font-size: 14px; }
+  .app .service-card p { font-size: 11px; }
+}
+
+/* 6) + 9c) Minimal landing service detail; modal viewport guards */
+.booking-modal, .status-modal, .service-detail-page, .modal-card {
+  width: min(720px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+}
+.account-modal {
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+}
+.app .service-detail-page { padding: 20px; }
+.app .service-detail-hero h1 { font-size: 24px; line-height: 1.15; letter-spacing: -1px; margin: 10px 0 10px; }
+.app .service-detail-hero p { font-size: 14px; line-height: 1.65; }
+.app .service-detail-art { width: 64px; height: 64px; top: 20px; right: 20px; border-radius: 16px; }
+.app .service-detail-grid { gap: 14px; margin-top: 14px; }
+.app .service-detail-grid section { padding: 14px; }
+.app .service-detail-grid li, .app .service-detail-steps li p { font-size: 12px; }
+.app .service-detail-note { margin-top: 14px; padding: 11px 13px; font-size: 11px; }
+.app .service-detail-footer { margin-top: 14px; }
+@media (max-width: 760px) {
+  .app .service-detail-backdrop { padding: 12px; }
+  .app .service-detail-page { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 20px 16px; }
+  .app .service-detail-art { position: relative; top: auto; right: auto; width: 64px; height: 64px; margin: 14px 0 0; }
+}
+
+/* 8) Slimmer inputs (landing + admin unified field layer) */
+.field-input { height: 42px; min-height: 42px; padding: 8px 12px; font-size: 14px; }
+textarea.field-input { height: auto; padding: 10px 12px; font-size: 14px; }
+.app .booking-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.app .booking-form select,
+.app .account-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.app .profile-fields input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.app .vehicle-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.app .vehicle-form select,
+.app .status-contact-input,
+.admin-shell .admin-invoice-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.admin-shell .admin-invoice-form select,
+.admin-shell .admin-proposal-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.admin-shell .admin-proposal-form select,
+.admin-shell .admin-proposal-actions input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.admin-shell .daily-report-filters input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.admin-shell .invoice-line-row input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.admin-shell .invoice-line-row select,
+.admin-shell .admin-login-card input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.admin-shell .admin-profile-card form > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.admin-shell .status-select {
+  height: 42px; min-height: 42px; padding: 8px 12px; font-size: 14px;
+}
+.app .booking-form textarea,
+.admin-shell .admin-invoice-form textarea,
+.admin-shell .admin-support-composer textarea { padding: 10px 12px; font-size: 14px; }
+@media (max-width: 700px) {
+  .admin-shell .admin-support-composer textarea { font-size: 16px; }
+}
+
+/* 3) Pull-to-refresh indicator (admin; customer instance styled in mobile-app.css) */
+.ptr-indicator {
+  position: fixed; z-index: 70; top: calc(88px + env(safe-area-inset-top)); left: 50%;
+  transform: translate(-50%, -10px); opacity: 0; pointer-events: none;
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px;
+  border-radius: 999px; border: 1px solid #292929; background: #1C1C1C; color: #FFFFFF;
+  font-size: 12px; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  transition: opacity .18s ease, transform .18s ease;
+}
+.ptr-spinner {
+  width: 16px; height: 16px; flex: 0 0 16px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.25); border-top-color: #1677FF;
+  animation: ptr-spin .7s linear infinite;
+}
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
+@media screen and (prefers-reduced-motion: reduce) { .ptr-spinner { animation: none; } }
+
+/* 9d) Admin tables + 9e) stats grids */
+.admin-table-wrap { overflow-x: auto; max-width: 100%; }
+@media (max-width: 640px) {
+  .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .daily-report-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 9b) Admin mobile nav (<=900px): sidebar becomes a top strip (brand +
+   back), its nav a horizontally scrollable chip row. The sidebar uses
+   display:contents so the sticky nav's containing block is the full-height
+   shell (a sticky child of the short sidebar strip itself could never
+   stick). Nav sticks at top:76px under the floating admin header (z-40). */
+@media (max-width: 900px) {
+  .admin-shell { display: block; position: relative; }
+  .admin-sidebar { display: contents; }
+  .admin-shell .admin-brand {
+    display: flex; align-items: center;
+    width: 136px; height: 50px; padding: 10px 14px 4px; background: #141414;
+  }
+  .admin-shell .admin-brand .brand-mark { height: 36px; }
+  .admin-shell .admin-brand .brand-mark img { height: 36px; }
+  .admin-shell .admin-brand .brand-tagline { display: none; }
+  .admin-back {
+    position: absolute; top: 7px; right: 12px; margin: 0;
+    width: auto; height: 36px; padding: 0 12px; font-size: 12px;
+    display: inline-flex; align-items: center; gap: 6px; background: #141414;
+  }
+  .admin-nav {
+    position: sticky; top: 76px; z-index: 30;
+    display: flex; flex-direction: row; flex-wrap: nowrap;
+    overflow-x: auto; scrollbar-width: none;
+    margin: 0; padding: 8px 12px; gap: 6px;
+    background: #141414; border-top: 1px solid #292929; border-bottom: 1px solid #292929;
+  }
+  .admin-nav::-webkit-scrollbar { display: none; }
+  .admin-nav button { flex: 0 0 auto; width: auto; height: 38px; padding: 0 12px; font-size: 12px; white-space: nowrap; }
+  .admin-nav button svg { width: 16px; height: 16px; flex: 0 0 auto; }
+  .admin-main { min-width: 0; width: 100%; }
+  .admin-shell section[id^="admin-"], .admin-shell #admin-profile { scroll-margin-top: 150px; }
+}
+
+/* Login card sits on dark surface in both themes: force white-text logo variant */
+.admin-login-card .brand-logo-dark { display: block !important; }
+.admin-login-card .brand-logo-light { display: none !important; }

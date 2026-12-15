@@ -734,6 +734,11 @@ function AdminApp() {
   const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(null)
   const [financePrint, setFinancePrint] = useState(false)
   const [adminRefreshToken, setAdminRefreshToken] = useState(0)
+  const adminPtrIndicatorRef = useRef<HTMLDivElement | null>(null)
+  const adminPtrStartYRef = useRef<number | null>(null)
+  const adminPtrAtTopRef = useRef(false)
+  const adminPtrDistanceRef = useRef(0)
+  const adminPtrTimerRef = useRef<number | null>(null)
   const [archiveBusy, setArchiveBusy] = useState(false)
   const [archiveNotice, setArchiveNotice] = useState('')
   const [activeAdminSection, setActiveAdminSection] = useState('overview')
@@ -772,6 +777,78 @@ function AdminApp() {
   useEffect(() => {
     saveThemePreference('rajawalimotor-admin-theme', theme)
   }, [theme])
+
+  // Pull-to-refresh for the admin dashboard. .admin-main does not scroll
+  // (the window does — sidebar is sticky, main is min-width:0 with no
+  // overflow), so listeners attach to window and engage only when a touch
+  // starts at window scrollY 0. Form controls and nested chat scrollers
+  // are excluded; reset cleanly on touchcancel.
+  useEffect(() => {
+    if (!session || !staffRole) return
+    const updateIndicator = (distance: number, active: boolean) => {
+      const indicator = adminPtrIndicatorRef.current
+      if (!indicator) return
+      const opacity = active ? 1 : Math.min(1, Math.max(0, distance / 48))
+      indicator.style.opacity = String(opacity)
+      indicator.style.transform = `translate(-50%, ${active ? 0 : -10 + Math.min(18, distance * 0.35)}px)`
+      indicator.classList.toggle('ptr-active', active || distance > 64)
+    }
+    const finishPull = (shouldTrigger: boolean) => {
+      const distance = adminPtrDistanceRef.current
+      adminPtrStartYRef.current = null
+      adminPtrAtTopRef.current = false
+      adminPtrDistanceRef.current = 0
+      if (shouldTrigger && distance > 64) {
+        setAdminRefreshToken((current) => current + 1)
+        updateIndicator(distance, true)
+        if (adminPtrTimerRef.current !== null) window.clearTimeout(adminPtrTimerRef.current)
+        adminPtrTimerRef.current = window.setTimeout(() => {
+          adminPtrTimerRef.current = null
+          updateIndicator(0, false)
+        }, 800)
+      } else {
+        updateIndicator(0, false)
+      }
+    }
+    const onTouchStart = (event: TouchEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea, select, .admin-support-thread, .admin-support-list')) {
+        adminPtrAtTopRef.current = false
+        adminPtrStartYRef.current = null
+        return
+      }
+      adminPtrAtTopRef.current = window.scrollY <= 0
+      adminPtrStartYRef.current = adminPtrAtTopRef.current ? (event.touches[0]?.clientY ?? null) : null
+      adminPtrDistanceRef.current = 0
+    }
+    const onTouchMove = (event: TouchEvent) => {
+      if (!adminPtrAtTopRef.current || adminPtrStartYRef.current === null) return
+      const dy = (event.touches[0]?.clientY ?? adminPtrStartYRef.current) - adminPtrStartYRef.current
+      if (dy <= 0) {
+        adminPtrDistanceRef.current = 0
+        updateIndicator(0, false)
+        return
+      }
+      const capped = Math.min(dy, 90)
+      adminPtrDistanceRef.current = capped
+      updateIndicator(capped, false)
+      if (dy > 8 && window.scrollY <= 0) event.preventDefault()
+    }
+    const onTouchEnd = () => finishPull(true)
+    const onTouchCancel = () => finishPull(false)
+    window.addEventListener('touchstart', onTouchStart, { passive: true })
+    window.addEventListener('touchmove', onTouchMove, { passive: false })
+    window.addEventListener('touchend', onTouchEnd, { passive: true })
+    window.addEventListener('touchcancel', onTouchCancel, { passive: true })
+    return () => {
+      window.removeEventListener('touchstart', onTouchStart)
+      window.removeEventListener('touchmove', onTouchMove)
+      window.removeEventListener('touchend', onTouchEnd)
+      window.removeEventListener('touchcancel', onTouchCancel)
+      if (adminPtrTimerRef.current !== null) window.clearTimeout(adminPtrTimerRef.current)
+      adminPtrTimerRef.current = null
+    }
+  }, [session, staffRole])
 
   useEffect(() => {
     const handleWindowFocus = () => {
@@ -3088,15 +3165,6 @@ function AdminApp() {
           <>
             <header className="admin-header">
               <div><span>{t('Dashboard')} · {staffRole.replace('_', ' ')}</span><h1>{t('Booking bengkel')}</h1></div>
-              <button
-                className="admin-theme-toggle"
-                type="button"
-                aria-label={t('Segarkan data')}
-                onClick={() => setAdminRefreshToken((current) => current + 1)}
-              >
-                <RefreshCw size={18} />
-                <span>{t('Segarkan')}</span>
-              </button>
               {staffRole === 'super_admin' && (
                 <button
                   className="admin-theme-toggle"
@@ -3128,7 +3196,7 @@ function AdminApp() {
                 {adminAvatarUrl
                   ? <img src={adminAvatarUrl} alt="" />
                   : <span aria-hidden="true">{adminDisplayName.trim().charAt(0).toUpperCase() || (session?.user.email?.charAt(0).toUpperCase() ?? 'S')}</span>}
-                <span>{adminDisplayName.trim() || session?.user.email || ''}</span>
+                <span className="admin-header-profile-name" aria-hidden="true">{adminDisplayName.trim() || session?.user.email || ''}</span>
               </button>
               <select
                 className="admin-language-select"
@@ -3151,6 +3219,11 @@ function AdminApp() {
               </button>
               <button className="admin-logout" onClick={() => { void adminLogout() }}>{t('Keluar')}</button>
             </header>
+
+            <div ref={adminPtrIndicatorRef} className="ptr-indicator admin-ptr-indicator" aria-hidden="true">
+              <span className="ptr-spinner" />
+              <span>{language === 'en' ? 'Reloading…' : 'Memuat ulang…'}</span>
+            </div>
 
             {adminError && <div className="admin-error" role="alert">{adminError}</div>}
 

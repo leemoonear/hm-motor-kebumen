@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { MotionConfig, motion } from 'framer-motion'
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import PaymentFileActions from './PaymentFileActions'
 import { supabase } from './lib/supabase'
 import { CUSTOMER_SERVICE_DISPLAY_NUMBER, CUSTOMER_SERVICE_WHATSAPP } from './lib/contact'
@@ -974,19 +974,20 @@ function App() {
         <button className="theme-toggle" onClick={() => setDarkMode(!darkMode)} aria-label={`Aktifkan tema ${darkMode ? 'terang' : 'gelap'}`}>
           <Sun size={18} />
         </button>
-        <button className="account-trigger" onClick={() => {
-          window.history.pushState({ ...window.history.state, rajawaliOverlay: 'account' }, '')
-          setAccountOpen(true)
-          setAccountError('')
-          setAccountNotice('')
-        }}>
+        <button
+          className="account-trigger"
+          aria-label={customerEmail ? 'Akun saya' : undefined}
+          onClick={() => {
+            window.history.pushState({ ...window.history.state, rajawaliOverlay: 'account' }, '')
+            setAccountOpen(true)
+            setAccountError('')
+            setAccountNotice('')
+          }}
+        >
           {customerEmail ? (
-            <>
-              {customerAvatarUrl
-                ? <img className="account-trigger-avatar" src={customerAvatarUrl} alt="" />
-                : <span className="account-trigger-initial" aria-hidden="true">{customerName.trim().charAt(0).toUpperCase() || customerEmail.charAt(0).toUpperCase()}</span>}
-              <span>{customerName.trim() || 'Portal Saya'}</span>
-            </>
+            customerAvatarUrl
+              ? <img className="account-trigger-avatar" src={customerAvatarUrl} alt="" />
+              : <span className="account-trigger-initial" aria-hidden="true">{customerName.trim().charAt(0).toUpperCase() || customerEmail.charAt(0).toUpperCase()}</span>
           ) : 'Masuk'}
         </button>
         <button className="header-cta" onClick={openBooking}>
@@ -1262,16 +1263,31 @@ function App() {
 
       {(() => {
         const service = findService(serviceDetailId)
-        if (!service) return null
         return (
-          <div className="service-detail-backdrop" role="presentation" onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeServiceDetail()
-          }}>
-            <article
+          <AnimatePresence>
+            {service && (
+              <motion.div
+                key={service.id}
+                className="service-detail-backdrop"
+                role="presentation"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: .25 }}
+                onMouseDown={(event) => {
+                  if (event.target === event.currentTarget) closeServiceDetail()
+                }}
+              >
+            <motion.article
               className="service-detail-page"
               role="dialog"
               aria-modal="true"
               aria-label={`Detail layanan ${service.title}`}
+              style={{ transformPerspective: 1000, transformOrigin: 'left center' }}
+              initial={{ opacity: 0, rotateY: -16, x: 36, transformOrigin: 'left center' }}
+              animate={{ opacity: 1, rotateY: 0, x: 0 }}
+              exit={{ opacity: 0, rotateY: 10, x: -24 }}
+              transition={{ duration: .38, ease: [0.22, 1, 0.36, 1] }}
               onKeyDown={(event) => {
                 if (event.key !== 'Tab') return
                 const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button, a[href], [tabindex]:not([tabindex="-1"])'))
@@ -1315,8 +1331,10 @@ function App() {
                   <MessageCircle size={17} /> Tanya admin
                 </a>
               </div>
-            </article>
-          </div>
+            </motion.article>
+              </motion.div>
+            )}
+          </AnimatePresence>
         )
       })()}
 

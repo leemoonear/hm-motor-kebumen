@@ -1,5 +1,6 @@
 package com.rajawalimotor.app.designsystem
 
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -17,13 +18,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,12 +31,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -59,11 +58,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -411,9 +415,10 @@ internal fun RajawaliLoadingState(message: String, modifier: Modifier = Modifier
 
 /**
  * The one text-field style for the whole app: 12dp rounded corners, at least
- * 48dp tall, theme container colours and a blue focused border/label. The
- * parameter list mirrors Material3's OutlinedTextField so existing call sites
- * migrate by name alone.
+ * 44dp tall, slimmer 14sp default text, theme container colours and a blue
+ * focused border/label. The parameter list mirrors Material3's
+ * OutlinedTextField so existing call sites migrate by name alone. Only the
+ * DEFAULT text style changed; explicit call-site styles are untouched.
  */
 @Composable
 internal fun RajawaliTextField(
@@ -433,14 +438,14 @@ internal fun RajawaliTextField(
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    textStyle: TextStyle = LocalTextStyle.current,
+    textStyle: TextStyle = TextStyle(fontSize = 14.sp, lineHeight = 18.sp),
     interactionSource: MutableInteractionSource? = null
 ) {
     val blue = BlueAccent
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.heightIn(min = 48.dp),
+        modifier = modifier.heightIn(min = 44.dp),
         enabled = enabled,
         readOnly = readOnly,
         textStyle = textStyle,
@@ -593,37 +598,76 @@ internal fun RajawaliLogo(modifier: Modifier = Modifier, forceLightVariant: Bool
     } else {
         remember { mutableStateOf(0f) }
     }
+    val painter = painterResource(
+        if (isDarkSurface) R.drawable.rajawali_logo_dark else R.drawable.rajawali_logo
+    )
     Box(modifier.clipToBounds()) {
-        Image(
-            painter = painterResource(
-                if (isDarkSurface) R.drawable.rajawali_logo_dark else R.drawable.rajawali_logo
-            ),
-            contentDescription = "NEW RAJAWALI MOTOR",
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Fit
-        )
-        if (motionEnabled) {
-            Canvas(Modifier.fillMaxSize()) {
-                val sweep = sweepState.value
-                val bandWidth = size.width * 0.5f
-                // Band travels left -> right, clipped to the logo bounds.
-                val bandX = sweep * (size.width + bandWidth) - bandWidth
-                withTransform({ rotate(-16f, center) }) {
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.White.copy(alpha = 0.28f),
-                                Color.Transparent
-                            ),
-                            startX = bandX,
-                            endX = bandX + bandWidth
-                        ),
-                        topLeft = Offset(bandX, -size.height * 0.3f),
-                        size = androidx.compose.ui.geometry.Size(bandWidth, size.height * 1.6f)
-                    )
-                }
-            }
+        // Soft blue glow: a blurred, blue-tinted copy of the same artwork
+        // behind the main image. Blurring the silhouette means the glow
+        // only halo-es around opaque logo pixels; transparent PNG areas
+        // stay clean. blur() needs API 31+ (RenderEffect); below that the
+        // layer is skipped entirely rather than showing a hard copy.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Image(
+                painter = painter,
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .blur(10.dp)
+                    .alpha(0.55f),
+                contentScale = ContentScale.Fit,
+                colorFilter = ColorFilter.tint(Color(0xFF5B9DFF), BlendMode.SrcIn)
+            )
+        }
+        // Shine confined to the logo alpha: drawWithContent draws the main
+        // image first, then paints the moving band with BlendMode.SrcIn,
+        // which keeps source pixels only where the destination (the logo
+        // itself, drawn in this inner layer) already has alpha. The band
+        // therefore never sweeps across transparent PNG areas. The glow
+        // copy above lives outside this layer, so the shine does not paint
+        // over the halo either.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .then(
+                    if (motionEnabled) {
+                        Modifier.drawWithContent {
+                            drawContent()
+                            val sweep = sweepState.value
+                            val bandWidth = size.width * 0.5f
+                            // Band travels left -> right over the logo.
+                            val bandX = sweep * (size.width + bandWidth) - bandWidth
+                            withTransform({ rotate(-16f, center) }) {
+                                drawRect(
+                                    brush = Brush.horizontalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            Color.White.copy(alpha = 0.28f),
+                                            Color.Transparent
+                                        ),
+                                        startX = bandX,
+                                        endX = bandX + bandWidth
+                                    ),
+                                    topLeft = Offset(bandX, -size.height * 0.3f),
+                                    size = androidx.compose.ui.geometry.Size(
+                                        bandWidth,
+                                        size.height * 1.6f
+                                    ),
+                                    blendMode = BlendMode.SrcIn
+                                )
+                            }
+                        }
+                    } else {
+                        Modifier
+                    }
+                )
+        ) {
+            Image(
+                painter = painter,
+                contentDescription = "NEW RAJAWALI MOTOR",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit
+            )
         }
     }
 }
@@ -660,12 +704,19 @@ internal fun RajawaliLogoLockup(
                 modifier = Modifier
                     .offset(x = contentWidth * 0.331f, y = imageHeight * 0.645f)
                     .width(contentWidth * 0.65f),
-                textAlign = TextAlign.Center,
+                // Flush-aligned with the brand text span: first letter at
+                // the span's left edge (33.1%) and text stretched across
+                // the full 65% span ending flush at ~98.1% — NOT centered.
+                // The sizing below targets that full-span width; longer
+                // taglines scale down via lengthFactor so they still end
+                // flush at the same right edge.
+                textAlign = TextAlign.Start,
                 maxLines = 1,
+                softWrap = false,
                 color = Color(0xFF8FB6FF),
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = (contentWidth.value * 0.044f * lengthFactor).sp,
-                letterSpacing = (contentWidth.value * 0.013f * lengthFactor).sp
+                fontSize = (contentWidth.value * 0.040f * lengthFactor).sp,
+                letterSpacing = (contentWidth.value * 0.0195f * lengthFactor).sp
             )
         }
     }
@@ -674,18 +725,19 @@ internal fun RajawaliLogoLockup(
 /**
  * Shared floating dark-premium header for the customer and admin apps
  * (#141414 grading to #1C1C1C, 1dp #292929 border, blue accent only in the
- * tagline). Logo lockup on the left; account text, refresh and the avatar on
- * the same horizontal line on the right. The header stays in the normal
- * layout flow — the floating look comes from its margins, rounded corners,
- * border and shadow, and callers can collapse it in-flow with
- * AnimatedVisibility so content below slides with no leftover space.
+ * tagline). Minimal layout: logo lockup on the left; theme toggle and the
+ * avatar on the same horizontal line on the right. No account name and no
+ * refresh button (refresh is pull-to-refresh on the content lists). The
+ * header stays in the normal layout flow — the floating look comes from
+ * its margins, rounded corners, border and shadow, and callers can
+ * collapse it in-flow with AnimatedVisibility so content below slides
+ * with no leftover space.
  */
 @Composable
 internal fun RajawaliFloatingHeader(
     tagline: String,
-    accountText: String? = null,
-    onRefresh: (() -> Unit)? = null,
-    refreshing: Boolean = false,
+    isDarkTheme: Boolean = true,
+    onToggleThemeClick: (() -> Unit)? = null,
     avatarUrl: String = "",
     avatarInitial: String? = null,
     onAvatarClick: (() -> Unit)? = null,
@@ -716,37 +768,14 @@ internal fun RajawaliFloatingHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         RajawaliLogoLockup(tagline = tagline, logoWidth = logoWidth)
-        Column(
-            Modifier.weight(1f),
-            horizontalAlignment = Alignment.End
-        ) {
-            if (!accountText.isNullOrBlank()) {
-                Text(
-                    accountText,
-                    modifier = Modifier.widthIn(max = 110.dp),
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+        Spacer(Modifier.weight(1f))
+        if (onToggleThemeClick != null) {
+            IconButton(onClick = onToggleThemeClick) {
+                Icon(
+                    if (isDarkTheme) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+                    contentDescription = if (isDarkTheme) "Mode terang" else "Mode gelap",
+                    tint = Color.White
                 )
-            }
-        }
-        if (onRefresh != null) {
-            IconButton(onClick = onRefresh, enabled = !refreshing) {
-                if (refreshing) {
-                    CircularProgressIndicator(
-                        Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
-                        color = Color.White
-                    )
-                } else {
-                    Icon(
-                        Icons.Filled.Refresh,
-                        contentDescription = "Segarkan data",
-                        tint = Color.White
-                    )
-                }
             }
         }
         if (onAvatarClick != null || avatarUrl.isNotBlank() || !avatarInitial.isNullOrBlank()) {

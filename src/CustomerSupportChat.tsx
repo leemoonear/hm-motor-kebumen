@@ -209,7 +209,7 @@ function CustomerSupportChat({ userId, t, locale, whatsapp }: Props) {
           onChange={(event) => setInput(event.target.value)}
           placeholder={t('Tulis pesan...')}
           maxLength={2000}
-          rows={3}
+          rows={2}
           disabled={busy || loading || !conversation}
         />
         <div className="support-chat-actions">

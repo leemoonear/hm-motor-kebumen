@@ -263,7 +263,7 @@ function AdminSupportChat({ staffId, t, locale }: Props) {
                   onChange={(event) => setInput(event.target.value)}
                   placeholder={t('Tulis balasan...')}
                   maxLength={2000}
-                  rows={3}
+                  rows={2}
                   disabled={busy}
                 />
                 <button type="submit" className="primary-button" disabled={busy || !input.trim()}>

@@ -1470,3 +1470,139 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .mobile-app .mobile-app-content > .mobile-tabbar .mobile-tab.active svg { color: #1677FF; }
   .mobile-app .mobile-app-content > .mobile-tabbar .mobile-tab.active small { color: #FFFFFF; }
 }
+
+/* ===== ADVANCED REFINEMENT (2026-12) — alpha logo glow in the mobile
+   topbar lockup only, flush tagline, minimal topbar, pull-to-refresh,
+   column hero (car stage above text), identical service cards, minimal
+   service detail, book page-turn, smaller greeting, slimmer inputs,
+   webview hardening. ===== */
+
+/* 9a) Overflow-x guard */
+html, body { overflow-x: hidden; }
+.mobile-app { max-width: 100%; }
+img, svg, video { max-width: 100%; }
+
+/* 6) Page-turn perspective is applied per-element via framer-motion
+   transformPerspective on .mobile-screen (style prop in MobileApp.tsx).
+   Do NOT put `perspective` on .mobile-app-content: it becomes the
+   containing block for fixed descendants and pushed the fixed tabbar
+   below the viewport fold. */
+
+/* 1) Logo glow: no shine ::after in the topbar lockup; drop-shadow on the
+   IMG follows the PNG alpha silhouette. Overflow visible so it never clips
+   (wide layout re-hides overflow only while the topbar is collapsed). */
+.mobile-app .mobile-topbar .mobile-brand-mark { overflow: visible; }
+.mobile-app .mobile-topbar .mobile-brand-mark::after,
+.mobile-app.theme-light .mobile-topbar .mobile-brand-mark::after { display: none; }
+.mobile-app .mobile-topbar .mobile-brand-mark img {
+  filter: drop-shadow(0 0 8px rgba(96,165,250,.55)) drop-shadow(0 0 22px rgba(22,119,255,.28));
+}
+@media screen and (min-width: 1000px) {
+  .mobile-app .mobile-topbar { overflow: visible; }
+  .mobile-app .mobile-topbar.topbar-hidden { overflow: hidden; }
+  .ptr-indicator { top: 118px; }
+}
+
+/* Tagline flush-aligned with the brand-text span (left edge -> right edge
+   of the 33.1%..98.1% brand span), NOT centered: 15-char "AUTOMOTIVE CARE"
+   at 4.0cqw / .36em fills ~65% ending flush at the right edge. */
+.mobile-app .mobile-brand-tagline {
+  left: 33.1%; top: 64.5%; width: 65%;
+  text-align: left; padding-left: 0;
+  font-size: 4.0cqw; letter-spacing: .36em;
+  color: #8FB6FF; font-weight: 800; line-height: 1; white-space: nowrap;
+}
+
+/* 2) Minimal topbar avatar button (initial / photo) */
+.mobile-app .mobile-topbar .mobile-topbar-avatar { display: grid; place-items: center; overflow: hidden; }
+.mobile-app .mobile-topbar .mobile-topbar-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.mobile-app .mobile-topbar .mobile-topbar-avatar > span { font-size: 15px; font-weight: 800; line-height: 1; }
+
+/* Account-screen language selector (moved out of the topbar) */
+.mobile-app .mobile-account-language { margin: 0 0 14px; }
+
+/* 3) Pull-to-refresh indicator: fixed, centered below the floating topbar;
+   transform/opacity driven from the touch handlers via ref. */
+.ptr-indicator {
+  position: fixed; z-index: 70; top: calc(76px + env(safe-area-inset-top)); left: 50%;
+  transform: translate(-50%, -10px); opacity: 0; pointer-events: none;
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px;
+  border-radius: 999px; border: 1px solid #292929; background: #1C1C1C; color: #FFFFFF;
+  font-size: 12px; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  transition: opacity .18s ease, transform .18s ease;
+}
+.ptr-spinner {
+  width: 16px; height: 16px; flex: 0 0 16px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.25); border-top-color: #1677FF;
+  animation: ptr-spin .7s linear infinite;
+}
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
+@media screen and (prefers-reduced-motion: reduce) { .ptr-spinner { animation: none; } }
+
+/* 7) Greeting without the duplicate avatar, tighter */
+.mobile-app .mobile-greeting { margin: 5px 1px 10px; }
+.mobile-app .mobile-greeting h1 { font-size: 19px; }
+.mobile-app .mobile-greeting h1 span { font-size: 13px; }
+.mobile-app .mobile-greeting p { font-size: 11px; }
+
+/* 4) Hero card: flex column — car stage on top (fully inside the card,
+   no right-edge crop), text block below in normal flow. */
+.mobile-app .mobile-hero-card {
+  display: flex; flex-direction: column; height: auto; min-height: 0;
+  padding: 14px 16px 16px; border-radius: 20px; margin-bottom: 20px; overflow: hidden;
+}
+.mobile-app .hero-car-stage { position: relative; height: 130px; flex: 0 0 130px; overflow: visible; }
+.mobile-app .hero-car-art { position: absolute; right: 2px; top: 4px; width: min(320px, 88%); height: 114px; }
+.mobile-app .hero-car-art svg { width: 100%; height: 100%; }
+.mobile-app .hero-card-content { position: static; padding: 10px 2px 0; }
+.mobile-app .hero-card-label { font-size: 10px; }
+.mobile-app .hero-card-content h2 { font-size: 22px; line-height: 1.15; letter-spacing: -.9px; margin: 8px 0 6px; }
+.mobile-app .hero-card-content p { font-size: 11.5px; line-height: 1.5; max-width: none; margin: 0 0 14px; }
+
+/* 5) Service cards: identical fixed height, 2-line reserved title,
+   1-line ellipsis note, fixed 30px icon box on top. */
+.mobile-app .mobile-service-card { height: 106px; min-height: 106px; display: flex; flex-direction: column; }
+.mobile-app .mobile-service-card .service-icon-wrap { flex: 0 0 30px; width: 30px; height: 30px; margin-bottom: 8px; }
+.mobile-app .mobile-service-card strong {
+  font-size: 11px; line-height: 1.25; min-height: calc(2 * 1.25em);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.mobile-app .mobile-service-card small {
+  margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* 6) Mobile service detail: tighter spacing, 20px page title */
+.mobile-app .mobile-service-detail { gap: 12px; }
+.mobile-app .mobile-service-detail .mobile-page-heading { margin-bottom: 12px; }
+.mobile-app .mobile-service-detail .mobile-page-heading h1 { font-size: 20px; }
+.mobile-app .service-detail-hero { padding: 14px; gap: 12px; }
+.mobile-app .service-detail-hero h2 { font-size: 18px; }
+.mobile-app .service-detail-hero p { font-size: 10.5px; }
+.mobile-app .service-detail-section { padding: 14px; }
+
+/* 8) Slimmer inputs (mobile unified field layer) */
+.mobile-app .field-input { height: 42px; min-height: 42px; padding: 8px 12px; font-size: 14px; }
+.mobile-app textarea.field-input { height: auto; min-height: 84px; padding: 10px 12px; font-size: 14px; }
+.mobile-app .mobile-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.mobile-app .mobile-field select,
+.mobile-app .mobile-payment-proof-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.mobile-app .mobile-payment-choice select,
+.mobile-app .mobile-profile-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.mobile-app .mobile-chat-composer textarea,
+.mobile-app .support-chat textarea,
+.mobile-app .booking-service input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.mobile-app .status-code-input,
+.mobile-app .mobile-status-contact-input {
+  height: 42px; min-height: 42px; padding: 8px 12px; font-size: 14px;
+}
+.mobile-app .mobile-field textarea,
+.mobile-app .mobile-chat-composer textarea,
+.mobile-app .support-chat textarea { height: auto; padding: 10px 12px; font-size: 14px; }
+.mobile-app .mobile-field select { padding: 8px 34px 8px 12px; }
+@media (max-width: 700px) {
+  /* 16px in the chat composer prevents iOS focus zoom */
+  .mobile-app .mobile-chat-composer textarea { font-size: 16px; }
+}
+@media screen and (min-width: 1000px) {
+  .ptr-indicator { top: 118px; }
+}

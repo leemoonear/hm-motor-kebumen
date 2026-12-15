@@ -13,6 +13,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -25,8 +26,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.slideInVertically
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -73,7 +72,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Print
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Build
@@ -110,6 +108,7 @@ import com.rajawalimotor.app.designsystem.RajawaliTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -128,6 +127,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
@@ -135,6 +135,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -715,6 +716,7 @@ fun RajawaliMotorNativeApp(activity: Activity) {
         mutableStateOf(AppLanguage.fromCode(themePreferences.getString("customer_language", "id")))
     }
     val scope = rememberCoroutineScope()
+    val uploadSelections = LocalUploadSelections.current
     val authStatus by SupabaseBackend.client.auth.sessionStatus.collectAsState()
     val session = (authStatus as? SessionStatus.Authenticated)?.session
     val customerId = session?.user?.id
@@ -1098,8 +1100,8 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                     ) {
                         AppHeader(
                             onAccountClick = { navigate(CustomerTab.ACCOUNT) },
-                            onRefresh = { dataRefreshToken += 1 },
-                            refreshing = dataLoading,
+                            isDarkTheme = isDarkTheme,
+                            onToggleTheme = { isDarkTheme = !isDarkTheme },
                             avatarUrl = customerAvatarUrl,
                             accountName = customerProfile?.fullName?.takeIf { it.isNotBlank() }
                                 ?: email.substringBefore("@")
@@ -1127,6 +1129,14 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                                 onContact = { contactCustomerService("Halo NEW RAJAWALI MOTOR, saya ingin bertanya tentang layanan ${detailService.title}.") }
                             )
                         } else {
+                            // Pull-to-refresh wraps the home LazyColumn
+                            // (root of HomeScreen); same refresh as the old
+                            // header button (dataRefreshToken increment).
+                            PullToRefreshBox(
+                                isRefreshing = dataLoading,
+                                onRefresh = { dataRefreshToken += 1 },
+                                modifier = Modifier.fillMaxSize()
+                            ) {
                             HomeScreen(
                                 homeListState = homeListState,
                                 name = customerProfile?.fullName?.takeIf { it.isNotBlank() } ?: email.substringBefore("@"),
@@ -1148,6 +1158,7 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                                 onHistory = { navigate(CustomerTab.HISTORY) },
                                 onContact = { contactCustomerService() }
                             )
+                            }
                         }
                     }
 
@@ -1206,7 +1217,12 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                         onAccount = { navigate(CustomerTab.ACCOUNT) }
                     )
 
-                    CustomerTab.HISTORY -> HistoryScreen(
+                    CustomerTab.HISTORY -> PullToRefreshBox(
+                        isRefreshing = dataLoading,
+                        onRefresh = { dataRefreshToken += 1 },
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        HistoryScreen(
                         code = statusCode,
                         phone = statusPhone,
                         plate = statusPlate,
@@ -1252,7 +1268,8 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                         onAccount = { navigate(CustomerTab.ACCOUNT) },
                         onBooking = { navigate(CustomerTab.BOOKING) },
                         accountError = accountError
-                    )
+                        )
+                    }
 
                     CustomerTab.CHAT -> ChatScreen(
                         customerId = customerId,
@@ -1357,6 +1374,7 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                                         customerPhoneDraft = updated.phone.orEmpty()
                                         customerProfileDraftUserId = updated.userId
                                         customerProfileDirty = false
+                                        uploadSelections.clear("cust_avatar")
                                         customerAvatarUrl = try {
                                             ProfileData.signedAvatarUrl(uploadedPath)
                                         } catch (failure: CancellationException) {
@@ -1399,6 +1417,7 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                                         val updated = current.copy(avatarPath = null)
                                         ProfileData.saveCustomer(updated)
                                         customerProfile = updated
+                                        uploadSelections.clear("cust_avatar")
                                         customerAvatarUrl = ""
                                         customerNameDraft = updated.fullName
                                         customerPhoneDraft = updated.phone.orEmpty()
@@ -1573,6 +1592,7 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                                         note
                                     )
                                     paymentProofs = CustomerData.paymentProofs()
+                                    uploadSelections.clear("proof_invoice_${invoice.id}")
                                     accountNotice = "Bukti pembayaran terkirim dan menunggu verifikasi admin. Tagihan belum lunas."
                                 } catch (error: CancellationException) {
                                     throw error
@@ -1644,6 +1664,7 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                                         note
                                     )
                                     billingProposals = CustomerData.billingProposalsFor(signedInCustomerId)
+                                    uploadSelections.clear("proof_proposal_${proposal.id}")
                                     accountNotice = "Bukti pembayaran terkirim dan menunggu konfirmasi admin."
                                 } catch (error: CancellationException) {
                                     throw error
@@ -1669,16 +1690,15 @@ fun RajawaliMotorNativeApp(activity: Activity) {
 @Composable
 private fun AppHeader(
     onAccountClick: () -> Unit,
-    onRefresh: () -> Unit,
-    refreshing: Boolean,
+    isDarkTheme: Boolean,
+    onToggleTheme: () -> Unit,
     avatarUrl: String = "",
     accountName: String = ""
 ) {
     RajawaliFloatingHeader(
         tagline = "AUTOMOTIVE CARE",
-        accountText = accountName.ifBlank { "Akun" },
-        onRefresh = onRefresh,
-        refreshing = refreshing,
+        isDarkTheme = isDarkTheme,
+        onToggleThemeClick = onToggleTheme,
         avatarUrl = avatarUrl,
         avatarInitial = accountName.ifBlank { null },
         onAvatarClick = onAccountClick
@@ -1717,15 +1737,66 @@ private fun ServiceDetailScreen(
     onContact: () -> Unit
 ) {
     val detailListState = rememberSaveable(service.id, saver = LazyListState.Saver) { LazyListState() }
+    // Book-opening transition: content swings in around its left edge
+    // (rotationY -14deg -> 0, alpha 0 -> 1) and swings back out on close.
+    // Reduced motion (RajawaliMotionEnabled == false) skips both.
+    val motionEnabled = RajawaliMotionEnabled
+    val density = LocalDensity.current.density
+    val openRotation = remember(service.id) { Animatable(if (motionEnabled) -14f else 0f) }
+    val openAlpha = remember(service.id) { Animatable(if (motionEnabled) 0f else 1f) }
+    val detailScope = rememberCoroutineScope()
+    var closing by remember(service.id) { mutableStateOf(false) }
+    fun requestClose() {
+        if (!motionEnabled) {
+            onBack()
+            return
+        }
+        if (closing) return
+        closing = true
+        detailScope.launch {
+            val rotateJob = launch {
+                openRotation.animateTo(14f, tween(260, easing = FastOutSlowInEasing))
+            }
+            val fadeJob = launch {
+                openAlpha.animateTo(0f, tween(260, easing = FastOutSlowInEasing))
+            }
+            rotateJob.join()
+            fadeJob.join()
+            onBack()
+        }
+    }
+    BackHandler { requestClose() }
+    LaunchedEffect(service.id) {
+        if (motionEnabled) {
+            val rotateJob = launch {
+                openRotation.animateTo(0f, tween(340, easing = FastOutSlowInEasing))
+            }
+            val fadeJob = launch {
+                openAlpha.animateTo(1f, tween(340, easing = FastOutSlowInEasing))
+            }
+            rotateJob.join()
+            fadeJob.join()
+        }
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                rotationY = openRotation.value
+                transformOrigin = TransformOrigin(0f, 0.5f)
+                cameraDistance = 14f * density
+                alpha = openAlpha.value
+            }
+    ) {
     LazyColumn(
         state = detailListState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconButton(onClick = onBack) {
+                IconButton(onClick = { requestClose() }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = localizedUiText("Kembali"), tint = Ink)
                 }
                 Column {
@@ -1745,14 +1816,14 @@ private fun ServiceDetailScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    Modifier.padding(14.dp),
+                    Modifier.padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // Same looping illustration as the home card, larger here.
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(72.dp)
+                            .height(64.dp)
                     ) {
                         ServiceCardVisual(
                             serviceId = service.id,
@@ -1799,7 +1870,7 @@ private fun ServiceDetailScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, PaleRed, RoundedCornerShape(14.dp))
-                    .padding(13.dp)
+                    .padding(10.dp)
             )
         }
         item {
@@ -1821,6 +1892,7 @@ private fun ServiceDetailScreen(
                 }
             }
         }
+    }
     }
 }
 
@@ -1848,41 +1920,14 @@ private fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(PaleRed)
-                        .clickable(onClick = onProfileClick),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (avatarUrl.isNotBlank()) {
-                        AsyncImage(
-                            model = avatarUrl,
-                            contentDescription = localizedUiText("Profil"),
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Text(
-                            name.take(1).uppercase().ifBlank { "?" },
-                            color = BrandRed,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
-                        )
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("BENGKEL ANDALAN ANDA", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                    Text(
-                        if (name.isBlank()) "Selamat datang" else "Halo, $name",
-                        style = MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp, fontWeight = FontWeight.Bold),
-                        color = Ink
-                    )
-                    Text("Siap buat kendaraanmu kembali prima?", color = Muted)
-                }
+            Column {
+                Text("BENGKEL ANDALAN ANDA", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                Text(
+                    if (name.isBlank()) "Selamat datang" else "Halo, $name",
+                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 19.sp, fontWeight = FontWeight.ExtraBold),
+                    color = Ink
+                )
+                Text("Siap buat kendaraanmu kembali prima?", color = Muted, fontSize = 12.sp)
             }
         }
         item {
@@ -1895,53 +1940,58 @@ private fun HomeScreen(
                 }
             ) {
                 Card(
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = Panel),
                     elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(
+                    Column(
                         Modifier
                             .fillMaxWidth()
-                            .height(205.dp)
                             .background(Brush.linearGradient(listOf(Color(0xFF000000), Color(0xFF141414), Color(0xFF1C1C1C))))
                     ) {
-                        CarHeroIllustration(
+                        Box(
                             Modifier
-                                .align(Alignment.TopCenter)
                                 .fillMaxWidth()
-                                .height(115.dp)
-                        )
-                        Row(
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 12.dp, end = 12.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(Color(0xCC141414))
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .height(132.dp)
                         ) {
-                            PulsingStatusDot()
-                            Spacer(Modifier.width(6.dp))
-                            Text("SIAP MELAYANI", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
+                            CarHeroIllustration(
+                                Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .padding(end = 6.dp)
+                                    .offset(x = 10.dp)
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(.88f)
+                            )
+                            Row(
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 12.dp, end = 12.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color(0xCC141414))
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                PulsingStatusDot()
+                                Spacer(Modifier.width(6.dp))
+                                Text("SIAP MELAYANI", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
+                            }
                         }
                         Column(
-                            Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                            Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
                         ) {
                             Text("BENGKEL KEBUMEN", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                             Text(
                                 "Rawat kendaraan.\nJalan lebih tenang.",
                                 style = MaterialTheme.typography.headlineSmall.copy(
-                                    fontSize = 22.sp,
-                                    lineHeight = 26.sp,
+                                    fontSize = 20.sp,
+                                    lineHeight = 24.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 ),
                                 color = Color.White
                             )
                             Text("Pilih layanan dan jadwal servis favoritmu.", color = Color(0xFFFFFFFF), fontSize = 12.sp)
+                            Spacer(Modifier.height(10.dp))
                             Button(
                                 onClick = onBook,
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
@@ -1994,6 +2044,7 @@ private fun HomeScreen(
                         Card(
                             modifier = Modifier
                                 .weight(1f)
+                                .height(118.dp)
                                 .graphicsLayer {
                                     scaleX = cardScale
                                     scaleY = cardScale
@@ -2007,7 +2058,7 @@ private fun HomeScreen(
                             colors = CardDefaults.cardColors(containerColor = Panel)
                         ) {
                             Column(
-                                Modifier.padding(10.dp),
+                                Modifier.fillMaxSize().padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 // Animated illustration drawn directly on the
@@ -2031,6 +2082,7 @@ private fun HomeScreen(
                                 }
                                 Text(
                                     service.title,
+                                    modifier = Modifier.height(30.dp),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
                                     lineHeight = 15.sp,
@@ -2042,7 +2094,7 @@ private fun HomeScreen(
                                     fontSize = 10.sp,
                                     lineHeight = 13.sp,
                                     color = Muted,
-                                    maxLines = 2,
+                                    maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -3236,7 +3288,13 @@ private fun AccountScreen(
         "billing_proposal:${it.id}" in archivedHistory
     }
     var accountSection by rememberSaveable { mutableStateOf("profile") }
-    var pendingAvatarUri by rememberSaveable { mutableStateOf<String?>(null) }
+    // Central picker: selection survives process death in the Activity-root
+    // UploadSelections store; the root clears "cust_avatar" only after a
+    // successful avatar upload (or explicit remove/cancel here).
+    val uploadSelections = LocalUploadSelections.current
+    val uploadLauncher = LocalUploadLauncher.current
+    val pendingAvatarUriString by uploadSelections.rememberSelection("cust_avatar")
+    val pendingAvatarUri = pendingAvatarUriString?.let(Uri::parse)
     var resetPasswordMode by rememberSaveable { mutableStateOf(false) }
     var newPassword by remember { mutableStateOf("") }
     var confirmNewPassword by remember { mutableStateOf("") }
@@ -3250,15 +3308,8 @@ private fun AccountScreen(
         }
     }
     val googleInteractionSource = remember { MutableInteractionSource() }
-    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            retainDocumentPermission(context, uri)
-            pendingAvatarUri = uri.toString()
-        }
-    }
-    LaunchedEffect(profile?.avatarPath) {
-        if (pendingAvatarUri != null) pendingAvatarUri = null
-    }
+    // No local avatar picker: MainActivity's central launcher writes the
+    // picked uri into UploadSelections("cust_avatar"), observed above.
     val accountListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     LazyColumn(
         state = accountListState,
@@ -3388,7 +3439,7 @@ private fun AccountScreen(
                         ) {
                             if (pendingAvatarUri != null || avatarUrl.isNotBlank()) {
                                 AsyncImage(
-                                    model = pendingAvatarUri?.let { Uri.parse(it) } ?: avatarUrl,
+                                    model = pendingAvatarUri ?: avatarUrl,
                                     contentDescription = localizedUiText("Avatar profil"),
                                     modifier = Modifier.fillMaxSize().clip(CircleShape),
                                     contentScale = ContentScale.Crop
@@ -3417,7 +3468,7 @@ private fun AccountScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedButton(
-                            onClick = { avatarPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
+                            onClick = { uploadLauncher.launch("cust_avatar", arrayOf("image/jpeg", "image/png", "image/webp")) },
                             enabled = !profileBusy && profile != null,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -3430,7 +3481,7 @@ private fun AccountScreen(
                                 fontSize = 12.sp
                             )
                             Button(
-                                onClick = { onUploadAvatar(Uri.parse(pendingAvatarUri!!)) },
+                                onClick = { onUploadAvatar(pendingAvatarUri!!) },
                                 enabled = !profileBusy,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -3438,7 +3489,7 @@ private fun AccountScreen(
                                 else Text(localizedUiText("Simpan foto profil"))
                             }
                             TextButton(
-                                onClick = { pendingAvatarUri = null },
+                                onClick = { uploadSelections.clear("cust_avatar") },
                                 enabled = !profileBusy,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -3762,13 +3813,15 @@ private fun BillingProposalCard(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var attachmentError by rememberSaveable(proposal.id) { mutableStateOf("") }
-    var selectedProofUri by rememberSaveable(proposal.id) { mutableStateOf<Uri?>(null) }
-    val proofPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            retainDocumentPermission(context, uri)
-            attachmentError = ""
-            selectedProofUri = uri
-        }
+    // Central picker selection, keyed per proposal; survives process death
+    // and lazy-item disposal. Root clears it after a successful submit.
+    val uploadSelections = LocalUploadSelections.current
+    val uploadLauncher = LocalUploadLauncher.current
+    val proofKey = "proof_proposal_${proposal.id}"
+    val selectedProofUriString by uploadSelections.rememberSelection(proofKey)
+    val selectedProofUri = selectedProofUriString?.let(Uri::parse)
+    LaunchedEffect(selectedProofUriString) {
+        if (selectedProofUriString != null) attachmentError = ""
     }
     var showProofForm by rememberSaveable(proposal.id) { mutableStateOf(false) }
     var transactionDate by rememberSaveable(proposal.id) { mutableStateOf(LocalDate.now(ZoneId.of("Asia/Jakarta")).toString()) }
@@ -3928,14 +3981,14 @@ private fun BillingProposalCard(
                                 )
                             }
                             OutlinedButton(
-                                onClick = { proofPicker.launch(arrayOf("*/*")) },
+                                onClick = { uploadLauncher.launch(proofKey, arrayOf("*/*")) },
                                 enabled = !busy,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(if (selectedProofUri == null) "Pilih file bukti JPG/PNG/PDF (maks. 5 MB)" else "File bukti dipilih")
                             }
                             selectedProofUri?.let { uri ->
-                                PickedFilePreview(uri = uri, onClear = { selectedProofUri = null })
+                                PickedFilePreview(uri = uri, onClear = { uploadSelections.clear(proofKey) })
                             }
                             if (attachmentError.isNotBlank()) {
                                 Text(attachmentError, color = DeepRed, fontSize = 12.sp)
@@ -3985,17 +4038,19 @@ private fun InvoiceCard(
     onSubmitProof: (InvoiceRecord, Double, String, Uri, String, String) -> Unit
 ) {
     val context = LocalContext.current
-    var selectedProofUri by rememberSaveable(invoice.id) { mutableStateOf<Uri?>(null) }
+    // Central picker selection, keyed per invoice; survives process death
+    // and lazy-item disposal. Root clears it after a successful submit.
+    val uploadSelections = LocalUploadSelections.current
+    val uploadLauncher = LocalUploadLauncher.current
+    val proofKey = "proof_invoice_${invoice.id}"
+    val selectedProofUriString by uploadSelections.rememberSelection(proofKey)
+    val selectedProofUri = selectedProofUriString?.let(Uri::parse)
     var transactionDate by rememberSaveable(invoice.id) { mutableStateOf(LocalDate.now().toString()) }
     var showTransactionDatePicker by remember(invoice.id) { mutableStateOf(false) }
     var customerNote by rememberSaveable(invoice.id) { mutableStateOf("") }
     var proofSelectionError by rememberSaveable(invoice.id) { mutableStateOf("") }
-    val proofPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            retainDocumentPermission(context, uri)
-            proofSelectionError = ""
-            selectedProofUri = uri
-        }
+    LaunchedEffect(selectedProofUriString) {
+        if (selectedProofUriString != null) proofSelectionError = ""
     }
     val paymentMethods = if (availableMethods.isNotEmpty()) {
         // Data-driven rows: only the kinds the legacy payment flow already
@@ -4194,7 +4249,7 @@ private fun InvoiceCard(
                     )
                     OutlinedButton(
                         onClick = {
-                            proofPicker.launch(arrayOf("*/*"))
+                            uploadLauncher.launch(proofKey, arrayOf("*/*"))
                         },
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth()
@@ -4202,7 +4257,7 @@ private fun InvoiceCard(
                         Text(if (selectedProofUri == null) "Pilih file bukti JPG/PNG/PDF (maks. 5 MB)" else "File bukti dipilih")
                     }
                     selectedProofUri?.let { uri ->
-                        PickedFilePreview(uri = uri, onClear = { selectedProofUri = null })
+                        PickedFilePreview(uri = uri, onClear = { uploadSelections.clear(proofKey) })
                     }
                     if (proofSelectionError.isNotBlank()) {
                         Text(proofSelectionError, color = DeepRed, fontSize = 12.sp)

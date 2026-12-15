@@ -42,19 +42,6 @@ fun normalizeWhatsappNumber(value: String): String? {
     return normalized.takeIf { Regex("^[1-9][0-9]{7,14}$").matches(it) }
 }
 
-internal fun retainDocumentPermission(context: Context, uri: Uri) {
-    try {
-        context.contentResolver.takePersistableUriPermission(
-            uri,
-            Intent.FLAG_GRANT_READ_URI_PERMISSION
-        )
-    } catch (error: SecurityException) {
-        Log.w("RajawaliMotorFiles", "Selected document access is temporary; upload will try to read it now.", error)
-    } catch (error: IllegalArgumentException) {
-        Log.w("RajawaliMotorFiles", "Selected document provider does not allow persistent access; upload will try to read it now.", error)
-    }
-}
-
 @Serializable
 private data class StaffRoleRecord(val role: String)
 

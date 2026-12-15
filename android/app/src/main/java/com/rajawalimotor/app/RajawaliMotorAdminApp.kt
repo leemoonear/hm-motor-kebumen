@@ -72,6 +72,7 @@ import androidx.compose.material3.OutlinedButton
 import com.rajawalimotor.app.designsystem.RajawaliTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -138,6 +139,7 @@ import com.rajawalimotor.app.designsystem.RajawaliLogo
 @OptIn(ExperimentalLayoutApi::class)
 fun RajawaliMotorAdminApp() {
     val scope = rememberCoroutineScope()
+    val uploadSelections = LocalUploadSelections.current
     val context = LocalContext.current
     val themePreferences = remember(context) {
         context.getSharedPreferences("rajawalimotor_preferences", Context.MODE_PRIVATE)
@@ -503,6 +505,7 @@ fun RajawaliMotorAdminApp() {
                                     ProfileData.saveStaff(updated)
                                     profileSaved = true
                                     staffProfile = updated
+                                    uploadSelections.clear("admin_avatar")
                                     staffNameDraft = updated.fullName
                                     staffNameDraftUserId = updated.userId
                                     staffNameDirty = false
@@ -541,6 +544,7 @@ fun RajawaliMotorAdminApp() {
                                     }
                                     Log.e("RajawaliMotorAdmin", "Could not update staff avatar.", error)
                                     staffProfileNotice = error.toCustomerError()
+                                    uploadSelections.clear("admin_avatar")
                                 } finally {
                                     staffProfileBusy = false
                                 }
@@ -1149,10 +1153,25 @@ private fun AdminDashboard(
     var paymentSearch by rememberSaveable { mutableStateOf("") }
     var paymentFilter by rememberSaveable { mutableStateOf(AdminPaymentFilter.ALL) }
     var lowStockOnly by rememberSaveable { mutableStateOf(false) }
-    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            retainDocumentPermission(context, uri)
-            onUploadAvatar(uri)
+    // Central picker: the picked uri lands in UploadSelections
+    // ("admin_avatar") via MainActivity's always-registered launcher, so
+    // it survives process death and pager-page disposal. This effect
+    // hands it to the existing immediate-upload path exactly once per
+    // picked uri; the root clears the selection when the upload finishes
+    // (success or failure). handledAdminAvatarUri resets when the
+    // selection clears/changes, and being plain remember (not saveable)
+    // a process-death restore re-runs the hand-off for a pending pick.
+    val uploadSelections = LocalUploadSelections.current
+    val uploadLauncher = LocalUploadLauncher.current
+    val adminAvatarUriString by uploadSelections.rememberSelection("admin_avatar")
+    var handledAdminAvatarUri by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(adminAvatarUriString, profileBusy, profile?.userId) {
+        val picked = adminAvatarUriString
+        if (picked == null) {
+            handledAdminAvatarUri = null
+        } else if (picked != handledAdminAvatarUri && !profileBusy && profile != null) {
+            handledAdminAvatarUri = picked
+            onUploadAvatar(Uri.parse(picked))
         }
     }
     val visibleBookings = bookings.filterNot { "booking:${it.id}" in archivedHistory }
@@ -1393,9 +1412,8 @@ private fun AdminDashboard(
         if (!imeVisible && selectedTab != "chat") {
             RajawaliFloatingHeader(
                 tagline = "OPERASIONAL BENGKEL",
-                accountText = "${profile?.fullName?.takeIf(String::isNotBlank) ?: email} · ${role.replaceFirstChar(Char::uppercase)}",
-                onRefresh = onRefreshData,
-                refreshing = dataLoading,
+                isDarkTheme = darkTheme,
+                onToggleThemeClick = onToggleTheme,
                 avatarUrl = avatarUrl,
                 avatarInitial = (profile?.fullName?.takeIf(String::isNotBlank) ?: email).ifBlank { null },
                 onAvatarClick = { profileDialogOpen = true },
@@ -1451,7 +1469,12 @@ private fun AdminDashboard(
             key = { tabs[it].first }
         ) { page ->
             when (tabs[page].first) {
-            "operasional" -> AdminBookingQueueScreen(
+            "operasional" -> PullToRefreshBox(
+                isRefreshing = dataLoading,
+                onRefresh = onRefreshData,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                AdminBookingQueueScreen(
                 bookings = searchedBookings,
                 totalCount = bookings.size,
                 activeCount = activeCount,
@@ -1469,7 +1492,8 @@ private fun AdminDashboard(
                 updatingBookingId = updatingBookingId,
                 onUpdateStatus = onUpdateStatus,
                 onSignOut = onSignOut
-            )
+                )
+            }
             "chat" -> AdminSupportInbox(
                 adminId = userId,
                 conversations = supportConversations,
@@ -1971,7 +1995,7 @@ private fun AdminDashboard(
                 language = language,
                 onLanguageChange = onLanguageChange,
                 onNameChange = onProfileChange,
-                onChooseAvatar = { avatarPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
+                onChooseAvatar = { uploadLauncher.launch("admin_avatar", arrayOf("image/jpeg", "image/png", "image/webp")) },
                 onSave = onSaveProfile,
                 onToggleTheme = onToggleTheme,
                 darkTheme = darkTheme,
@@ -2029,13 +2053,14 @@ private fun AdminBillingProposalForm(
     var paymentMethod by rememberSaveable { mutableStateOf("bank_transfer") }
     var paymentMenuOpen by remember { mutableStateOf(false) }
     var validationError by remember { mutableStateOf("") }
-    var attachmentUri by rememberSaveable { mutableStateOf<Uri?>(null) }
-    val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            retainDocumentPermission(context, uri)
-            validationError = ""
-            attachmentUri = uri
-        }
+    // Central picker selection; survives process death and pager-page
+    // disposal. Cleared here after a successful create or explicit remove.
+    val uploadSelections = LocalUploadSelections.current
+    val uploadLauncher = LocalUploadLauncher.current
+    val attachmentUriString by uploadSelections.rememberSelection("admin_proposal_attachment")
+    val attachmentUri = attachmentUriString?.let(Uri::parse)
+    LaunchedEffect(attachmentUriString) {
+        if (attachmentUriString != null) validationError = ""
     }
 
     Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
@@ -2132,7 +2157,7 @@ private fun AdminBillingProposalForm(
                 }
             }
             OutlinedButton(
-                onClick = { attachmentPicker.launch(arrayOf("*/*")) },
+                onClick = { uploadLauncher.launch("admin_proposal_attachment", arrayOf("*/*")) },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -2143,7 +2168,7 @@ private fun AdminBillingProposalForm(
                 )
             }
             if (attachmentUri != null) {
-                TextButton(onClick = { attachmentUri = null }, enabled = !busy) {
+                TextButton(onClick = { uploadSelections.clear("admin_proposal_attachment") }, enabled = !busy) {
                     Text("Hapus lampiran")
                 }
             }
@@ -2181,7 +2206,7 @@ private fun AdminBillingProposalForm(
                                 unitPrice = ""
                                 dueDate = ""
                                 selectedBookingId = null
-                                attachmentUri = null
+                                uploadSelections.clear("admin_proposal_attachment")
                             }
                         }
                     }
@@ -2773,18 +2798,25 @@ private fun AdminPaymentSettingsForm(
     var customerServiceWhatsapp by rememberSaveable(settings.updatedAt) { mutableStateOf(settings.customerServiceWhatsapp) }
     var notice by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            retainDocumentPermission(context, uri)
-            scope.launch {
-                notice = "Mengunggah gambar QRIS..."
-                val uploadedUrl = onUpload(uri)
-                if (uploadedUrl != null) {
-                    qrisImageUrl = uploadedUrl
-                    notice = "Gambar QRIS terunggah. Tekan Simpan untuk menampilkannya ke customer."
-                } else {
-                    notice = "Unggah gagal. Periksa pesan error lalu coba lagi."
-                }
+    // Central picker: the picked uri lands in UploadSelections
+    // ("qris_legacy") and this effect performs the same immediate upload
+    // the old local picker callback did. The selection is cleared only
+    // after a successful upload, so a process death mid-pick/mid-upload
+    // re-runs the upload on restore instead of losing the file.
+    val uploadSelections = LocalUploadSelections.current
+    val uploadLauncher = LocalUploadLauncher.current
+    val qrisLegacyUriString by uploadSelections.rememberSelection("qris_legacy")
+    LaunchedEffect(qrisLegacyUriString) {
+        val picked = qrisLegacyUriString
+        if (picked != null) {
+            notice = "Mengunggah gambar QRIS..."
+            val uploadedUrl = onUpload(Uri.parse(picked))
+            if (uploadedUrl != null) {
+                qrisImageUrl = uploadedUrl
+                uploadSelections.clear("qris_legacy")
+                notice = "Gambar QRIS terunggah. Tekan Simpan untuk menampilkannya ke customer."
+            } else {
+                notice = "Unggah gagal. Periksa pesan error lalu coba lagi."
             }
         }
     }
@@ -2872,7 +2904,7 @@ private fun AdminPaymentSettingsForm(
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedButton(
-                onClick = { imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
+                onClick = { uploadLauncher.launch("qris_legacy", arrayOf("image/jpeg", "image/png", "image/webp")) },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -3107,34 +3139,42 @@ private fun AdminPaymentMethodsCard() {
         }
     }
 
-    val methodImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            retainDocumentPermission(context, uri)
-            val target = imageTargetId
-            imageTargetId = null
-            scope.launch {
-                busy = true
-                try {
-                    val uploadedUrl = AdminData.uploadPaymentMethodImage(context, uri)
-                    when {
-                        target == "add" -> addImageUrl = uploadedUrl
-                        target != null -> {
-                            val method = methods.firstOrNull { it.id == target }
-                            if (method != null) {
-                                AdminData.savePaymentMethod(method.copy(imageUrl = uploadedUrl))
-                                reload()
-                            }
+    // Central picker: the launch key is qris_method_<rowId> (the row being
+    // edited, or "add" for a new method). The picked uri lands in
+    // UploadSelections under that key and this effect performs the same
+    // immediate upload the old local picker callback did, then clears the
+    // selection. imageTargetId (rememberSaveable) keeps the target row so
+    // the hand-off still resolves after process death / pager disposal.
+    val uploadSelections = LocalUploadSelections.current
+    val uploadLauncher = LocalUploadLauncher.current
+    val methodImageTargetKey = imageTargetId?.let { "qris_method_$it" }
+    val methodImageUriString by uploadSelections.rememberSelection(methodImageTargetKey ?: "")
+    LaunchedEffect(methodImageTargetKey, methodImageUriString) {
+        val picked = methodImageUriString
+        val target = imageTargetId
+        if (picked != null && target != null) {
+            busy = true
+            try {
+                val uploadedUrl = AdminData.uploadPaymentMethodImage(context, Uri.parse(picked))
+                when {
+                    target == "add" -> addImageUrl = uploadedUrl
+                    else -> {
+                        val method = methods.firstOrNull { it.id == target }
+                        if (method != null) {
+                            AdminData.savePaymentMethod(method.copy(imageUrl = uploadedUrl))
+                            reload()
                         }
                     }
-                    notice = "Gambar metode pembayaran diperbarui."
-                } catch (failure: CancellationException) {
-                    throw failure
-                } catch (failure: Exception) {
-                    Log.e("RajawaliMotorAdmin", "Could not upload payment method image.", failure)
-                    notice = failure.toCustomerError()
-                } finally {
-                    busy = false
                 }
+                notice = "Gambar metode pembayaran diperbarui."
+                uploadSelections.clear("qris_method_$target")
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                Log.e("RajawaliMotorAdmin", "Could not upload payment method image.", failure)
+                notice = failure.toCustomerError()
+            } finally {
+                busy = false
             }
         }
     }
@@ -3271,7 +3311,7 @@ private fun AdminPaymentMethodsCard() {
                             busy = busy,
                             onOpenImagePicker = {
                                 imageTargetId = method.id
-                                methodImagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+                                uploadLauncher.launch("qris_method_${method.id}", arrayOf("image/jpeg", "image/png", "image/webp"))
                             },
                             onRemoveImage = {
                                 scope.launch {
@@ -3285,6 +3325,7 @@ private fun AdminPaymentMethodsCard() {
                                                 // Field already cleared; object cleanup is best effort.
                                             }
                                         }
+                                        uploadSelections.clear("qris_method_${method.id}")
                                         reload()
                                         notice = "Gambar metode pembayaran dihapus."
                                     } catch (failure: CancellationException) {
@@ -3341,11 +3382,12 @@ private fun AdminPaymentMethodsCard() {
                     imageUrl = addImageUrl,
                     onPickImage = {
                         imageTargetId = "add"
-                        methodImagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+                        uploadLauncher.launch("qris_method_add", arrayOf("image/jpeg", "image/png", "image/webp"))
                     },
                     onRemoveImage = {
                         val url = addImageUrl
                         addImageUrl = null
+                        uploadSelections.clear("qris_method_add")
                         if (!url.isNullOrBlank()) {
                             scope.launch {
                                 try {
@@ -4604,14 +4646,13 @@ private fun AdminPaymentForm(
     var method by rememberSaveable { mutableStateOf("cash") }
     var reference by rememberSaveable { mutableStateOf("") }
     var paymentNotes by rememberSaveable { mutableStateOf("") }
-    var receiptUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    // Central picker selection; cleared after a successful submit or
+    // explicit preview removal. Survives process death / pager disposal.
+    val uploadSelections = LocalUploadSelections.current
+    val uploadLauncher = LocalUploadLauncher.current
+    val receiptUriString by uploadSelections.rememberSelection("admin_receipt")
+    val receiptUri = receiptUriString?.let(Uri::parse)
     var validationError by remember { mutableStateOf("") }
-    val receiptPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            retainDocumentPermission(context, uri)
-            receiptUri = uri
-        }
-    }
     val selectedInvoice = openInvoices.firstOrNull { it.id == selectedInvoiceId } ?: openInvoices.firstOrNull()
     val methods = listOf(
         "cash" to "Tunai",
@@ -4661,14 +4702,14 @@ private fun AdminPaymentForm(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedButton(
-                    onClick = { receiptPicker.launch(arrayOf("image/jpeg", "image/png", "application/pdf")) },
+                    onClick = { uploadLauncher.launch("admin_receipt", arrayOf("image/jpeg", "image/png", "application/pdf")) },
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (receiptUri == null) "Pilih bukti pembayaran (opsional)" else "Bukti pembayaran dipilih")
                 }
                 receiptUri?.let { uri ->
-                    PickedFilePreview(uri = uri, onClear = { receiptUri = null })
+                    PickedFilePreview(uri = uri, onClear = { uploadSelections.clear("admin_receipt") })
                 }
                 Text("Format JPG, PNG, atau PDF; maksimal 5 MB.", color = Muted, fontSize = 11.sp)
                 if (validationError.isNotBlank()) Text(validationError, color = DangerTint, fontSize = 12.sp)
@@ -4695,7 +4736,7 @@ private fun AdminPaymentForm(
                                 if (ok) {
                                     amount = ""
                                     reference = ""
-                                    receiptUri = null
+                                    uploadSelections.clear("admin_receipt")
                                 }
                             }
                         }
@@ -4821,14 +4862,12 @@ private fun AdminExpenseForm(
     var recipient by rememberSaveable { mutableStateOf("") }
     var paymentStatus by rememberSaveable { mutableStateOf("paid") }
     var notes by rememberSaveable { mutableStateOf("") }
-    var attachmentUri by rememberSaveable { mutableStateOf<Uri?>(null) }
-    val expenseContext = LocalContext.current
-    val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            retainDocumentPermission(expenseContext, uri)
-            attachmentUri = uri
-        }
-    }
+    // Central picker selection; cleared after a successful submit or
+    // explicit preview removal. Survives process death / pager disposal.
+    val uploadSelections = LocalUploadSelections.current
+    val uploadLauncher = LocalUploadLauncher.current
+    val attachmentUriString by uploadSelections.rememberSelection("admin_expense_attachment")
+    val attachmentUri = attachmentUriString?.let(Uri::parse)
     var validationError by remember { mutableStateOf("") }
     val methods = listOf(
         "cash" to "Tunai",
@@ -4866,14 +4905,14 @@ private fun AdminExpenseForm(
             ) { paymentStatus = it }
             RajawaliTextField(notes, { notes = it.take(500) }, label = { Text("Catatan (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedButton(
-                onClick = { attachmentPicker.launch(arrayOf("image/jpeg", "image/png", "application/pdf")) },
+                onClick = { uploadLauncher.launch("admin_expense_attachment", arrayOf("image/jpeg", "image/png", "application/pdf")) },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (attachmentUri == null) "Pilih bukti pengeluaran (opsional)" else "Bukti pengeluaran dipilih")
             }
             attachmentUri?.let { uri ->
-                PickedFilePreview(uri = uri, onClear = { attachmentUri = null })
+                PickedFilePreview(uri = uri, onClear = { uploadSelections.clear("admin_expense_attachment") })
             }
             if (validationError.isNotBlank()) Text(validationError, color = DangerTint, fontSize = 12.sp)
             Button(
@@ -4908,7 +4947,7 @@ private fun AdminExpenseForm(
                                 recipient = ""
                                 notes = ""
                                 paymentStatus = "paid"
-                                attachmentUri = null
+                                uploadSelections.clear("admin_expense_attachment")
                             }
                         }
                     }
