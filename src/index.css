@@ -1910,3 +1910,152 @@ textarea.field-input { height: auto; min-height: 86px; padding: 11px 12px; resiz
 .admin-shell .admin-invoice-form input:disabled,
 .admin-shell .admin-invoice-form select:disabled,
 .admin-shell .admin-invoice-form textarea:disabled { opacity: .55; cursor: not-allowed; }
+
+/* ===== PHASE 5 — dark premium floating header (landing + admin),
+   hide-on-scroll, tagline locked inside the logo artwork.
+   Supersedes the Phase-4 orange header: bg #141414, surface alt #1C1C1C,
+   border #292929, accent blue #1677FF. Header stays dark in both themes.
+   Logo geometry (2172x724 PNG): brand text x 33.1%–98.1%, baseline y 62.7%,
+   so the tagline sits at left:33.1%; width:65%; top:64.5% of the lockup.
+   The white-text variant is rajawali-logo-dark.png (.brand-logo-dark). ===== */
+html { scroll-padding-top: 84px; }
+
+/* Landing header: fixed floating dark bar, hides on scroll down */
+.app .header {
+  position: fixed; top: 10px; left: 12px; right: 12px; width: auto;
+  height: 62px; min-height: 62px; margin: 0; padding: 2px 16px;
+  border-radius: 18px; border: 1px solid #292929;
+  background: #141414; color: #FFFFFF;
+  box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  z-index: 60; gap: 14px;
+  transition: transform .35s cubic-bezier(.4,0,.2,1);
+}
+.app.theme-light .header { background: #141414; border-color: #292929; color: #FFFFFF; }
+.app .header.header-hidden { transform: translateY(calc(-100% - 18px)); }
+.app main { padding-top: 82px; }
+
+/* Landing lockup: bigger logo, tagline positioned inside the artwork */
+.app .header .brand { color: #FFFFFF; flex: none; }
+.app .header .brand-lockup {
+  position: relative; container-type: inline-size; flex: none;
+  display: block; width: 162px; height: 54px; line-height: 1;
+}
+.app .header .brand-mark { height: 54px; width: auto; padding: 0; background: transparent; box-shadow: none; }
+.app .header .brand-mark img { display: block; height: 54px; width: auto; }
+.app .header .brand-logo-dark { display: block !important; }
+.app .header .brand-logo-light { display: none !important; }
+.app .header .brand-mark::after,
+.app.theme-light .header .brand-mark::after {
+  -webkit-mask-image: url('/logo/rajawali-logo-dark.png'); mask-image: url('/logo/rajawali-logo-dark.png');
+}
+.app .header .brand-tagline {
+  position: absolute; left: 33.1%; width: 65%; top: 64.5%; margin: 0;
+  text-align: center; line-height: 1; font-size: 4.4cqw;
+  letter-spacing: .30em; padding-left: .30em;
+  color: #8FB6FF; font-weight: 800;
+}
+
+/* Landing header controls adapted to the dark bar */
+.app .header .nav { background: transparent; }
+.app .header .nav button { color: #FFFFFF; }
+.app .header .nav button:hover { color: #8FB6FF; }
+.app.theme-light .header .nav button { color: #FFFFFF; }
+.app .header .theme-toggle, .app .header .account-trigger {
+  color: #FFFFFF; border-color: rgba(255,255,255,.14); background: rgba(255,255,255,.06);
+}
+.app .header .theme-toggle:hover, .app .header .account-trigger:hover {
+  color: #FFFFFF; border-color: rgba(255,255,255,.35); background: rgba(255,255,255,.12);
+}
+.app .header .header-cta {
+  background: #1677FF; color: #FFFFFF; border: 1px solid #1677FF;
+  box-shadow: 0 8px 22px rgba(22,119,255,.35);
+}
+.app .header .header-cta:hover { background: #258BFF; border-color: #258BFF; color: #FFFFFF; }
+.app .header .account-trigger-initial { background: #1677FF; color: #FFFFFF; }
+.app .header .menu-button { color: #FFFFFF; }
+@media (max-width: 980px) {
+  .app .header { left: 10px; right: 10px; top: 10px; height: 62px; min-height: 62px; margin: 0; padding: 2px 14px; }
+  .app .header .nav {
+    position: absolute; top: calc(100% + 8px); left: 0; right: 0;
+    background: #141414; border: 1px solid #292929; border-radius: 16px;
+    box-shadow: 0 18px 40px rgba(0,0,0,.4); padding: 10px;
+  }
+  .app.theme-light .header .nav { background: #141414; border-color: #292929; }
+  .app .header .nav button { color: #FFFFFF; }
+}
+@media (max-width: 640px) {
+  html { scroll-padding-top: 84px; }
+  .app .header { height: 62px; min-height: 62px; }
+}
+
+/* Admin web header: dark floating bar in both themes (kept always visible —
+   hide-on-scroll skipped: the auto-height flex-wrap header cannot collapse
+   smoothly without a height jump). */
+.admin-shell .admin-header {
+  position: sticky; top: 10px; z-index: 40;
+  margin: 10px 18px 0; height: auto; min-height: 64px;
+  border-radius: 18px; border: 1px solid #292929;
+  background: #141414; color: #FFFFFF;
+  box-shadow: 0 10px 30px rgba(0,0,0,.3);
+  padding: 10px 20px; flex-wrap: wrap; gap: 10px;
+}
+.admin-shell.theme-light .admin-header { background: #141414; border-color: #292929; color: #FFFFFF; }
+.admin-shell .admin-header span, .admin-shell .admin-header h1 { color: #FFFFFF; }
+.admin-shell.theme-light .admin-header span, .admin-shell.theme-light .admin-header h1 { color: #FFFFFF; }
+.admin-shell .admin-header .admin-theme-toggle,
+.admin-shell .admin-header .admin-logout,
+.admin-shell .admin-header .admin-language-select,
+.admin-shell .admin-header .admin-header-profile {
+  color: #FFFFFF; background: #1C1C1C; border: 1px solid #292929;
+}
+.admin-shell.theme-light .admin-header .admin-theme-toggle,
+.admin-shell.theme-light .admin-header .admin-logout,
+.admin-shell.theme-light .admin-header .admin-language-select,
+.admin-shell.theme-light .admin-header .admin-header-profile {
+  color: #FFFFFF; background: #1C1C1C; border-color: #292929;
+}
+.admin-shell .admin-header .admin-theme-toggle:hover,
+.admin-shell .admin-header .admin-logout:hover {
+  color: #FFFFFF; border-color: #1677FF; background: rgba(22,119,255,.16);
+}
+.admin-shell .admin-header .admin-language-select option { color: #141414; background: #FFFFFF; }
+.admin-shell .admin-header .admin-header-profile > span:first-child { background: #1677FF; color: #FFFFFF; }
+
+/* Admin sidebar brand lockup: same in-artwork tagline technique.
+   .admin-brand itself is the lockup container (mark + tagline are its
+   direct children), so no extra TSX wrapper is needed. */
+.admin-shell.theme-light .admin-sidebar { background: #141414; color: #FFFFFF; border-right: 1px solid #292929; }
+.admin-shell .admin-brand { color: #FFFFFF; }
+.admin-shell.theme-light .admin-brand { color: #FFFFFF; }
+.admin-shell .admin-brand {
+  position: relative; container-type: inline-size; flex: none;
+  width: 162px; height: 54px;
+}
+.admin-shell .admin-brand .brand-mark { height: 54px; width: auto; padding: 0; background: transparent; box-shadow: none; }
+.admin-shell .admin-brand .brand-mark img { display: block; height: 54px; width: auto; }
+.admin-shell .admin-brand .brand-logo-dark { display: block !important; }
+.admin-shell .admin-brand .brand-logo-light { display: none !important; }
+.admin-shell .admin-brand .brand-mark::after,
+.admin-shell.theme-light .admin-brand .brand-mark::after {
+  -webkit-mask-image: url('/logo/rajawali-logo-dark.png'); mask-image: url('/logo/rajawali-logo-dark.png');
+}
+.admin-shell .admin-brand .brand-tagline {
+  position: absolute; left: 33.1%; width: 65%; top: 64.5%; margin: 0;
+  text-align: center; line-height: 1; font-size: 4.4cqw;
+  letter-spacing: .30em; padding-left: .30em;
+  color: #8FB6FF; font-weight: 800;
+}
+.admin-shell.theme-light .admin-brand .brand-tagline { color: #8FB6FF; }
+@media (max-width: 980px) {
+  .admin-shell .admin-brand { width: 108px; height: 36px; }
+  .admin-shell .admin-brand .brand-mark { height: 36px; }
+  .admin-shell .admin-brand .brand-mark img { height: 36px; }
+  .admin-shell .admin-brand .brand-tagline { display: none; }
+  .admin-shell .admin-header { margin: 10px 12px 0; padding: 10px 14px; }
+}
+@media (max-width: 640px) {
+  .admin-shell .admin-brand { width: 162px; height: 54px; }
+  .admin-shell .admin-brand .brand-mark { height: 54px; }
+  .admin-shell .admin-brand .brand-mark img { height: 54px; }
+  .admin-shell .admin-brand .brand-tagline { display: block; }
+}

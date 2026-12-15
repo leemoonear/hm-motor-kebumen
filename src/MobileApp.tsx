@@ -342,6 +342,10 @@ const blankBooking: BookingForm = {
 
 function MobileApp() {
   const [screen, setScreen] = useState<Screen>(getInitialCustomerScreen)
+  const [topbarHidden, setTopbarHidden] = useState(false)
+  const mobileScreenRef = useRef<HTMLElement | null>(null)
+  const topbarLastPos = useRef(0)
+  const topbarRaf = useRef<number | null>(null)
   const [serviceDetailId, setServiceDetailId] = useState<string>(getInitialServiceDetail)
   const [customerRefreshToken, setCustomerRefreshToken] = useState(0)
   const filePickerActive = useRef(false)
@@ -436,6 +440,32 @@ function MobileApp() {
     month: 'long',
     year: 'numeric',
   })
+
+  // Hide the floating topbar on scroll down (beyond 120px), show on scroll
+  // up or near the top. Listens to the window scroll (narrow layout, where
+  // the page scrolls) and to the .mobile-screen scroll (wide rail layout,
+  // where that element scrolls internally) via the onScroll prop below.
+  const handleTopbarScroll = useCallback((pos: number) => {
+    if (topbarRaf.current !== null) return
+    topbarRaf.current = window.requestAnimationFrame(() => {
+      topbarRaf.current = null
+      const delta = pos - topbarLastPos.current
+      topbarLastPos.current = pos
+      if (pos < 120) setTopbarHidden(false)
+      else if (delta > 5) setTopbarHidden(true)
+      else if (delta < -5) setTopbarHidden(false)
+    })
+  }, [])
+
+  useEffect(() => {
+    const onWindowScroll = () => handleTopbarScroll(Math.max(window.scrollY, mobileScreenRef.current?.scrollTop ?? 0))
+    window.addEventListener('scroll', onWindowScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onWindowScroll)
+      if (topbarRaf.current !== null) window.cancelAnimationFrame(topbarRaf.current)
+      topbarRaf.current = null
+    }
+  }, [handleTopbarScroll])
 
   useEffect(() => {
     saveThemePreference('rajawalimotor-customer-theme', theme)
@@ -982,6 +1012,7 @@ function MobileApp() {
   }
 
   const changeScreen = (nextScreen: Screen) => {
+    setTopbarHidden(false)
     if (nextScreen !== 'booking') {
       setSubmitted(null)
       setBookingError('')
@@ -999,6 +1030,7 @@ function MobileApp() {
 
   const openServiceDetail = (serviceId: string) => {
     if (!findService(serviceId)) return
+    setTopbarHidden(false)
     setServiceDetailId(serviceId)
     try { window.sessionStorage.setItem('rajawalimotor-customer-service', serviceId) } catch { /* ignore */ }
     setSubmitted(null)
@@ -1446,8 +1478,8 @@ function MobileApp() {
   return localizeUiNode((
     <MotionConfig reducedMotion="user">
       <div className={`mobile-app theme-${theme}`}>
-        <div className="mobile-app-content">
-          <header className="mobile-topbar">
+        <div className={topbarHidden ? 'mobile-app-content topbar-hidden' : 'mobile-app-content'}>
+          <header className={topbarHidden ? 'mobile-topbar topbar-hidden' : 'mobile-topbar'}>
             <a className="mobile-brand" href="/app.html" aria-label={`NEW RAJAWALI MOTOR ${t('Beranda')}`}>
               <span className="mobile-brand-text">
                 <span className="mobile-brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
@@ -1489,6 +1521,8 @@ function MobileApp() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.main
               className="mobile-screen"
+              ref={mobileScreenRef}
+              onScroll={(event) => handleTopbarScroll(event.currentTarget.scrollTop)}
               key={screen}
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}

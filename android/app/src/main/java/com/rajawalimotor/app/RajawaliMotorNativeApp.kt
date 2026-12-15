@@ -9,6 +9,10 @@ import android.util.Log
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -25,6 +29,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
@@ -46,6 +51,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -96,11 +102,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.OutlinedButton
 import com.rajawalimotor.app.designsystem.RajawaliTextField
 import androidx.compose.material3.Scaffold
@@ -112,6 +116,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
@@ -130,10 +135,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -172,9 +180,11 @@ import com.rajawalimotor.app.designsystem.Muted
 import com.rajawalimotor.app.designsystem.Page
 import com.rajawalimotor.app.designsystem.PaleRed
 import com.rajawalimotor.app.designsystem.Panel
-import com.rajawalimotor.app.designsystem.BrandOrange
 import com.rajawalimotor.app.designsystem.PanelSoft
 import com.rajawalimotor.app.designsystem.RajawaliFloatingHeader
+import com.rajawalimotor.app.designsystem.RajawaliPremiumBlue
+import com.rajawalimotor.app.designsystem.RajawaliPremiumBorder
+import com.rajawalimotor.app.designsystem.RajawaliPremiumDark
 import com.rajawalimotor.app.designsystem.SuccessSurface
 import com.rajawalimotor.app.designsystem.SuccessTint
 import com.rajawalimotor.app.designsystem.WarningTint
@@ -204,7 +214,7 @@ private fun CustomerTab.icon() = when (this) {
 
 @Composable
 private fun CustomerNavigationRail(selectedTab: CustomerTab, onSelect: (CustomerTab) -> Unit) {
-    NavigationRail(containerColor = Panel) {
+    NavigationRail(containerColor = RajawaliPremiumDark) {
         CustomerTab.entries.forEach { destination ->
             NavigationRailItem(
                 selected = selectedTab == destination,
@@ -216,9 +226,116 @@ private fun CustomerNavigationRail(selectedTab: CustomerTab, onSelect: (Customer
                     )
                 },
                 label = { Text(localizedUiText(destination.title)) },
-                alwaysShowLabel = true
+                alwaysShowLabel = true,
+                colors = NavigationRailItemDefaults.colors(
+                    selectedIconColor = RajawaliPremiumBlue,
+                    selectedTextColor = Color.White,
+                    indicatorColor = RajawaliPremiumBlue.copy(alpha = .18f),
+                    unselectedIconColor = Color(0xFF9A9A9A),
+                    unselectedTextColor = Color(0xFF8E8E8E)
+                )
             )
         }
+    }
+}
+
+/**
+ * One compact dark-premium downbar tab: 34dp icon pill box over a 9.5sp label,
+ * blue active pill (animated colour + subtle 1.08 icon scale), grey inactive.
+ * Press feedback scales the whole item to .94 via spring (snap when reduced
+ * motion is enabled by the system animator setting).
+ */
+@Composable
+private fun CustomerBottomBarItem(
+    destination: CustomerTab,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val motionEnabled = RajawaliMotionEnabled
+    val interactionSource = remember(destination) { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val itemScale by animateFloatAsState(
+        targetValue = if (motionEnabled && pressed) .94f else 1f,
+        animationSpec = if (motionEnabled) {
+            spring(dampingRatio = .7f, stiffness = 520f)
+        } else {
+            snap()
+        },
+        label = "bottombar-item-scale-${destination.name}"
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (motionEnabled && selected) 1.08f else 1f,
+        animationSpec = if (motionEnabled) tween(200) else snap(),
+        label = "bottombar-icon-scale-${destination.name}"
+    )
+    val itemBackground by animateColorAsState(
+        targetValue = if (selected) RajawaliPremiumBlue.copy(alpha = .12f) else Color.Transparent,
+        animationSpec = if (motionEnabled) tween(220) else snap(),
+        label = "bottombar-item-bg-${destination.name}"
+    )
+    val pillBackground by animateColorAsState(
+        targetValue = if (selected) RajawaliPremiumBlue.copy(alpha = .18f) else Color.Transparent,
+        animationSpec = if (motionEnabled) tween(220) else snap(),
+        label = "bottombar-pill-bg-${destination.name}"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (selected) RajawaliPremiumBlue else Color(0xFF9A9A9A),
+        animationSpec = if (motionEnabled) tween(220) else snap(),
+        label = "bottombar-icon-tint-${destination.name}"
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (selected) Color.White else Color(0xFF8E8E8E),
+        animationSpec = if (motionEnabled) tween(220) else snap(),
+        label = "bottombar-label-${destination.name}"
+    )
+    Column(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = itemScale
+                scaleY = itemScale
+            }
+            .clip(RoundedCornerShape(14.dp))
+            .background(itemBackground)
+            .semantics(mergeDescendants = true) {}
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick
+            )
+            .padding(vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(pillBackground),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                destination.icon(),
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier
+                    .size(20.dp)
+                    .graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    }
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            localizedUiText(destination.title),
+            color = labelColor,
+            fontSize = 9.5.sp,
+            lineHeight = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -616,6 +733,54 @@ fun RajawaliMotorNativeApp(activity: Activity) {
     // HomeScreen lost the position on return, because rememberSaveable only
     // restores across activity recreation, not branch exit/re-entry.
     val homeListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    // Hide-on-scroll for the floating header (home list only): hide after
+    // scrolling down cumulatively >24px past 220px of scroll, show on
+    // cumulative up-scroll >24px, always show near the top (<160px). Other
+    // tabs force the header visible (see the AnimatedVisibility at the
+    // header call site, which also combines the IME-hidden condition).
+    var headerVisibleByScroll by remember { mutableStateOf(true) }
+    LaunchedEffect(homeListState, tab) {
+        if (tab != CustomerTab.HOME) {
+            headerVisibleByScroll = true
+            return@LaunchedEffect
+        }
+        var previousPosition = homeListState.firstVisibleItemIndex * 10000 +
+            homeListState.firstVisibleItemScrollOffset
+        var accumulatedDelta = 0
+        snapshotFlow {
+            homeListState.firstVisibleItemIndex to homeListState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            // Index stride >> any item height keeps the combined position
+            // monotonic in scroll direction across item boundaries; exact
+            // pixel thresholds only matter while index == 0.
+            val position = index * 10000 + offset
+            val delta = position - previousPosition
+            if (delta != 0) {
+                accumulatedDelta = if (
+                    (accumulatedDelta > 0 && delta < 0) || (accumulatedDelta < 0 && delta > 0)
+                ) {
+                    delta
+                } else {
+                    accumulatedDelta + delta
+                }
+                previousPosition = position
+                when {
+                    index == 0 && offset < 160 -> {
+                        headerVisibleByScroll = true
+                        accumulatedDelta = 0
+                    }
+                    accumulatedDelta > 24 && position > 220 -> {
+                        headerVisibleByScroll = false
+                        accumulatedDelta = 0
+                    }
+                    accumulatedDelta < -24 -> {
+                        headerVisibleByScroll = true
+                        accumulatedDelta = 0
+                    }
+                }
+            }
+        }
+    }
     var draft by rememberSaveable(stateSaver = bookingDraftSaver) {
         mutableStateOf(BookingDraft(date = todayIsoDate()))
     }
@@ -862,44 +1027,34 @@ fun RajawaliMotorNativeApp(activity: Activity) {
             contentWindowInsets = WindowInsets.navigationBars,
             bottomBar = {
                 if (!useNavigationRail && !imeVisible) {
-                    Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    // Compact dark-premium floating downbar sitting directly
+                    // above the gesture safe area. Scaffold measures this
+                    // bottomBar slot (incl. navigationBarsPadding) and exposes
+                    // its height via `padding` below, so the content Row stays
+                    // padded above the bar and last items scroll fully visible.
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
                         Surface(
-                            shape = RoundedCornerShape(22.dp),
-                            color = BrandOrange,
-                            shadowElevation = 8.dp
+                            shape = RoundedCornerShape(20.dp),
+                            color = RajawaliPremiumDark,
+                            border = BorderStroke(1.dp, RajawaliPremiumBorder),
+                            shadowElevation = 10.dp
                         ) {
-                            NavigationBar(containerColor = Color.Transparent) {
-                                CustomerTab.entries.forEach { destination ->
-                                    val iconScale by animateFloatAsState(
-                                        targetValue = if (RajawaliMotionEnabled && tab == destination) 1.12f else 1f,
-                                        animationSpec = if (RajawaliMotionEnabled) {
-                                            spring(dampingRatio = .72f, stiffness = 520f)
-                                        } else {
-                                            snap()
-                                        },
-                                        label = "navigation-icon-${destination.name}"
-                                    )
-                                    NavigationBarItem(
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 6.dp)
+                            ) {
+                                for (destination in CustomerTab.entries) {
+                                    CustomerBottomBarItem(
+                                        destination = destination,
                                         selected = tab == destination,
                                         onClick = { navigate(destination) },
-                                        icon = {
-                                            Icon(
-                                                destination.icon(),
-                                                contentDescription = null,
-                                                modifier = Modifier.graphicsLayer {
-                                                    scaleX = iconScale
-                                                    scaleY = iconScale
-                                                }
-                                            )
-                                        },
-                                        label = { Text(localizedUiText(destination.title)) },
-                                        colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = Color.White,
-                                            selectedTextColor = Color.White,
-                                            indicatorColor = Color.White.copy(alpha = .22f),
-                                            unselectedIconColor = Color.White.copy(alpha = .65f),
-                                            unselectedTextColor = Color.White.copy(alpha = .65f)
-                                        )
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
                             }
@@ -917,7 +1072,30 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                     CustomerNavigationRail(tab, ::navigate)
                 }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    if (!imeVisible) {
+                    // Collapse-in-flow hide-on-scroll: AnimatedVisibility as a
+                    // Column child shrinks/grows the header slot itself, so
+                    // the weighted content below slides smoothly with no
+                    // leftover empty space and no jump. Hidden while the IME
+                    // is visible (existing behaviour); always visible at the
+                    // top of the home list, on other tabs, and on service
+                    // detail (which uses its own list state). Reduced motion
+                    // falls back to an instant visibility toggle.
+                    val headerVisible = !imeVisible &&
+                        (tab != CustomerTab.HOME || serviceDetailId != null || headerVisibleByScroll)
+                    val headerMotionEnabled = RajawaliMotionEnabled
+                    AnimatedVisibility(
+                        visible = headerVisible,
+                        enter = if (headerMotionEnabled) {
+                            fadeIn(tween(220)) + expandVertically(tween(220), clip = false)
+                        } else {
+                            EnterTransition.None
+                        },
+                        exit = if (headerMotionEnabled) {
+                            fadeOut(tween(220)) + shrinkVertically(tween(220), clip = false)
+                        } else {
+                            ExitTransition.None
+                        }
+                    ) {
                         AppHeader(
                             onAccountClick = { navigate(CustomerTab.ACCOUNT) },
                             onRefresh = { dataRefreshToken += 1 },

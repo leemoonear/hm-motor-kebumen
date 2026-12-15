@@ -195,6 +195,9 @@ function getStoredLandingOverlay(): { overlay: PublicOverlay | null; serviceId: 
 
 function App() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [headerHidden, setHeaderHidden] = useState(false)
+  const headerLastScrollY = useRef(0)
+  const headerRaf = useRef<number | null>(null)
   const initialOverlay = getPublicOverlayFromHistory()
   const storedOverlay = getStoredLandingOverlay()
   const effectiveInitialOverlay = initialOverlay ?? storedOverlay.overlay
@@ -241,6 +244,32 @@ function App() {
   const consumedLayananSearch = useRef<string | null>(null)
   const serviceDetailCloseRef = useRef<HTMLButtonElement | null>(null)
   const serviceDetailReturnFocusRef = useRef<HTMLElement | null>(null)
+
+  // Hide the fixed floating header on scroll down (beyond 160px), show on
+  // scroll up or near the top. Never hide while the mobile menu is open.
+  useEffect(() => {
+    const onScroll = () => {
+      if (headerRaf.current !== null) return
+      headerRaf.current = window.requestAnimationFrame(() => {
+        headerRaf.current = null
+        const y = window.scrollY
+        const delta = y - headerLastScrollY.current
+        headerLastScrollY.current = y
+        if (menuOpen || y < 140) {
+          setHeaderHidden(false)
+          return
+        }
+        if (y > 160 && delta > 6) setHeaderHidden(true)
+        else if (delta < -6) setHeaderHidden(false)
+      })
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (headerRaf.current !== null) window.cancelAnimationFrame(headerRaf.current)
+      headerRaf.current = null
+    }
+  }, [menuOpen])
 
   const startFilePicker = useCallback(() => {
     if (filePickerReleaseTimer.current !== null) {
@@ -925,7 +954,7 @@ function App() {
   return (
     <MotionConfig reducedMotion="user">
     <div className={`app ${darkMode ? 'theme-dark' : 'theme-light'}`}>
-      <header className="header">
+      <header className={headerHidden && !menuOpen ? 'header header-hidden' : 'header'}>
         <a className="brand" href="#" aria-label="NEW RAJAWALI MOTOR beranda">
           <span className="brand-lockup brand-lockup-light">
             <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>

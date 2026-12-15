@@ -1,18 +1,23 @@
 package com.rajawalimotor.app.designsystem
 
 import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -114,10 +119,17 @@ private val RajawaliHighlight = Color(0xFFFF3355)
 private val RajawaliTextMuted = Color(0xFFA3A3A3)
 private val RajawaliOnAccent = Color(0xFFFFFFFF)
 
-// Orange is reserved for the floating header + bottom navigation (and the
-// admin selected-tab chips): #F26B1D grading into the deeper #D9540A.
+// Orange tokens remain defined for compatibility but are no longer used by
+// the floating header, bottom navigation, or admin selected chips (dark
+// premium surfaces with blue #1677FF accent instead).
 private val RajawaliOrange = Color(0xFFF26B1D)
 private val RajawaliOrangeDeep = Color(0xFFD9540A)
+
+// Dark premium floating chrome (header + customer downbar).
+internal val RajawaliPremiumDark = Color(0xFF141414)
+internal val RajawaliPremiumDarkAlt = Color(0xFF1C1C1C)
+internal val RajawaliPremiumBorder = Color(0xFF292929)
+internal val RajawaliPremiumBlue = Color(0xFF1677FF)
 
 private val DarkRajawaliMotorPalette = RajawaliMotorPalette(
     brandRed = RajawaliAccent,
@@ -555,8 +567,11 @@ internal fun RajawaliMoneyText(
 @Composable
 internal fun RajawaliLogo(modifier: Modifier = Modifier, forceLightVariant: Boolean = false) {
     // rajawali_logo_dark is the white-wordmark (light-text) variant of the
-    // same artwork; forceLightVariant selects it on coloured surfaces such
-    // as the orange header without touching the artwork itself.
+    // same artwork; forceLightVariant selects it on dark surfaces such as
+    // the dark premium header without touching the artwork itself.
+    // Note: no internal padding is applied — the Box clips to the caller's
+    // bounds and the Image fills them (Fit), so an aspect-ratio-correct
+    // caller box aligns exactly with the PNG bounds.
     val isDarkSurface = forceLightVariant || MaterialTheme.colorScheme.background == Color.Black
     val motionEnabled = RajawaliMotionEnabled
     val transition = if (motionEnabled) rememberInfiniteTransition(label = "rajawali-logo-shine") else null
@@ -614,11 +629,56 @@ internal fun RajawaliLogo(modifier: Modifier = Modifier, forceLightVariant: Bool
 }
 
 /**
- * Shared floating orange header for the customer and admin apps. The logo
- * (existing light-text variant, artwork unchanged) and its tagline form one
- * lockup on the left; account text, refresh and the avatar sit on the same
- * horizontal line on the right. The header stays in the normal layout flow —
- * the floating look comes from its margins, rounded corners and shadow.
+ * Logo + tagline lockup. The PNG is 2172x724 (aspect 3.0); measured on the
+ * artwork, the "RAJAWALI MOTOR" brand text spans x 33.1%..98.1% of the width
+ * with its baseline at y 62.7% of the height. The tagline is overlaid in the
+ * transparent area just below that baseline, centred on the brand-text span.
+ * [RajawaliLogo] applies no internal padding (Box clip + Image Fit), so when
+ * the caller box uses the PNG aspect ratio, Fit fills it exactly and these
+ * offsets align to the actual image bounds.
+ */
+@Composable
+internal fun RajawaliLogoLockup(
+    tagline: String,
+    logoWidth: Dp = 172.dp,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(modifier.width(logoWidth)) {
+        // Captured explicitly: the inner BoxScope shadows this receiver.
+        val contentWidth = maxWidth
+        val imageHeight = contentWidth * (724f / 2172f)
+        // Longer taglines (admin: "OPERASIONAL BENGKEL") shrink proportionally
+        // so they fit the measured brand-text width instead of clipping.
+        val lengthFactor = if (tagline.length > 15) 15f / tagline.length else 1f
+        Box(Modifier.fillMaxWidth().aspectRatio(2172f / 724f)) {
+            RajawaliLogo(
+                modifier = Modifier.fillMaxSize(),
+                forceLightVariant = true
+            )
+            Text(
+                text = tagline,
+                modifier = Modifier
+                    .offset(x = contentWidth * 0.331f, y = imageHeight * 0.645f)
+                    .width(contentWidth * 0.65f),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                color = Color(0xFF8FB6FF),
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = (contentWidth.value * 0.044f * lengthFactor).sp,
+                letterSpacing = (contentWidth.value * 0.013f * lengthFactor).sp
+            )
+        }
+    }
+}
+
+/**
+ * Shared floating dark-premium header for the customer and admin apps
+ * (#141414 grading to #1C1C1C, 1dp #292929 border, blue accent only in the
+ * tagline). Logo lockup on the left; account text, refresh and the avatar on
+ * the same horizontal line on the right. The header stays in the normal
+ * layout flow — the floating look comes from its margins, rounded corners,
+ * border and shadow, and callers can collapse it in-flow with
+ * AnimatedVisibility so content below slides with no leftover space.
  */
 @Composable
 internal fun RajawaliFloatingHeader(
@@ -631,34 +691,31 @@ internal fun RajawaliFloatingHeader(
     onAvatarClick: (() -> Unit)? = null,
     marginHorizontal: Dp = 12.dp,
     marginVertical: Dp = 10.dp,
+    logoWidth: Dp = 176.dp,
     modifier: Modifier = Modifier
 ) {
-    val orange = BrandOrange
-    val orangeDeep = OrangeDeep
-    Row(
+    val shape = RoundedCornerShape(18.dp)
+    Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = marginHorizontal, vertical = marginVertical)
-            .shadow(8.dp, RoundedCornerShape(20.dp))
-            .clip(RoundedCornerShape(20.dp))
-            .background(Brush.horizontalGradient(listOf(orange, orangeDeep)))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = marginHorizontal, vertical = marginVertical),
+        shape = shape,
+        color = RajawaliPremiumDark,
+        border = BorderStroke(1.dp, RajawaliPremiumBorder),
+        shadowElevation = 6.dp
+    ) {
+    Row(
+        modifier = Modifier
+            .clip(shape)
+            .background(
+                Brush.horizontalGradient(
+                    listOf(RajawaliPremiumDark, RajawaliPremiumDarkAlt)
+                )
+            )
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column {
-            RajawaliLogo(
-                modifier = Modifier.width(128.dp).height(38.dp),
-                forceLightVariant = true
-            )
-            Text(
-                tagline,
-                color = Color.White.copy(alpha = .85f),
-                fontSize = 8.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.6.sp,
-                maxLines = 1
-            )
-        }
+        RajawaliLogoLockup(tagline = tagline, logoWidth = logoWidth)
         Column(
             Modifier.weight(1f),
             horizontalAlignment = Alignment.End
@@ -666,6 +723,7 @@ internal fun RajawaliFloatingHeader(
             if (!accountText.isNullOrBlank()) {
                 Text(
                     accountText,
+                    modifier = Modifier.widthIn(max = 110.dp),
                     color = Color.White,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -696,7 +754,7 @@ internal fun RajawaliFloatingHeader(
                 Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = .25f))
+                    .background(RajawaliPremiumBorder)
                     .then(
                         if (onAvatarClick != null) Modifier.clickable(onClick = onAvatarClick)
                         else Modifier
@@ -727,5 +785,6 @@ internal fun RajawaliFloatingHeader(
                 }
             }
         }
+    }
     }
 }

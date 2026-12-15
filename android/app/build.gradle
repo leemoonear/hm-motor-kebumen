@@ -44,8 +44,8 @@ android {
         applicationId "com.rajawalimotor.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 5
-        versionName "2.1"
+        versionCode 6
+        versionName "2.1.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField "String", "SUPABASE_URL", buildConfigString(readLocalEnv('VITE_SUPABASE_URL'))
         buildConfigField "String", "SUPABASE_PUBLISHABLE_KEY", buildConfigString(readLocalEnv('VITE_SUPABASE_PUBLISHABLE_KEY'))

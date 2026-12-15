@@ -130,7 +130,6 @@ import com.rajawalimotor.app.designsystem.Panel
 import com.rajawalimotor.app.designsystem.BlueAccent
 import com.rajawalimotor.app.designsystem.BlueSecondary
 import com.rajawalimotor.app.designsystem.PanelSoft
-import com.rajawalimotor.app.designsystem.BrandOrange
 import com.rajawalimotor.app.designsystem.RajawaliFloatingHeader
 import com.rajawalimotor.app.designsystem.SuccessTint
 import com.rajawalimotor.app.designsystem.RajawaliLogo
@@ -1402,8 +1401,11 @@ private fun AdminDashboard(
                 onAvatarClick = { profileDialogOpen = true },
                 // The dashboard column already pads 16dp horizontally and
                 // 10dp vertically, so the header pill aligns with the content.
+                // Admin header stays always visible (pager-based dashboards
+                // have no single home list to hide on scroll).
                 marginHorizontal = 0.dp,
-                marginVertical = 0.dp
+                marginVertical = 0.dp,
+                logoWidth = 168.dp
             )
         }
         if (selectedSupportConversationId == null && !imeVisible) {
@@ -1420,7 +1422,7 @@ private fun AdminDashboard(
                             modifier = Modifier.widthIn(min = 64.dp),
                             contentPadding = PaddingValues(horizontal = 3.dp, vertical = 9.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = BrandOrange,
+                                containerColor = BlueAccent,
                                 contentColor = Color.White
                             )
                         ) { Text(label, fontSize = 11.sp) }
@@ -1581,7 +1583,7 @@ private fun AdminDashboard(
                                     onClick = { scope.launch { financePager.animateScrollToPage(index) } },
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = BrandOrange,
+                                        containerColor = BlueAccent,
                                         contentColor = Color.White
                                     )
                                 ) { Text(label, fontSize = 12.sp) }
