@@ -3,6 +3,19 @@ apply plugin: 'org.jetbrains.kotlin.android'
 apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 apply plugin: 'org.jetbrains.kotlin.plugin.serialization'
 
+// Firebase configuration is supplied per flavor by the project owner
+// (src/customer/google-services.json and src/admin/google-services.json).
+// The google-services plugin is applied ONLY when both flavor files exist,
+// so a config for a single flavor can never break the other flavor's build
+// and the project always compiles without any google-services.json
+// (push is simply inert until the owner supplies both files).
+def customerGoogleServicesFile = file('src/customer/google-services.json')
+def adminGoogleServicesFile = file('src/admin/google-services.json')
+def hasGoogleServicesConfig = customerGoogleServicesFile.exists() && adminGoogleServicesFile.exists()
+if (hasGoogleServicesConfig) {
+    apply plugin: 'com.google.gms.google-services'
+}
+
 def readLocalEnv = { String key ->
     def envFile = rootProject.file('../.env.local')
     if (!envFile.isFile()) {
@@ -137,6 +150,13 @@ dependencies {
     implementation 'io.github.jan-tennert.supabase:realtime-kt'
     implementation 'io.github.jan-tennert.supabase:functions-kt'
     implementation 'io.github.jan-tennert.supabase:storage-kt'
+    // Firebase Cloud Messaging (push). The google-services plugin above is
+    // conditional on the owner-supplied per-flavor google-services.json
+    // files, but the libraries are always present so the push code compiles
+    // without them; all Firebase calls are guarded best-effort.
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-messaging'
+
     implementation 'io.ktor:ktor-client-android:3.3.1'
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0'
 

@@ -495,6 +495,13 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
 .account-empty { padding: 18px; border: 1px dashed var(--rule); border-radius: 9px; color: #a3a5ad; font-size: 13px; line-height: 1.6; }
 .account-booking { margin-top: 16px; }
 .account-logout { margin-top: 12px; }
+.account-delete-zone { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--rule); }
+.account-delete-zone > strong { color: var(--rajawali-danger, #d92d20); font-size: 14px; }
+.account-delete-zone p { color: var(--copy-muted); font-size: 13px; line-height: 1.6; }
+.account-delete-confirm-actions { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.account-delete-confirm { background: #b42318; border-color: #b42318; color: #fff; width: 100%; }
+.account-delete-confirm:hover { background: #912018; border-color: #912018; }
+.account-privacy-note { color: var(--copy-muted); font-size: 12px; line-height: 1.6; margin-top: 14px; }
 .selection-toast { position: fixed; z-index: 110; right: 24px; bottom: 96px; padding: 13px 17px; display: flex; align-items: center; gap: 9px; color: #F1F5EF; background: #1C1C1C; border: 1px solid rgba(255,255,255,.14); border-radius: 11px; box-shadow: 0 10px 38px rgba(0,0,0,.32); animation: toast-in .25s ease both; font-size: 13px; }
 .selection-toast svg { color: #75d58c; }
 .process-section { background: var(--surface-soft); }
@@ -835,26 +842,6 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   font-weight: 700;
 }
 .admin-shell.theme-light .admin-language-select { color: #33363c; background: #fff; border-color: #d9d9d4; }
-.ai-agent-settings { scroll-margin-top: 20px; }
-.ai-agent-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.ai-agent-full-width { grid-column: 1 / -1; }
-.admin-invoice-form .ai-agent-checkbox {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 8px 11px;
-  border: 1px solid rgba(130,130,130,.2);
-  border-radius: 7px;
-}
-.admin-invoice-form .ai-agent-checkbox input[type="checkbox"],
-.ai-agent-clear-secrets input[type="checkbox"] { width: 18px; height: 18px; flex: 0 0 auto; padding: 0; accent-color: var(--red); }
-.ai-agent-settings small { color: #92959e; font-size: 11px; font-weight: 500; }
-.ai-agent-clear-secrets { display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 0; padding: 12px; border: 1px solid rgba(130,130,130,.2); border-radius: 7px; }
-.ai-agent-clear-secrets legend { padding: 0 5px; font-size: 12px; font-weight: 700; }
-.ai-agent-clear-secrets label { display: inline-flex; align-items: center; gap: 7px; color: #c3c4c9; font-size: 11px; }
-.ai-agent-actions { display: flex; flex-wrap: wrap; gap: 9px; }
-.ai-agent-notice { margin: 0; padding: 10px 12px; color: #9ce0b3; background: rgba(71,167,104,.12); border-radius: 6px; font-size: 12px; }
 
 .admin-shell.theme-light {
   color-scheme: light;
@@ -919,13 +906,8 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
 .admin-shell.theme-light .daily-report-totals span,
 .admin-shell.theme-light .daily-report-heading p { color: #747780; }
 .admin-shell.theme-light .daily-report-filters input { color: #202227; color-scheme: light; background: #fff; border-color: #d9d9d4; }
-.admin-shell.theme-light .ai-agent-clear-secrets label { color: #555860; }
-.admin-shell.theme-light .ai-agent-settings small { color: #747780; }
-.admin-shell.theme-light .ai-agent-notice { color: #216b3e; background: #eaf8ef; }
 
 @media (max-width: 700px) {
-  .ai-agent-settings-grid { grid-template-columns: 1fr; }
-  .ai-agent-full-width { grid-column: auto; }
   .admin-theme-toggle { width: 40px; padding: 0; }
   .admin-theme-toggle span { display: none; }
   .admin-header { gap: 8px; }
@@ -2079,7 +2061,28 @@ img, svg, video { max-width: 100%; }
 .admin-shell .admin-brand .brand-mark::after { display: none; }
 .app .header .brand-mark img,
 .admin-shell .admin-brand .brand-mark img {
-  filter: drop-shadow(0 0 8px rgba(96,165,250,.55)) drop-shadow(0 0 22px rgba(22,119,255,.28));
+  filter: drop-shadow(0 0 6px rgba(96,165,250,.38)) drop-shadow(0 0 18px rgba(22,119,255,.18));
+}
+
+/* Ambient glow behind floating header content (not over the logo):
+   translucent blue gradients clipped to the header's own rounded shape
+   via the ::before border-radius. No overflow:hidden on the headers —
+   the landing mobile nav is an absolutely-positioned dropdown inside
+   .app .header and must not be clipped. isolation + z-index:-1 keeps
+   the glow above the header background but below all header content. */
+.app .header,
+.admin-shell .admin-header { isolation: isolate; }
+.app .header::before,
+.admin-shell .admin-header::before {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(420px 120px at 18% 0%, rgba(22,119,255,.20), transparent 65%),
+    radial-gradient(360px 110px at 82% 20%, rgba(96,165,250,.12), transparent 70%),
+    linear-gradient(90deg, rgba(22,119,255,.10), transparent 35%, transparent 65%, rgba(22,119,255,.08));
 }
 
 /* Tagline flush-aligned with the brand-text span (left edge -> right edge

@@ -66,9 +66,11 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -574,9 +576,10 @@ internal fun RajawaliLogo(modifier: Modifier = Modifier, forceLightVariant: Bool
     // rajawali_logo_dark is the white-wordmark (light-text) variant of the
     // same artwork; forceLightVariant selects it on dark surfaces such as
     // the dark premium header without touching the artwork itself.
-    // Note: no internal padding is applied — the Box clips to the caller's
-    // bounds and the Image fills them (Fit), so an aspect-ratio-correct
-    // caller box aligns exactly with the PNG bounds.
+    // Note: no internal padding is applied — the Image fills the caller's
+    // bounds (Fit), so an aspect-ratio-correct caller box aligns exactly
+    // with the PNG bounds. The Box itself is unclipped so the halo can
+    // bleed slightly past those bounds (see below).
     val isDarkSurface = forceLightVariant || MaterialTheme.colorScheme.background == Color.Black
     val motionEnabled = RajawaliMotionEnabled
     val transition = if (motionEnabled) rememberInfiniteTransition(label = "rajawali-logo-shine") else null
@@ -601,24 +604,39 @@ internal fun RajawaliLogo(modifier: Modifier = Modifier, forceLightVariant: Bool
     val painter = painterResource(
         if (isDarkSurface) R.drawable.rajawali_logo_dark else R.drawable.rajawali_logo
     )
-    Box(modifier.clipToBounds()) {
-        // Soft blue glow: a blurred, blue-tinted copy of the same artwork
-        // behind the main image. Blurring the silhouette means the glow
-        // only halo-es around opaque logo pixels; transparent PNG areas
-        // stay clean. blur() needs API 31+ (RenderEffect); below that the
-        // layer is skipped entirely rather than showing a hard copy.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Image(
-                painter = painter,
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .blur(10.dp)
-                    .alpha(0.55f),
-                contentScale = ContentScale.Fit,
-                colorFilter = ColorFilter.tint(Color(0xFF5B9DFF), BlendMode.SrcIn)
-            )
-        }
+    // NOTE: this Box intentionally does NOT clipToBounds(). The previous
+    // outer clip hard-truncated the blurred halo at the logo box edges,
+    // making it read as a solid block on some sides. The halo copy below is
+    // scaled up slightly (graphicsLayer overscan) so its blur bleeds past
+    // the logo bounds instead of being cut at them; clipping is left to the
+    // nearest clipping ancestor (e.g. the floating header's rounded shape).
+    // The shine sweep further down remains confined to the logo alpha by
+    // its own drawWithContent + BlendMode.SrcIn, and animates in the draw
+    // phase only (no recomposition).
+    Box(modifier) {
+        // Soft blue glow: a blue-tinted copy of the same artwork behind the
+        // main image. Blurring the silhouette means the glow only halo-es
+        // around opaque logo pixels; transparent PNG areas stay clean.
+        // API 31+ uses a real blur at a softened alpha (0.35, previously
+        // 0.55). API 24-30 has no RenderEffect blur, so it falls back to a
+        // static tinted copy at a much lower alpha (0.18) instead of
+        // showing nothing at all.
+        val haloBlurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        Image(
+            painter = painter,
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = 1.1f
+                    scaleY = 1.1f
+                    transformOrigin = TransformOrigin(0.5f, 0.5f)
+                }
+                .then(if (haloBlurSupported) Modifier.blur(10.dp) else Modifier)
+                .alpha(if (haloBlurSupported) 0.35f else 0.18f),
+            contentScale = ContentScale.Fit,
+            colorFilter = ColorFilter.tint(Color(0xFF5B9DFF), BlendMode.SrcIn)
+        )
         // Shine confined to the logo alpha: drawWithContent draws the main
         // image first, then paints the moving band with BlendMode.SrcIn,
         // which keeps source pixels only where the destination (the logo
@@ -764,6 +782,34 @@ internal fun RajawaliFloatingHeader(
                     listOf(RajawaliPremiumDark, RajawaliPremiumDarkAlt)
                 )
             )
+            // Translucent ambient glow layered BEHIND the header content
+            // (drawBehind runs before children are drawn, and the solid
+            // gradient above it stays the base). Clipped to the header's
+            // rounded shape by the .clip(shape) above; alpha is kept low
+            // (0.08-0.16, blue tones) so it reads as a soft wash over the
+            // dark surface and never paints over the logo or text.
+            .drawBehind {
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color(0xFF5B9DFF).copy(alpha = 0.10f),
+                            Color.Transparent,
+                            Color(0xFF1677FF).copy(alpha = 0.06f)
+                        )
+                    )
+                )
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF5B9DFF).copy(alpha = 0.16f),
+                            Color(0xFF1677FF).copy(alpha = 0.08f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.16f, size.height * 0.5f),
+                        radius = size.width * 0.55f
+                    )
+                )
+            }
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

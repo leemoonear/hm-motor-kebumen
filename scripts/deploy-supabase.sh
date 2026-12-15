@@ -15,11 +15,17 @@ supabase db push --password "$SUPABASE_DB_PASSWORD" --yes
 supabase secrets set \
   MIDTRANS_SERVER_KEY="$MIDTRANS_SERVER_KEY" \
   MIDTRANS_IS_PRODUCTION="$MIDTRANS_IS_PRODUCTION"
+# Push secrets are owner-managed and are NOT set here (never commit them):
+#   supabase secrets set FIREBASE_SERVICE_ACCOUNT_JSON=... PUSH_INTERNAL_SECRET=...
+# See docs/FIREBASE-SETUP.md. Until they are set, push-send returns
+# 503 push_not_configured (fail closed) by design.
 supabase functions deploy payment-create --yes
 supabase functions deploy payment-notification --yes
-supabase functions deploy ai-chat --yes
-supabase functions deploy ai-agent-config --yes
 supabase functions deploy staff-management --yes
-supabase functions deploy telegram-ops --no-verify-jwt --yes
+supabase functions deploy data-management --yes
+supabase functions deploy account-deletion --yes
+supabase functions deploy push-send --no-verify-jwt --yes
 
 echo "Webhook URL: https://$PROJECT_REF.supabase.co/functions/v1/payment-notification"
+echo "Account deletion: https://$PROJECT_REF.supabase.co/functions/v1/account-deletion (JWT required)"
+echo "Push send (internal secret required, Firebase not configured until owner setup): https://$PROJECT_REF.supabase.co/functions/v1/push-send"

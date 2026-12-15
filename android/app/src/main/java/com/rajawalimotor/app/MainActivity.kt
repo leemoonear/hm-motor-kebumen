@@ -28,6 +28,9 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.setBackgroundDrawableResource(R.color.window_background)
         handleAuthLink(intent)
+        handlePushIntent(intent)
+        PushNotifications.ensureChannels(this)
+        PushNotifications.initializeFirebaseIfConfigured(this)
 
         // Central upload picker: registered HERE, before setContent, in
         // every process. The ActivityResultRegistry entry therefore exists
@@ -69,9 +72,22 @@ class MainActivity : ComponentActivity() {
                 }
             } finally {
                 uploadSelections.setPendingKey(null)
+                uploadLauncherHolder.markLaunchFinished()
             }
         }
-        uploadLauncherHolder.launchAction = { key, mimeTypes ->
+        uploadLauncherHolder.launchAction = launchAction@{ key, mimeTypes ->
+            // In-flight guard (also survives process death via the
+            // committed pending key): never overwrite a pending key while
+            // a picker result is still expected.
+            val pending = uploadSelections.pendingKey()
+            if (pending != null) {
+                Log.w(
+                    "UploadPicker",
+                    "Picker launch for key=$key ignored; key=$pending is still pending."
+                )
+                uploadLauncherHolder.markLaunchFinished()
+                return@launchAction
+            }
             uploadSelections.setPendingKey(key)
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 type = if (mimeTypes.size == 1) mimeTypes[0] else "*/*"
@@ -86,6 +102,7 @@ class MainActivity : ComponentActivity() {
             } catch (error: ActivityNotFoundException) {
                 Log.e("UploadPicker", "No document picker activity available.", error)
                 uploadSelections.setPendingKey(null)
+                uploadLauncherHolder.markLaunchFinished()
             }
         }
 
@@ -109,6 +126,21 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleAuthLink(intent)
+        handlePushIntent(intent)
+    }
+
+    /**
+     * Push notification taps (cold start and onNewIntent while running)
+     * carry only a generic route + entity id. Forward them into the
+     * [PushNavigation] StateFlow; the customer/admin roots observe it and
+     * switch to the matching tab (best effort, tab-level deep link).
+     */
+    private fun handlePushIntent(intent: Intent) {
+        val route = intent.getStringExtra(PushNotifications.EXTRA_ROUTE)
+        val entityId = intent.getStringExtra(PushNotifications.EXTRA_ENTITY_ID)
+        if (!route.isNullOrBlank() || !entityId.isNullOrBlank()) {
+            PushNavigation.emit(route, entityId)
+        }
     }
 
     private fun handleAuthLink(intent: Intent) {

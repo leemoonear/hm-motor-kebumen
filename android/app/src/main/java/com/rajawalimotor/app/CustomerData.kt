@@ -264,7 +264,6 @@ data class BillingProposalRecord(
 
 data class ChatTurn(val role: String, val content: String, val source: String? = null)
 
-data class ChatReply(val content: String, val source: String)
 
 @Serializable
 data class PaymentSettingsRecord(
@@ -546,25 +545,6 @@ object CustomerData {
             }
         ).decodeList<BookingStatusResult>().firstOrNull()
 
-    suspend fun askAi(messages: List<ChatTurn>): ChatReply {
-        val response = SupabaseBackend.client.functions.invoke(
-            "ai-chat",
-            buildJsonObject {
-                put("messages", JsonArray(messages.map { message ->
-                    buildJsonObject {
-                        put("role", message.role)
-                        put("content", message.content)
-                    }
-                }))
-            }
-        )
-        val payload = Json.parseToJsonElement(response.bodyAsText()).jsonObject
-        val content = payload["reply"]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank)
-            ?: throw IllegalStateException("Asisten tidak memberikan jawaban. Coba lagi.")
-        val source = payload["mode"]?.jsonPrimitive?.contentOrNull ?: "ai"
-        return ChatReply(content, source)
-    }
-
     suspend fun createPaymentCheckout(invoiceId: String): String {
         val response = SupabaseBackend.client.functions.invoke(
             "payment-create",
@@ -599,12 +579,8 @@ fun Throwable.toCustomerError(): String = when (this) {
         sanitizeUserError(message) ?: "Data belum bisa dimuat. Periksa koneksi lalu coba lagi."
     }
     is RestException -> when {
-        description?.contains("AI assistant is not configured yet", ignoreCase = true) == true ->
-            "Chatbot AI belum dikonfigurasi. Admin perlu memasang AI_API_KEY dan AI_MODEL di Supabase."
         description?.contains("Requested function was not found", ignoreCase = true) == true ->
             "Fitur ini belum tersedia di server. Perbarui aplikasi atau hubungi admin."
-        description?.contains("Sign in to use the assistant", ignoreCase = true) == true ->
-            "Masuk ke akun pelanggan untuk menggunakan chatbot."
         else -> sanitizeUserError(description) ?: "Terjadi kendala saat memproses permintaan. Coba lagi."
     }
     is HttpRequestException, is HttpRequestTimeoutException ->

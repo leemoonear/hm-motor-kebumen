@@ -27,26 +27,13 @@ Isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY` dengan URL project d
    values ('<AUTH_USER_UUID>', 'super_admin');
    ```
 
-   Setelah bootstrap, super admin dapat mengundang staf melalui dashboard admin web atau Android. Role yang dapat diberikan: `admin`, `manager`, `cashier`, dan `mechanic`; akun pelanggan tidak diberi baris di `staff_roles`.
-8. Terapkan seluruh migrasi secara berurutan. Deploy Edge Functions `staff-management`, `ai-chat`, `ai-agent-config`, `payment-create`, `payment-notification`, dan `telegram-ops` sebelum mengaktifkan fitur terkait. `ai-agent-config` dan `telegram-ops` membutuhkan runtime Supabase secret key di sisi server.
-9. Super admin mengatur model, endpoint, API key provider, prompt customer service, token bot, secret webhook, dan pemetaan staf dari tab **AI Agent** di dashboard web atau APK admin. Secret dienkripsi di Supabase Vault dan nilainya tidak pernah dikirim kembali ke klien. Simpan perubahan lalu uji provider dan hubungkan webhook dari panel tersebut.
+   Setelah bootstrap, onboarding staf bersifat manual: pemilik membuat akun Auth staf, lalu memberi role sekali melalui SQL Editor seperti contoh di atas (`admin`, `manager`, `cashier`, `mechanic`; akun pelanggan tidak diberi baris di `staff_roles`). Halaman Staf di dashboard admin hanya menampilkan direktori staf (`staff-management` aksi `list`, khusus `super_admin`); tidak ada fitur undang staf.
+8. Terapkan seluruh migrasi secara berurutan. Deploy Edge Functions `staff-management`, `data-management`, `account-deletion`, `push-send`, `payment-create`, dan `payment-notification` (lihat `scripts/deploy-supabase.sh`). `push-send` sengaja gagal tertutup dengan `503 push_not_configured` sampai Firebase dikonfigurasi pemilik — lihat `docs/FIREBASE-SETUP.md`.
+9. Kebijakan Privasi tersedia di `privacy.html` (URL produksi `https://rajawali-motor-app.pages.dev/privacy`), termasuk jalur Penghapusan Akun. Penghapusan akun dilakukan dari halaman Akun pelanggan/web (“Hapus akun”, terkonfirmasi) yang memanggil Edge Function `account-deletion`; data transaksi yang wajib disimpan dipertahankan dalam bentuk teranonimkan.
 
-### Agent operasional Telegram
+### Push notification (belum dikonfigurasi — backend siap)
 
-Agent hanya merespons chat pribadi dan akun staf yang dipetakan secara eksplisit. Permintaan yang mengubah data selalu menampilkan pratinjau dan memerlukan tombol **Konfirmasi** atau **Batalkan**; RPC database memeriksa kembali role dan ketentuan bisnis saat dijalankan. Operasi yang tersedia mencakup ringkasan/daftar booking, ubah status, buat penawaran, terbitkan invoice, tinjau bukti pembayaran, konfirmasi pembayaran manual, serta undang staf (khusus `super_admin`). Approval kedaluwarsa setelah 10 menit.
-
-1. Terapkan migrasi dan deploy function:
-
-   ```bash
-   supabase functions deploy ai-chat --use-api
-   supabase functions deploy ai-agent-config --use-api
-   supabase functions deploy telegram-ops --no-verify-jwt --use-api
-   ```
-
-   `telegram-ops` mematikan pemeriksaan JWT platform karena pemanggilnya Telegram; function memverifikasi header `X-Telegram-Bot-Api-Secret-Token` sebelum membaca payload.
-2. Dari tab **AI Agent** sebagai super admin, simpan API key provider dan konfigurasi model. Buat bot melalui [@BotFather](https://t.me/BotFather), masukkan token bot dan secret webhook acak (huruf, angka, `_` atau `-`), lalu aktifkan Telegram.
-3. Kirim `/start` ke bot. Masukkan Telegram ID yang ditampilkan dan UUID akun staf aktif ke pemetaan JSON pada panel; simpan. Tekan **Hubungkan webhook Telegram** untuk mengatur endpoint secara otomatis. Jangan masukkan token ke Git, URL, atau pesan chat.
-4. Uji koneksi provider dan kirim `/summary` atau `/bookings` terlebih dahulu. Uji mutasi memakai data non-produksi dan pastikan rincian tombol approval benar. Jangan gunakan approval Telegram sebagai pengganti pemeriksaan fisik bukti pembayaran.
+Belum ada Firebase project. Backend sudah disiapkan: tabel `public.device_tokens` (migrasi Phase 3) dan Edge Function `push-send` (FCM HTTP v1, auth `x-internal-secret`). Keduanya <strong>belum terverifikasi</strong> sampai pemilik membuat Firebase project, memasang `google-services.json` per flavor Android, dan mengatur secret Supabase — langkah lengkap ada di `docs/FIREBASE-SETUP.md`. Jangan anggap push berfungsi sebelum langkah tersebut selesai dan diuji di perangkat.
 
 ## Yang tersedia
 
@@ -57,9 +44,10 @@ Agent hanya merespons chat pribadi dan akun staf yang dipetakan secara eksplisit
 - Aplikasi pelanggan tersedia di `/` dan dashboard staf web di `/admin.html`; keduanya memakai project Supabase dan domain/server yang sama. Invoice web dibuat dari rincian jasa, tenaga kerja, suku cadang, biaya, pajak, dan diskon; total dihitung dan dinomori oleh database. Pembayaran awal, pembayaran sebagian/lunas, pengeluaran, piutang, arus kas bulanan, riwayat pembayaran, pratinjau cetak, dan simpan sebagai PDF tersedia di dashboard web. Dashboard juga menyediakan katalog barang, pemasok, batas stok minimum, pencatatan stok masuk/pemakaian/retur/penyesuaian, dan riwayat mutasi.
 - Portal pelanggan menampilkan tagihan dengan metode yang dipublikasikan admin. Untuk transfer/QRIS, customer mengunggah bukti JPG/PNG/PDF (maksimal 5 MB); bukti berstatus menunggu sampai staf keuangan meninjau dan menyetujuinya. Hanya bukti yang disetujui atau pembayaran Midtrans tervalidasi yang dicatat lunas. Nomor dan rincian invoice resmi ditampilkan setelah lunas.
 - APK admin dapat menyertakan satu gambar atau PDF (maksimal 5 MB) pada penawaran tagihan. Customer dapat menyetujui/menolak, mengonfirmasi belum membayar, atau mengirim bukti transfer; admin memilih status sudah/belum dibayar sebelum menerbitkan invoice. Lampiran disimpan pada bucket privat dan hanya dapat dibuka oleh staf serta customer pemilik penawaran.
-- APK Android memakai Kotlin dan Jetpack Compose, bukan WebView atau Capacitor. Kalender booking dan tanggal transaksi menggunakan kalender Compose native. APK pelanggan mencakup booking tamu/akun, pencarian status, riwayat akun, login email dan Google native, persetujuan penawaran tagihan, unggah bukti transfer/QRIS beserta status review, checkout Midtrans bila diaktifkan, serta rincian invoice setelah diterbitkan. APK admin dapat membuka bukti dan lampiran privat melalui signed URL, meninjau bukti, memilih status pembayaran penawaran sebelum menerbitkan invoice, void transaksi manual dengan jejak audit, mengatur metode pembayaran dan nomor CS, serta mengundang staf khusus super admin.
-- Chatbot customer memakai Edge Function `ai-chat`; super admin mengelola provider, model, suhu, prompt, dan konfigurasi Telegram dari aplikasi admin. Agent operasional memakai model itu untuk menyusun rencana terbatas; ia tidak boleh menjalankan operasi di luar daftar, dan semua mutasi menunggu persetujuan admin di Telegram.
-- Dari layar FAQ, pelanggan yang masuk dapat memilih **Chat langsung dengan admin**. Pesan tersimpan di Supabase dan admin dapat membalas melalui inbox aplikasi; badge dan notifikasi dalam aplikasi diperbarui dengan polling saat aplikasi admin berjalan. Push notification saat aplikasi tertutup belum dikonfigurasi.
+- APK Android memakai Kotlin dan Jetpack Compose, bukan WebView atau Capacitor. Kalender booking dan tanggal transaksi menggunakan kalender Compose native. APK pelanggan mencakup booking tamu/akun, pencarian status, riwayat akun, login email dan Google native, persetujuan penawaran tagihan, unggah bukti transfer/QRIS beserta status review, checkout Midtrans bila diaktifkan, serta rincian invoice setelah diterbitkan. APK admin dapat membuka bukti dan lampiran privat melalui signed URL, meninjau bukti, memilih status pembayaran penawaran sebelum menerbitkan invoice, void transaksi manual dengan jejak audit, mengatur metode pembayaran dan nomor CS, serta melihat direktori staf khusus super admin (onboarding staf manual melalui Supabase Auth/SQL).
+- Asisten chat pelanggan bersifat lokal (FAQ di `src/lib/faq.ts`, tanpa layanan AI eksternal) dan tersedia tanpa login. Pelanggan yang masuk juga dapat memilih **Chat langsung dengan admin**; pesan tersimpan di Supabase dan admin dapat membalas melalui inbox aplikasi.
+- Push notification saat aplikasi tertutup <strong>belum dikonfigurasi</strong> (belum ada Firebase project). Backend `device_tokens` + `push-send` sudah disiapkan tetapi belum terverifikasi — lihat `docs/FIREBASE-SETUP.md`. Unggahan foto saat ini berasal dari pemilih berkas/galeri; kamera dalam aplikasi belum tersedia.
+- Kebijakan Privasi: <https://rajawali-motor-app.pages.dev/privacy> (berkas `privacy.html`). Penghapusan akun tersedia dari halaman Akun (“Hapus akun”) dan dijelaskan pada bagian Penghapusan Akun di halaman tersebut.
 - Website publik dan admin tetap berbasis web; portal pelanggan web tersedia di `/app.html` dan `/app`.
 - Copy testimoni saat ini hanya contoh tampilan; ganti dengan ulasan pelanggan yang telah disetujui sebelum website dipublikasikan.
 
@@ -85,6 +73,8 @@ Customer: https://rajawali-motor-app.pages.dev/app
 
 Admin: https://rajawali-motor-app.pages.dev/admin
 
+Privacy Policy: https://rajawali-motor-app.pages.dev/privacy (`privacy.html`; clean URL `/privacy` bergantung pada perilaku extensionless Cloudflare Pages, `/privacy.html` juga bekerja)
+
 Web dibangun sebagai situs statis ke folder `dist`. Untuk rilis berikutnya:
 
 ```bash
@@ -105,4 +95,4 @@ Jalankan dari folder `android/` setelah menyiapkan Java 17, Android SDK, dan `GO
 
 Build Android membaca URL Supabase, publishable key, dan Web Client ID dari `.env.local` di root proyek. Hanya publishable key dan ID OAuth publik yang dimasukkan ke aplikasi; jangan gunakan `service_role` key, Google Client Secret, atau kredensial Midtrans pada klien. APK debug pelanggan dan admin dihasilkan di `android/app/build/outputs/apk/customer/debug/` dan `android/app/build/outputs/apk/admin/debug/`.
 
-Deploy seluruh isi `dist` pada satu domain agar halaman `/`, `/admin.html`, dan `/app.html` sama-sama tersedia. Terapkan migrasi di Supabase sebelum deploy aplikasi. Akun pelanggan dibuat dari tombol **Masuk**; setelah bootstrap super admin, undangan staf dikelola dari dashboard admin.
+Deploy seluruh isi `dist` pada satu domain agar halaman `/`, `/admin.html`, dan `/app.html` sama-sama tersedia. Terapkan migrasi di Supabase sebelum deploy aplikasi. Akun pelanggan dibuat dari tombol **Masuk**; setelah bootstrap super admin, penambahan staf dilakukan manual oleh pemilik melalui Supabase Auth/SQL (halaman Staf hanya direktori).

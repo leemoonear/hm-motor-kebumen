@@ -184,3 +184,32 @@ Belum dibuat pada Phase 1 karena belum ada perubahan. Sebelum Phase 3: tag/commi
 6. Akun reviewer Play terbatas untuk Admin (bukan akun pemilik) + instruksi akses (di Phase 5).
 7. Status Play Console: jenis akun (personal/organisasi), developer verification, closed-testing yang berlaku, Play App Signing aktif atau belum, kredensial Midtrans production (jika akan diaktifkan).
 8. Perangkat fisik Android (atau emulator + 1 HP) untuk uji kamera/push Phase 4.
+
+---
+
+## Lampiran — Keputusan pemilik (15 Desember 2026) & status backup Phase 3
+
+- Chatbot customer: **hapus AI, FAQ lokal saja** (`src/lib/faq.ts`); tab Asisten AI tidak lagi memanggil `ai-chat`.
+- Firebase: **belum ada project** — agent membuat panduan (`docs/FIREBASE-SETUP.md`); pemilik mendaftarkan kedua package ID dan mengunggah `google-services.json` per flavor ke `android/app/src/customer/` dan `android/app/src/admin/`. Push dinyatakan **NOT VERIFIED** sampai itu selesai dan diuji di perangkat fisik.
+- Persetujuan Phase 3: **setuju, backup dulu lalu implementasi**. Deployment produksi dan `supabase db push` destruktif tetap memerlukan persetujuan terpisah sebelum dieksekusi.
+- Kontak privasi: **WhatsApp CS publik 0812-1342-9736 + alamat bengkel**. Email pribadi pada dokumen internal **tidak** dipublikasikan. Domain publikasi: `https://rajawali-motor-app.pages.dev` (domain khusus tetap not-decided).
+- Backup sebelum Phase 3: commit `86e93e0` + tag `backup-phase1-20261215`; salinan HEAD & daftar migration di `/home/tiny/backups/rajawali-phase1-20261215/`. **Dump data DB penuh: NOT VERIFIED** (Docker/Podman tidak terpasang; `SUPABASE_DB_PASSWORD` tidak tersedia di env lokal). Skema terpulihkan dari migration di git; dump data tetap perlu dibuat pemilik sebelum migration destruktif dijalankan di production.
+
+---
+
+## Lampiran — Hasil implementasi Phase 3 (15 Desember 2026)
+
+Checkpoint: commit lokal Phase 3 (tidak di-push, tidak di-deploy).
+
+| Prioritas | Hasil | Bukti | Status jujur |
+|---|---|---|---|
+| 1. Glow header native | Ambient translucent `drawBehind` di belakang konten (clip bentuk header), halo logo tanpa hard-clip alpha 0.35 + overscan, fallback API 24–30 alpha 0.18; web `::before` gradient + drop-shadow lembut | Build Android sukses; **belum screenshot perangkat** | IMPLEMENTED, visual NOT VERIFIED |
+| 2. Hapus Undang Staf | Form/handler web+Android dan aksi `invite` Edge dihapus; halaman/daftar staf dipertahankan | Grep invite = 0; build sukses | IMPLEMENTED (backend invite terhapus di repo; fungsi production belum di-redeploy) |
+| 3. Hapus AI Agent | Panel AI web+Android, fungsi `ai-chat/ai-agent-config/telegram-ops`, tabel/RPC/Vault AI-only via migration file `20261215150000_...`; chat customer & draf admin Android kini FAQ lokal saja (`askAi` dihapus) | Grep AI/telegram di src+android+functions = 0; build sukses | IMPLEMENTED di repo; **migration belum di-push, fungsi lama belum di-undeploy, webhook Telegram belum dicabut** |
+| 4. Upload beranda | `commit()` bukan `apply()`, in-flight guard picker, `releasePersistableUriPermission`, hoist `showProofForm`/`selectedMethod`, popstate guard Admin web | Build sukses; uji picker perangkat **belum dilakukan** | IMPLEMENTED, runtime NOT VERIFIED |
+| 5. Kamera | `CameraCapture.kt`: TakePicture+FileProvider sempit, permission hanya saat dipilih, fallback galeri, EXIF+downscale 2048px; 10 titik; web tanpa capture paksa (input tetap file) | Build sukses, manifest CAMERA terverifikasi; **uji perangkat belum** | IMPLEMENTED, NOT VERIFIED di perangkat |
+| 6. Privacy Policy | `privacy.html` 25 pasal sesuai praktik nyata, kontak WA CS publik, tautan dari footer/login/akun web+mobile; account deletion in-app (web/Android) + Edge `account-deletion` + halaman web | Build web sukses, `dist/privacy.html` terbit | IMPLEMENTED di repo; **publikasi URL menunggu deploy** (persetujuan terpisah) |
+| 7. Push HP | FCM service+channel+registrasi `device_tokens`+deep link tab, Edge `push-send` v1 fail-closed; panduan `docs/FIREBASE-SETUP.md` | Build sukses; **Firebase project belum ada** | INFRASTRUCTURE ONLY — push **belum berfungsi** sampai pemilik membuat Firebase + `google-services.json` |
+| 8. Play readiness | Label NEW RAJAWALI MOTOR, ikon monochrome, targetSdk 36 (sudah), AAB release kedua flavor berhasil di-build (19 MB) dengan signing lokal | `bundleCustomerRelease`+`bundleAdminRelease` sukses di foreground | PARTIAL — listing/Data Safety/Play App Signing/closed-testing **NOT VERIFIED** |
+
+Phase 4 (uji perangkat: picker, kamera, push dengan Firebase nyata, lifecycle, permission ditolak) dan Phase 5 (unggah Play) **belum dimulai** dan tidak dimulai tanpa perangkat + persetujuan pemilik. Deployment produksi dan `db push` migration `20261215150000` menunggu persetujuan terpisah setelah backup data DB lengkap dibuat pemilik.

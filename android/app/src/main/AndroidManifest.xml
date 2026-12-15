@@ -25,6 +25,17 @@
 
         </activity>
 
+        <service
+            android:name=".RajawaliFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+            <meta-data
+                android:name="com.google.firebase.messaging.default_notification_icon"
+                android:resource="@mipmap/ic_launcher" />
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -39,4 +50,16 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Camera capture ("Ambil Foto") only. Requested at runtime solely
+         when the user taps "Ambil Foto"; the app remains fully usable via
+         the file/gallery picker if permission is denied. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
+    <!-- Push notifications (Android 13+). Requested at runtime only after
+         login, preceded by a one-time rationale dialog. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

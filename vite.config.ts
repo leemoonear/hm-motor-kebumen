@@ -22,6 +22,7 @@ export default defineConfig(({ mode }) => {
         customer: fileURLToPath(new URL('./index.html', import.meta.url)),
         admin: fileURLToPath(new URL('./admin.html', import.meta.url)),
         app: fileURLToPath(new URL('./app.html', import.meta.url)),
+        privacy: fileURLToPath(new URL('./privacy.html', import.meta.url)),
       },
       output: {
         codeSplitting: {

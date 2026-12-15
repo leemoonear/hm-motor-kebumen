@@ -231,6 +231,8 @@ function App() {
   const [accountNotice, setAccountNotice] = useState('')
   const [accountError, setAccountError] = useState('')
   const [accountBusy, setAccountBusy] = useState(false)
+  const [accountDeleteBusy, setAccountDeleteBusy] = useState(false)
+  const [confirmingAccountDelete, setConfirmingAccountDelete] = useState(false)
   const [customerEmail, setCustomerEmail] = useState('')
   const [customerId, setCustomerId] = useState('')
   const [customerName, setCustomerName] = useState('')
@@ -790,6 +792,32 @@ function App() {
     await loadCustomerBookings()
   }
 
+  const requestAccountDeletion = async () => {
+    if (accountDeleteBusy) return
+    setAccountDeleteBusy(true)
+    setAccountError('')
+    setAccountNotice('')
+    try {
+      const { data, error } = await supabase.functions.invoke('account-deletion', {
+        body: { action: 'request' },
+      })
+      if (error) throw error
+      const status = (data as { status?: unknown } | null)?.status
+      await supabase.auth.signOut()
+      setCustomerEmail('')
+      setConfirmingAccountDelete(false)
+      setAccountNotice(
+        status === 'completed'
+          ? 'Akun Anda telah dihapus secara permanen.'
+          : 'Permintaan penghapusan akun diterima. Profil Anda dianonimkan dan data transaksi yang wajib disimpan dipertahankan tanpa tautan akun. Proses selesai paling lambat 30 hari setelah verifikasi identitas.',
+      )
+    } catch (error) {
+      setAccountError(error instanceof Error ? error.message : 'Penghapusan akun tidak dapat diproses. Coba lagi atau hubungi WhatsApp CS.')
+    } finally {
+      setAccountDeleteBusy(false)
+    }
+  }
+
   const submitAccount = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setAccountBusy(true)
@@ -1254,6 +1282,7 @@ function App() {
         <a className="brand brand-footer" href="#"><span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span></a>
         <p>Profesional dalam Perawatan, Terpercaya dalam Pelayanan.</p>
         <p>Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia · WhatsApp {customerServiceDisplayNumber}</p>
+        <p><a href="/privacy.html">Privacy Policy</a> · <a href="/privacy.html#penghapusan-akun">Penghapusan Akun</a></p>
         <span>© {currentYear} NEW RAJAWALI MOTOR</span>
       </footer>
 
@@ -1597,6 +1626,21 @@ function App() {
                 ))}</div> : <div className="account-empty">Tagihan servis akan tampil di sini setelah dibuat oleh bengkel. Invoice resmi tersedia setelah lunas.</div>}
                 <button className="primary-button account-booking" onClick={() => { setAccountOpen(false); openBooking() }}>Booking servis <ArrowRight size={17} /></button>
                 <button className="account-logout" onClick={async () => { await supabase.auth.signOut(); setCustomerEmail('') }}>Keluar dari akun</button>
+                <div className="account-delete-zone">
+                  <strong>Hapus akun</strong>
+                  <p>Menghapus akun bersifat permanen. Profil, kendaraan tersimpan, dan foto profil dihapus atau dianonimkan menjadi “Pengguna Terhapus”; riwayat booking, invoice, dan pembayaran yang wajib disimpan tetap dipertahankan tanpa tautan akun. Baca <a href="/privacy.html#penghapusan-akun">Privacy Policy — Penghapusan Akun</a>.</p>
+                  {!confirmingAccountDelete ? (
+                    <button type="button" className="account-logout" onClick={() => setConfirmingAccountDelete(true)}>Hapus akun</button>
+                  ) : (
+                    <div className="account-delete-confirm-actions">
+                      <p>Tindakan ini tidak dapat dibatalkan. Lanjutkan menghapus akun Anda?</p>
+                      <button type="button" className="primary-button account-delete-confirm" disabled={accountDeleteBusy} onClick={() => { void requestAccountDeletion() }}>
+                        {accountDeleteBusy ? 'Memproses...' : 'Ya, hapus akun saya'}
+                      </button>
+                      <button type="button" className="text-button" disabled={accountDeleteBusy} onClick={() => setConfirmingAccountDelete(false)}>Batal</button>
+                    </div>
+                  )}
+                </div>
               </>
             ) : (
               <>
@@ -1615,6 +1659,7 @@ function App() {
                   {accountMode !== 'login' && <button onClick={() => { setAccountMode('login'); setAccountNotice('') }}>Kembali ke masuk</button>}
                   {accountMode === 'login' && <><button onClick={() => { setAccountMode('signup'); setAccountError('') }}>Buat akun</button><button onClick={() => { setAccountMode('reset'); setAccountError('') }}>Lupa password?</button></>}
                 </div>
+                <p className="account-privacy-note">Dengan masuk atau membuat akun, Anda menyetujui <a href="/privacy.html">Privacy Policy</a> kami, termasuk ketentuan <a href="/privacy.html#penghapusan-akun">Penghapusan Akun</a>.</p>
               </>
             )}
           </div>

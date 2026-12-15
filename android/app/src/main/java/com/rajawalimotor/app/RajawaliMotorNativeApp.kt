@@ -964,6 +964,12 @@ fun RajawaliMotorNativeApp(activity: Activity) {
         }
     }
 
+    // Hoisted out of AccountScreen so the selected account section
+    // (profile/payments/settings) survives tab switches and can be set by
+    // push deep links (payment -> payments section).
+    var accountSection by rememberSaveable { mutableStateOf("profile") }
+    var accountDeletionBusy by remember { mutableStateOf(false) }
+
     fun navigate(next: CustomerTab) {
         serviceDetailId = null
         if (next != CustomerTab.BOOKING) {
@@ -971,6 +977,23 @@ fun RajawaliMotorNativeApp(activity: Activity) {
             bookingError = ""
         }
         tab = next
+    }
+
+    // Push deep link (tab-level): chat -> Chat, booking/status -> Riwayat,
+    // payment -> Akun (Pembayaran section), info -> Beranda.
+    val pushDestination by PushNavigation.destination.collectAsState()
+    LaunchedEffect(pushDestination) {
+        val destination = pushDestination ?: return@LaunchedEffect
+        when (normalizedPushRoute(destination.route)) {
+            "chat" -> navigate(CustomerTab.CHAT)
+            "payment" -> {
+                accountSection = "payments"
+                navigate(CustomerTab.ACCOUNT)
+            }
+            "booking", "status" -> navigate(CustomerTab.HISTORY)
+            else -> navigate(CustomerTab.HOME)
+        }
+        PushNavigation.clear()
     }
 
     fun submitChat(message: String) {
@@ -981,30 +1004,9 @@ fun RajawaliMotorNativeApp(activity: Activity) {
         chatMessages = conversation
         chatInput = ""
         chatNotice = ""
-        if (customerId == null) {
-            chatMessages = (conversation + ChatTurn("assistant", FaqBot.reply(text), "faq")).takeLast(10)
-            return
-        }
-
-        chatBusy = true
-        scope.launch {
-            try {
-                var source = "ai"
-                val reply = try {
-                    CustomerData.askAi(conversation).also { source = it.source }.content
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    Log.w("CustomerChat", "AI request failed; replying from the local FAQ.")
-                    chatNotice = "Layanan AI tidak tersedia; jawaban tetap diberikan dari FAQ NEW RAJAWALI MOTOR."
-                    source = "faq"
-                    FaqBot.reply(text)
-                }
-                chatMessages = (conversation + ChatTurn("assistant", reply, source)).takeLast(10)
-            } finally {
-                chatBusy = false
-            }
-        }
+        // AI assistant removed (Phase 3): answers come only from the local
+        // FAQ data (FaqBot / faq.ts), for guests and signed-in users alike.
+        chatMessages = (conversation + ChatTurn("assistant", FaqBot.reply(text), "faq")).takeLast(10)
     }
 
     LaunchedEffect(isDarkTheme) {
@@ -1017,10 +1019,12 @@ fun RajawaliMotorNativeApp(activity: Activity) {
     }
 
     LaunchedEffect(tab) {
-        themePreferences.edit().putString("customer_tab", tab.name).apply()
+        // commit(): tab restore must survive an immediate process kill.
+        themePreferences.edit().putString("customer_tab", tab.name).commit()
     }
 
     RajawaliMotorTheme(isDarkTheme, language) {
+        PushPermissionAndRegistrationEffect(signedIn = customerId != null)
         BoxWithConstraints(Modifier.fillMaxSize()) {
         val useNavigationRail = maxWidth >= 600.dp
         val imeVisible = WindowInsets.isImeVisible
@@ -1315,6 +1319,9 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                         profile = customerProfile,
                         avatarUrl = customerAvatarUrl,
                         profileBusy = profileBusy,
+                        accountSection = accountSection,
+                        onAccountSectionChange = { accountSection = it },
+                        accountDeletionBusy = accountDeletionBusy,
                         onEmailChange = { accountEmail = it },
                         onPasswordChange = { accountPassword = it },
                         onProfileChange = { name, phone ->
@@ -1541,6 +1548,31 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                                     navigate(CustomerTab.HOME)
                                 }
                                 accountBusy = false
+                            }
+                        },
+                        onDeleteAccount = {
+                            if (!accountDeletionBusy) {
+                                accountDeletionBusy = true
+                                accountError = ""
+                                accountNotice = ""
+                                scope.launch {
+                                    try {
+                                        AccountDeletion.deleteCurrentAccount()
+                                        SupabaseBackend.client.auth.signOut()
+                                        accountSection = "profile"
+                                        navigate(CustomerTab.HOME)
+                                    } catch (failure: CancellationException) {
+                                        throw failure
+                                    } catch (failure: Exception) {
+                                        Log.e("RajawaliMotorAccount", "Could not delete customer account.", failure)
+                                        accountError = accountDeletionErrorMessage(
+                                            failure,
+                                            paymentSettings.customerServiceWhatsapp
+                                        )
+                                    } finally {
+                                        accountDeletionBusy = false
+                                    }
+                                }
                             }
                         },
                         onHistory = { navigate(CustomerTab.HISTORY) },
@@ -3263,6 +3295,9 @@ private fun AccountScreen(
     profile: ProfileRecord?,
     avatarUrl: String,
     profileBusy: Boolean,
+    accountSection: String,
+    onAccountSectionChange: (String) -> Unit,
+    accountDeletionBusy: Boolean = false,
     onEmailChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onProfileChange: (String, String) -> Unit,
@@ -3275,6 +3310,7 @@ private fun AccountScreen(
     onPasswordUpdate: (String) -> Unit,
     onGoogle: () -> Unit,
     onSignOut: () -> Unit,
+    onDeleteAccount: () -> Unit = {},
     onHistory: () -> Unit,
     onPay: (InvoiceRecord, Double, String) -> Unit,
     onSubmitProof: (InvoiceRecord, Double, String, Uri, String, String) -> Unit,
@@ -3287,7 +3323,16 @@ private fun AccountScreen(
     val visibleBillingProposals = billingProposals.filterNot {
         "billing_proposal:${it.id}" in archivedHistory
     }
-    var accountSection by rememberSaveable { mutableStateOf("profile") }
+    // accountSection is hoisted to the root (see RajawaliMotorNativeApp) so
+    // it survives switching away from this tab and can be driven by push
+    // deep links; it is no longer owned by this composable.
+    var showDeleteAccountConfirm by rememberSaveable { mutableStateOf(false) }
+    // BillingProposalCard proof-form open state, hoisted here so switching
+    // account sections (which disposes the payments list) does not reset
+    // an open proof form. Keyed by proposal id.
+    var proofFormOpenProposalIds by rememberSaveable(stateSaver = selectedServicesSaver) {
+        mutableStateOf(emptySet<String>())
+    }
     // Central picker: selection survives process death in the Activity-root
     // UploadSelections store; the root clears "cust_avatar" only after a
     // successful avatar upload (or explicit remove/cancel here).
@@ -3311,6 +3356,16 @@ private fun AccountScreen(
     // No local avatar picker: MainActivity's central launcher writes the
     // picked uri into UploadSelections("cust_avatar"), observed above.
     val accountListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    if (showDeleteAccountConfirm) {
+        AccountDeletionConfirmDialog(
+            busy = accountDeletionBusy,
+            onDismiss = { showDeleteAccountConfirm = false },
+            onConfirm = {
+                showDeleteAccountConfirm = false
+                onDeleteAccount()
+            }
+        )
+    }
     LazyColumn(
         state = accountListState,
         modifier = Modifier.fillMaxSize().imePadding(),
@@ -3338,7 +3393,7 @@ private fun AccountScreen(
                     ).forEach { (section, label) ->
                         FilterChip(
                             selected = accountSection == section,
-                            onClick = { accountSection = section },
+                            onClick = { onAccountSectionChange(section) },
                             label = { Text(localizedUiText(label)) }
                         )
                     }
@@ -3467,12 +3522,22 @@ private fun AccountScreen(
                             enabled = !profileBusy,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        OutlinedButton(
-                            onClick = { uploadLauncher.launch("cust_avatar", arrayOf("image/jpeg", "image/png", "image/webp")) },
-                            enabled = !profileBusy && profile != null,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(localizedUiText(if (pendingAvatarUri == null) "Pilih avatar" else "Ganti avatar"))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { uploadLauncher.launch("cust_avatar", arrayOf("image/jpeg", "image/png", "image/webp")) },
+                                enabled = !profileBusy && profile != null,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(localizedUiText(if (pendingAvatarUri == null) "Pilih avatar" else "Ganti avatar"))
+                            }
+                            CameraCaptureButton(
+                                selectionKey = "cust_avatar",
+                                enabled = !profileBusy && profile != null,
+                                modifier = Modifier.weight(1f),
+                                onDenied = {
+                                    uploadLauncher.launch("cust_avatar", arrayOf("image/jpeg", "image/png", "image/webp"))
+                                }
+                            )
                         }
                         if (pendingAvatarUri != null) {
                             Text(
@@ -3525,6 +3590,13 @@ private fun AccountScreen(
                             Spacer(Modifier.width(6.dp))
                             Text("Keluar dari akun", color = BrandRed)
                         }
+                        TextButton(
+                            onClick = { showDeleteAccountConfirm = true },
+                            enabled = !busy && !accountDeletionBusy,
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        ) {
+                            Text("Hapus akun", color = BrandRed)
+                        }
                     }
                 }
             }
@@ -3547,6 +3619,14 @@ private fun AccountScreen(
                     BillingProposalCard(
                         proposal = proposal,
                         booking = bookings.find { it.id == proposal.bookingId },
+                        showProofForm = proposal.id in proofFormOpenProposalIds,
+                        onShowProofFormChange = { open ->
+                            proofFormOpenProposalIds = if (open) {
+                                proofFormOpenProposalIds + proposal.id
+                            } else {
+                                proofFormOpenProposalIds - proposal.id
+                            }
+                        },
                         busy = submittingProposalId == proposal.id,
                         onRespond = { decision -> onRespondToProposal(proposal, decision) },
                         onConfirmUnpaid = { onConfirmProposalUnpaid(proposal) },
@@ -3805,6 +3885,10 @@ private fun PaymentMethodsCard(
 private fun BillingProposalCard(
     proposal: BillingProposalRecord,
     booking: BookingRecord?,
+    // Proof-form open state is hoisted to AccountScreen (keyed by proposal
+    // id) so switching account sections does not reset it; see there.
+    showProofForm: Boolean,
+    onShowProofFormChange: (Boolean) -> Unit,
     busy: Boolean,
     onRespond: (String) -> Unit,
     onConfirmUnpaid: () -> Unit,
@@ -3823,7 +3907,6 @@ private fun BillingProposalCard(
     LaunchedEffect(selectedProofUriString) {
         if (selectedProofUriString != null) attachmentError = ""
     }
-    var showProofForm by rememberSaveable(proposal.id) { mutableStateOf(false) }
     var transactionDate by rememberSaveable(proposal.id) { mutableStateOf(LocalDate.now(ZoneId.of("Asia/Jakarta")).toString()) }
     var showDatePicker by remember(proposal.id) { mutableStateOf(false) }
     var customerNote by rememberSaveable(proposal.id) { mutableStateOf("") }
@@ -3958,7 +4041,7 @@ private fun BillingProposalCard(
                             }
                         }
                         OutlinedButton(
-                            onClick = { showProofForm = !showProofForm },
+                            onClick = { onShowProofFormChange(!showProofForm) },
                             enabled = !busy,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -3980,12 +4063,22 @@ private fun BillingProposalCard(
                                     onDismiss = { showDatePicker = false }
                                 )
                             }
-                            OutlinedButton(
-                                onClick = { uploadLauncher.launch(proofKey, arrayOf("*/*")) },
-                                enabled = !busy,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(if (selectedProofUri == null) "Pilih file bukti JPG/PNG/PDF (maks. 5 MB)" else "File bukti dipilih")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = { uploadLauncher.launch(proofKey, arrayOf("*/*")) },
+                                    enabled = !busy,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(if (selectedProofUri == null) "Pilih file bukti JPG/PNG/PDF (maks. 5 MB)" else "File bukti dipilih")
+                                }
+                                CameraCaptureButton(
+                                    selectionKey = proofKey,
+                                    enabled = !busy,
+                                    modifier = Modifier.weight(1f),
+                                    onDenied = {
+                                        uploadLauncher.launch(proofKey, arrayOf("*/*"))
+                                    }
+                                )
                             }
                             selectedProofUri?.let { uri ->
                                 PickedFilePreview(uri = uri, onClear = { uploadSelections.clear(proofKey) })
@@ -4072,8 +4165,17 @@ private fun InvoiceCard(
         isPaymentProofLinkedToLedger(it, visiblePayments)
     }
     val paymentProofsByReference = visibleProofs.associateBy { "payment-proof:${it.id}" }
-    var selectedMethod by remember(invoice.id, paymentSettings.enabledMethods) {
+    // rememberSaveable keyed by invoice id: the previously plain remember
+    // reset whenever this lazy item (or its parent branch) left the
+    // composition. The effect below re-validates against the currently
+    // available methods if the saved choice is no longer offered.
+    var selectedMethod by rememberSaveable(invoice.id) {
         mutableStateOf(paymentMethods.firstOrNull()?.first.orEmpty())
+    }
+    LaunchedEffect(paymentMethods) {
+        if (paymentMethods.isNotEmpty() && paymentMethods.none { it.first == selectedMethod }) {
+            selectedMethod = paymentMethods.first().first
+        }
     }
     var methodMenuExpanded by remember(invoice.id) { mutableStateOf(false) }
     val paidAmount = if (invoicePayments.isEmpty() && invoice.paymentStatus == "Dibayar") {
@@ -4247,14 +4349,24 @@ private fun InvoiceCard(
                         maxLines = 2,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedButton(
-                        onClick = {
-                            uploadLauncher.launch(proofKey, arrayOf("*/*"))
-                        },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(if (selectedProofUri == null) "Pilih file bukti JPG/PNG/PDF (maks. 5 MB)" else "File bukti dipilih")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                uploadLauncher.launch(proofKey, arrayOf("*/*"))
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (selectedProofUri == null) "Pilih file bukti JPG/PNG/PDF (maks. 5 MB)" else "File bukti dipilih")
+                        }
+                        CameraCaptureButton(
+                            selectionKey = proofKey,
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f),
+                            onDenied = {
+                                uploadLauncher.launch(proofKey, arrayOf("*/*"))
+                            }
+                        )
                     }
                     selectedProofUri?.let { uri ->
                         PickedFilePreview(uri = uri, onClear = { uploadSelections.clear(proofKey) })

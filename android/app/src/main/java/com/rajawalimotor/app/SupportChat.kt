@@ -401,11 +401,8 @@ internal fun AdminSupportInbox(
     loading: Boolean,
     sending: Boolean,
     error: String,
-    aiBusy: Boolean,
-    aiNotice: String,
     onSelectConversation: (String?) -> Unit,
     onMessageTextChange: (String) -> Unit,
-    onGenerateDraft: () -> Unit,
     onSendMessage: () -> Unit,
     onMessagesChanged: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -562,19 +559,6 @@ internal fun AdminSupportInbox(
                 )
             }
             if (error.isNotBlank()) Text(error, color = DeepRed, fontSize = 12.sp)
-            if (aiNotice.isNotBlank()) Text(aiNotice, color = Muted, fontSize = 11.sp)
-            OutlinedButton(
-                onClick = onGenerateDraft,
-                enabled = !aiBusy && !sending && messages.lastOrNull()?.senderId ==
-                    conversations.firstOrNull { it.id == selectedConversationId }?.customerId,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                if (aiBusy) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(8.dp))
-                }
-                Text(if (aiBusy) "Menyusun draf..." else "Buat draf balasan dengan AI")
-            }
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,

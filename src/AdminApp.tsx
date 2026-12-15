@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { ArrowRight, Bot, Boxes, CalendarDays, CircleGauge, MessageCircle, Moon, Plus, Printer, ReceiptText, RefreshCw, Sun, Trash2, Users, Wallet, WalletCards } from 'lucide-react'
+import { ArrowRight, Boxes, CalendarDays, CircleGauge, MessageCircle, Moon, Plus, Printer, ReceiptText, RefreshCw, Sun, Trash2, Users, Wallet, WalletCards } from 'lucide-react'
 import PaymentFileActions from './PaymentFileActions'
 import AdminSupportChat from './AdminSupportChat'
 import {
@@ -241,86 +241,6 @@ type InvoiceLineDraft = {
   unit: string
 }
 
-type AiAgentSettings = {
-  enabled: boolean
-  model: string
-  endpoint: string
-  systemPrompt: string
-  temperature: number
-  telegramEnabled: boolean
-  telegramAdminBindings: Record<string, string>
-}
-
-type AiAgentSecretName = 'providerApiKey' | 'telegramBotToken' | 'telegramWebhookSecret'
-type AiAgentSecretsConfigured = Record<AiAgentSecretName, boolean>
-const secretNamesForAdmin: { name: AiAgentSecretName; label: string }[] = [
-  { name: 'providerApiKey', label: 'API key provider' },
-  { name: 'telegramBotToken', label: 'token bot Telegram' },
-  { name: 'telegramWebhookSecret', label: 'secret webhook Telegram' },
-]
-
-const defaultAiAgentSettings: AiAgentSettings = {
-  enabled: false,
-  model: 'gpt-4o-mini',
-  endpoint: 'https://api.openai.com/v1/chat/completions',
-  systemPrompt: 'Kamu adalah asisten layanan pelanggan NEW RAJAWALI MOTOR. Jawab dalam Bahasa Indonesia dengan ramah dan singkat. Bantu pertanyaan umum tentang servis, booking, pembayaran, dan penggunaan aplikasi. Jangan mengarang harga, jam operasional, ketersediaan slot, status kendaraan, atau data transaksi; arahkan pelanggan menghubungi admin melalui WhatsApp untuk informasi spesifik. Jangan meminta kata sandi, OTP, nomor kartu, atau data sensitif. Kamu tidak memiliki akses atau izin untuk mengubah data booking, pembayaran, atau operasional.',
-  temperature: 0.3,
-  telegramEnabled: false,
-  telegramAdminBindings: {},
-}
-
-const emptyAiAgentSecrets: AiAgentSecretsConfigured = {
-  providerApiKey: false,
-  telegramBotToken: false,
-  telegramWebhookSecret: false,
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function parseAiAgentConfig(value: unknown): {
-  settings: AiAgentSettings
-  secretsConfigured: AiAgentSecretsConfigured
-} {
-  if (!isRecord(value) || !isRecord(value.settings) || !isRecord(value.secretsConfigured)) {
-    throw new Error('Respons pengaturan AI agent tidak valid.')
-  }
-  const { settings, secretsConfigured } = value
-  const configured: AiAgentSecretsConfigured = {
-    providerApiKey: secretsConfigured.providerApiKey === true,
-    telegramBotToken: secretsConfigured.telegramBotToken === true,
-    telegramWebhookSecret: secretsConfigured.telegramWebhookSecret === true,
-  }
-  if (
-    typeof settings.enabled !== 'boolean' ||
-    typeof settings.model !== 'string' ||
-    typeof settings.endpoint !== 'string' ||
-    typeof settings.systemPrompt !== 'string' ||
-    typeof settings.temperature !== 'number' ||
-    typeof settings.telegramEnabled !== 'boolean' ||
-    !isRecord(settings.telegramAdminBindings)
-  ) throw new Error('Nilai pengaturan AI agent tidak valid.')
-
-  const bindings: Record<string, string> = {}
-  for (const [telegramId, userId] of Object.entries(settings.telegramAdminBindings)) {
-    if (typeof userId !== 'string') throw new Error('Pemetaan Telegram admin tidak valid.')
-    bindings[telegramId] = userId
-  }
-  return {
-    settings: {
-      enabled: settings.enabled,
-      model: settings.model,
-      endpoint: settings.endpoint,
-      systemPrompt: settings.systemPrompt,
-      temperature: settings.temperature,
-      telegramEnabled: settings.telegramEnabled,
-      telegramAdminBindings: bindings,
-    },
-    secretsConfigured: configured,
-  }
-}
-
 const newInvoiceLine = (): InvoiceLineDraft => ({
   item_type: 'service',
   description: '',
@@ -383,8 +303,6 @@ const dmPreviewCategoryMap: Record<string, string> = {
   support_messages: 'support_chat',
   support_conversations: 'support_chat',
   support_chat: 'support_chat',
-  telegram_ops_commands: 'telegram_ops',
-  telegram_ops: 'telegram_ops',
   history_archive_batches: 'archives',
   history_archive_entries: 'archives',
   archives: 'archives',
@@ -633,6 +551,13 @@ function AdminApp() {
       filePickerReleaseTimer.current = null
     }, 2500)
   }, [])
+  const cancelAdminFilePickerGuard = useCallback(() => {
+    if (filePickerReleaseTimer.current !== null) {
+      window.clearTimeout(filePickerReleaseTimer.current)
+      filePickerReleaseTimer.current = null
+    }
+    filePickerActive.current = false
+  }, [])
   const [session, setSession] = useState<Session | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [checkedAccessToken, setCheckedAccessToken] = useState<string | null>(null)
@@ -648,25 +573,7 @@ function AdminApp() {
   const [adminProfileNotice, setAdminProfileNotice] = useState('')
   const [loginBusy, setLoginBusy] = useState(false)
   const [adminError, setAdminError] = useState('')
-  const [aiAgentSettings, setAiAgentSettings] = useState<AiAgentSettings>(defaultAiAgentSettings)
-  const [aiAgentBindingsDraft, setAiAgentBindingsDraft] = useState('{}')
-  const [aiAgentSecrets, setAiAgentSecrets] = useState<Record<AiAgentSecretName, string>>({
-    providerApiKey: '',
-    telegramBotToken: '',
-    telegramWebhookSecret: '',
-  })
-  const [aiAgentSecretsConfigured, setAiAgentSecretsConfigured] = useState(emptyAiAgentSecrets)
-  const [aiAgentClearSecrets, setAiAgentClearSecrets] = useState<AiAgentSecretName[]>([])
-  const [aiAgentBusy, setAiAgentBusy] = useState(false)
-  const [aiAgentTestBusy, setAiAgentTestBusy] = useState(false)
-  const [aiAgentWebhookBusy, setAiAgentWebhookBusy] = useState(false)
-  const [aiAgentNotice, setAiAgentNotice] = useState('')
-  const [aiAgentError, setAiAgentError] = useState('')
   const [staffDirectory, setStaffDirectory] = useState<StaffMember[]>([])
-  const [staffEmail, setStaffEmail] = useState('')
-  const [staffRoleToAssign, setStaffRoleToAssign] = useState('admin')
-  const [staffBusy, setStaffBusy] = useState(false)
-  const [staffNotice, setStaffNotice] = useState('')
   const [staffError, setStaffError] = useState('')
   const [paymentSettings, setPaymentSettings] = useState<PaymentSettings>(emptyPaymentSettings)
   const [paymentSettingsBusy, setPaymentSettingsBusy] = useState(false)
@@ -752,7 +659,6 @@ function AdminApp() {
       'admin-billing-proposals',
       'admin-support-chat',
       'admin-staff',
-      'ai-agent-settings',
     ]
     const onScroll = () => {
       if (filePickerActive.current) return
@@ -861,15 +767,25 @@ function AdminApp() {
         releaseAdminFilePicker()
       }
     }
+    const handlePopState = () => {
+      if (filePickerActive.current) {
+        window.history.pushState(window.history.state, '', window.location.href)
+        cancelAdminFilePickerGuard()
+      }
+    }
     window.addEventListener('focus', handleWindowFocus)
-    document.addEventListener('visibilitychange', handleVisibility)
+    window.addEventListener('visibilitychange', handleVisibility)
+    window.addEventListener('popstate', handlePopState)
+    window.addEventListener('hashchange', handlePopState)
     return () => {
       window.removeEventListener('focus', handleWindowFocus)
       document.removeEventListener('visibilitychange', handleVisibility)
+      window.removeEventListener('popstate', handlePopState)
+      window.removeEventListener('hashchange', handlePopState)
       if (filePickerReleaseTimer.current !== null) window.clearTimeout(filePickerReleaseTimer.current)
       filePickerActive.current = false
     }
-  }, [releaseAdminFilePicker])
+  }, [releaseAdminFilePicker, cancelAdminFilePickerGuard])
 
   useEffect(() => {
     saveLanguagePreference('rajawalimotor-admin-language', language)
@@ -1189,33 +1105,6 @@ function AdminApp() {
   }, [realtimeUserId, staffRole])
 
   useEffect(() => {
-    let active = true
-    if (staffRole !== 'super_admin') return
-
-    void supabase.functions.invoke('ai-agent-config', { body: { action: 'get' } })
-      .then(({ data, error }) => {
-        if (!active) return
-        if (error) {
-          setAiAgentError(error.message)
-          return
-        }
-        try {
-          const response = parseAiAgentConfig(data)
-          setAiAgentSettings(response.settings)
-          setAiAgentBindingsDraft(JSON.stringify(response.settings.telegramAdminBindings, null, 2))
-          setAiAgentSecretsConfigured(response.secretsConfigured)
-        } catch (parseError) {
-          setAiAgentError(parseError instanceof Error ? parseError.message : 'Pengaturan AI agent tidak valid.')
-        }
-      })
-      .catch((error: unknown) => {
-        if (active) setAiAgentError(error instanceof Error ? error.message : 'Pengaturan AI agent gagal dimuat.')
-      })
-
-    return () => { active = false }
-  }, [staffRole])
-
-  useEffect(() => {
     if (!session || !isFinanceStaffRole(staffRole)) return
 
     let active = true
@@ -1466,104 +1355,6 @@ function AdminApp() {
       setAdminError(error instanceof Error ? error.message : 'Avatar staf gagal dihapus.')
     } finally {
       setAdminProfileBusy(false)
-    }
-  }
-
-  const inviteStaff = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (staffRole !== 'super_admin') return
-    setStaffBusy(true)
-    setStaffError('')
-    setStaffNotice('')
-    try {
-      const { data, error } = await supabase.functions.invoke('staff-management', {
-        body: { action: 'invite', email: staffEmail.trim(), role: staffRoleToAssign },
-      })
-      if (error) throw error
-      setStaffNotice(`Undangan dikirim ke ${data.email}. Staf akan mengatur password lewat email undangan.`)
-      setStaffEmail('')
-      const { data: directory, error: directoryError } = await supabase.functions.invoke(
-        'staff-management',
-        { body: { action: 'list' } },
-      )
-      if (directoryError) throw directoryError
-      setStaffDirectory(Array.isArray(directory?.staff) ? directory.staff as StaffMember[] : [])
-    } catch (error) {
-      setStaffError(error instanceof Error ? error.message : 'Undangan staf tidak dapat dikirim.')
-    } finally {
-      setStaffBusy(false)
-    }
-  }
-
-  const saveAiAgentSettings = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (staffRole !== 'super_admin' || aiAgentBusy) return
-    setAiAgentBusy(true)
-    setAiAgentError('')
-    setAiAgentNotice('')
-    try {
-      const bindings: unknown = JSON.parse(aiAgentBindingsDraft)
-      if (!isRecord(bindings)) throw new Error('Pemetaan Telegram harus berupa objek JSON.')
-      const { data, error } = await supabase.functions.invoke('ai-agent-config', {
-        body: {
-          action: 'save',
-          settings: { ...aiAgentSettings, telegramAdminBindings: bindings },
-          secrets: aiAgentSecrets,
-          clearSecrets: aiAgentClearSecrets,
-        },
-      })
-      if (error) throw new Error(isRecord(data) && typeof data.error === 'string' ? data.error : error.message)
-      const response = parseAiAgentConfig(data)
-      setAiAgentSettings(response.settings)
-      setAiAgentBindingsDraft(JSON.stringify(response.settings.telegramAdminBindings, null, 2))
-      setAiAgentSecretsConfigured(response.secretsConfigured)
-      setAiAgentSecrets({ providerApiKey: '', telegramBotToken: '', telegramWebhookSecret: '' })
-      setAiAgentClearSecrets([])
-      setAiAgentNotice('Pengaturan AI agent berhasil disimpan. Nilai rahasia hanya disimpan di server dan tidak ditampilkan kembali.')
-    } catch (error) {
-      setAiAgentError(error instanceof Error ? error.message : 'Pengaturan AI agent gagal disimpan.')
-    } finally {
-      setAiAgentBusy(false)
-    }
-  }
-
-  const testAiProvider = async () => {
-    if (staffRole !== 'super_admin' || aiAgentTestBusy) return
-    setAiAgentTestBusy(true)
-    setAiAgentError('')
-    setAiAgentNotice('')
-    try {
-      const { data, error } = await supabase.functions.invoke('ai-agent-config', {
-        body: { action: 'test-provider' },
-      })
-      if (error) throw new Error(isRecord(data) && typeof data.error === 'string' ? data.error : error.message)
-      if (!isRecord(data) || data.ok !== true) throw new Error('Provider tidak mengonfirmasi koneksi.')
-      setAiAgentNotice(`Koneksi provider berhasil diuji dengan model ${aiAgentSettings.model}.`)
-    } catch (error) {
-      setAiAgentError(error instanceof Error ? error.message : 'Koneksi provider gagal diuji.')
-    } finally {
-      setAiAgentTestBusy(false)
-    }
-  }
-
-  const configureTelegramWebhook = async () => {
-    if (staffRole !== 'super_admin' || aiAgentWebhookBusy) return
-    setAiAgentWebhookBusy(true)
-    setAiAgentError('')
-    setAiAgentNotice('')
-    try {
-      const { data, error } = await supabase.functions.invoke('ai-agent-config', {
-        body: { action: 'set-webhook' },
-      })
-      if (error) throw new Error(isRecord(data) && typeof data.error === 'string' ? data.error : error.message)
-      if (!isRecord(data) || data.ok !== true || typeof data.webhookUrl !== 'string') {
-        throw new Error('Webhook Telegram tidak berhasil dikonfigurasi.')
-      }
-      setAiAgentNotice(`Webhook Telegram aktif di ${data.webhookUrl}.`)
-    } catch (error) {
-      setAiAgentError(error instanceof Error ? error.message : 'Webhook Telegram gagal dikonfigurasi.')
-    } finally {
-      setAiAgentWebhookBusy(false)
     }
   }
 
@@ -2631,7 +2422,7 @@ function AdminApp() {
     }
   }
 
-  const dmCategoryList = ['bookings', 'invoices', 'payments', 'payment_proofs', 'billing_proposals', 'expenses', 'inventory_movements', 'support_chat', 'telegram_ops', 'archives']
+  const dmCategoryList = ['bookings', 'invoices', 'payments', 'payment_proofs', 'billing_proposals', 'expenses', 'inventory_movements', 'support_chat', 'archives']
 
   const previewDataManagement = async () => {
     setDmBusy(true)
@@ -3104,11 +2895,6 @@ function AdminApp() {
             {staffRole === 'super_admin' && (
               <button className={activeAdminSection === 'admin-staff' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('admin-staff'); document.getElementById('admin-staff')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}><Users size={18} /> {t('Staf')}</button>
             )}
-            {staffRole === 'super_admin' && (
-              <button className={activeAdminSection === 'ai-agent-settings' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('ai-agent-settings'); document.getElementById('ai-agent-settings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
-                <Bot size={18} /> AI Agent
-              </button>
-            )}
             {(staffRole === 'super_admin' || staffRole === 'owner') && (
               <button className={activeAdminSection === 'admin-data-management' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('admin-data-management'); document.getElementById('admin-data-management')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
                 <Trash2 size={18} /> Data Management
@@ -3148,6 +2934,7 @@ function AdminApp() {
                 </button>
               </form>
               <a className="text-button" href="/">Kembali ke website pelanggan</a>
+              <p className="payment-method-note"><a href="/privacy.html">Privacy Policy</a> · <a href="/privacy.html#penghapusan-akun">Penghapusan Akun</a></p>
             </div>
           </section>
         ) : !staffRole ? (
@@ -3469,204 +3256,11 @@ function AdminApp() {
             )}
 
             {staffRole === 'super_admin' && (
-              <section
-                id="ai-agent-settings"
-                className="admin-table-card ai-agent-settings"
-                onMouseLeave={() => setAiAgentError('')}
-                onBlur={(event) => {
-                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setAiAgentError('')
-                }}
-              >
-                <div className="admin-table-heading">
-                  <h2><Bot size={18} /> AI agent dan Telegram</h2>
-                  <span>Khusus super admin</span>
-                </div>
-                <form className="admin-invoice-form" onSubmit={(event) => { void saveAiAgentSettings(event) }}>
-                  <p className="payment-method-note">
-                    Konfigurasi tersimpan di Supabase Vault. Secret yang pernah dibagikan harus dirotasi; masukkan token baru di sini. Nilai yang tersimpan tidak pernah dikirim kembali ke aplikasi.
-                  </p>
-                  <div className="ai-agent-settings-grid">
-                    <label className="ai-agent-checkbox">
-                      <input
-                        type="checkbox"
-                        checked={aiAgentSettings.enabled}
-                        onChange={(event) => setAiAgentSettings((current) => ({ ...current, enabled: event.target.checked }))}
-                      />
-                      Aktifkan AI untuk chat customer dan perencana Telegram
-                    </label>
-                    <label>Model AI
-                      <input
-                        value={aiAgentSettings.model}
-                        onChange={(event) => setAiAgentSettings((current) => ({ ...current, model: event.target.value }))}
-                        maxLength={120}
-                        required
-                      />
-                    </label>
-                    <label>Endpoint OpenAI-compatible (HTTPS)
-                      <input
-                        type="url"
-                        value={aiAgentSettings.endpoint}
-                        onChange={(event) => setAiAgentSettings((current) => ({ ...current, endpoint: event.target.value }))}
-                        maxLength={2_000}
-                        required
-                      />
-                    </label>
-                    <label>Suhu jawaban customer (0–1)
-                      <input
-                        type="number"
-                        min="0"
-                        max="1"
-                        step="0.1"
-                        value={aiAgentSettings.temperature}
-                        onChange={(event) => setAiAgentSettings((current) => ({ ...current, temperature: Number(event.target.value) }))}
-                        required
-                      />
-                    </label>
-                    <label className="ai-agent-full-width">Instruksi customer service
-                      <textarea
-                        value={aiAgentSettings.systemPrompt}
-                        onChange={(event) => setAiAgentSettings((current) => ({ ...current, systemPrompt: event.target.value }))}
-                        minLength={1}
-                        maxLength={8_000}
-                        rows={5}
-                        required
-                      />
-                    </label>
-                    <label className="ai-agent-full-width">API key provider
-                      <input
-                        type="password"
-                        autoComplete="new-password"
-                        value={aiAgentSecrets.providerApiKey}
-                        onChange={(event) => {
-                          setAiAgentSecrets((current) => ({ ...current, providerApiKey: event.target.value }))
-                          setAiAgentClearSecrets((current) => current.filter((name) => name !== 'providerApiKey'))
-                        }}
-                        maxLength={8_192}
-                        placeholder={aiAgentSecretsConfigured.providerApiKey ? 'Sudah tersimpan — isi hanya untuk mengganti' : 'Belum dikonfigurasi'}
-                      />
-                      <small>{aiAgentSecretsConfigured.providerApiKey ? 'API key tersimpan; nilainya tidak ditampilkan.' : 'API key belum tersimpan.'}</small>
-                    </label>
-                    <label className="ai-agent-checkbox">
-                      <input
-                        type="checkbox"
-                        checked={aiAgentSettings.telegramEnabled}
-                        onChange={(event) => setAiAgentSettings((current) => ({ ...current, telegramEnabled: event.target.checked }))}
-                      />
-                      Aktifkan bot Telegram
-                    </label>
-                    <label>Token bot Telegram
-                      <input
-                        type="password"
-                        autoComplete="new-password"
-                        value={aiAgentSecrets.telegramBotToken}
-                        onChange={(event) => {
-                          setAiAgentSecrets((current) => ({ ...current, telegramBotToken: event.target.value }))
-                          setAiAgentClearSecrets((current) => current.filter((name) => name !== 'telegramBotToken'))
-                        }}
-                        maxLength={8_192}
-                        placeholder={aiAgentSecretsConfigured.telegramBotToken ? 'Sudah tersimpan — isi hanya untuk mengganti' : 'Belum dikonfigurasi'}
-                      />
-                      <small>{aiAgentSecretsConfigured.telegramBotToken ? 'Token tersimpan; nilainya tidak ditampilkan.' : 'Token bot belum tersimpan.'}</small>
-                    </label>
-                    <label>Secret webhook Telegram
-                      <input
-                        type="password"
-                        autoComplete="new-password"
-                        value={aiAgentSecrets.telegramWebhookSecret}
-                        onChange={(event) => {
-                          setAiAgentSecrets((current) => ({ ...current, telegramWebhookSecret: event.target.value }))
-                          setAiAgentClearSecrets((current) => current.filter((name) => name !== 'telegramWebhookSecret'))
-                        }}
-                        maxLength={256}
-                        placeholder={aiAgentSecretsConfigured.telegramWebhookSecret ? 'Sudah tersimpan — isi hanya untuk mengganti' : 'Gunakan huruf, angka, _ atau -'}
-                      />
-                      <small>{aiAgentSecretsConfigured.telegramWebhookSecret ? 'Secret tersimpan; nilainya tidak ditampilkan.' : 'Secret webhook belum tersimpan.'}</small>
-                    </label>
-                    <label className="ai-agent-full-width">Pemetaan Telegram ID ke UUID staf
-                      <textarea
-                        value={aiAgentBindingsDraft}
-                        onChange={(event) => setAiAgentBindingsDraft(event.target.value)}
-                        rows={4}
-                        spellCheck={false}
-                        placeholder={'{"123456789":"uuid-akun-staf"}'}
-                        required
-                      />
-                      <small>Gunakan JSON object. Setiap UUID harus milik akun dengan role staf aktif.</small>
-                    </label>
-                  </div>
-                  <fieldset className="ai-agent-clear-secrets">
-                    <legend>Hapus secret tersimpan</legend>
-                    {secretNamesForAdmin.map(({ name, label }) => (
-                      <label key={name}>
-                        <input
-                          type="checkbox"
-                          checked={aiAgentClearSecrets.includes(name)}
-                          disabled={!aiAgentSecretsConfigured[name]}
-                          onChange={(event) => setAiAgentClearSecrets((current) =>
-                            event.target.checked
-                              ? [...new Set([...current, name])]
-                              : current.filter((item) => item !== name),
-                          )}
-                        />
-                        Hapus {label}
-                      </label>
-                    ))}
-                  </fieldset>
-                  {aiAgentError && (
-                    <p className="daily-report-error" role="alert">
-                      {aiAgentError}
-                      <button type="button" className="text-button" onClick={() => setAiAgentError('')}>Tutup peringatan</button>
-                    </p>
-                  )}
-                  {aiAgentNotice && <p className="ai-agent-notice" role="status">{aiAgentNotice}</p>}
-                  <div className="ai-agent-actions">
-                    <button className="primary-button" type="submit" disabled={aiAgentBusy}>
-                      {aiAgentBusy ? 'Menyimpan...' : 'Simpan pengaturan AI'}
-                    </button>
-                    <button className="secondary-button" type="button" onClick={() => { void testAiProvider() }} disabled={aiAgentTestBusy || !aiAgentSettings.enabled || !aiAgentSecretsConfigured.providerApiKey}>
-                      {aiAgentTestBusy ? 'Menguji provider...' : 'Uji koneksi AI'}
-                    </button>
-                    <button className="secondary-button" type="button" onClick={() => { void configureTelegramWebhook() }} disabled={aiAgentWebhookBusy || !aiAgentSettings.telegramEnabled || !aiAgentSecretsConfigured.telegramBotToken || !aiAgentSecretsConfigured.telegramWebhookSecret}>
-                      {aiAgentWebhookBusy ? 'Mengatur webhook...' : 'Hubungkan webhook Telegram'}
-                    </button>
-                  </div>
-                  <p className="payment-method-note">Tindakan operasional melalui Telegram tetap memerlukan persetujuan tombol dan validasi role staf.</p>
-                </form>
-              </section>
-            )}
-
-            {staffRole === 'super_admin' && (
               <section className="admin-table-card" id="admin-staff">
                 <div className="admin-table-heading"><h2>Kelola akun staf</h2><span>Khusus super admin</span></div>
-                <form className="admin-invoice-form" onSubmit={(event) => { void inviteStaff(event) }}>
-                  <div className="admin-invoice-amounts">
-                    <label>Email staf
-                      <input
-                        type="email"
-                        autoComplete="email"
-                        value={staffEmail}
-                        onChange={(event) => setStaffEmail(event.target.value)}
-                        maxLength={254}
-                        required
-                        placeholder="nama@contoh.com"
-                      />
-                    </label>
-                    <label>Role
-                      <select value={staffRoleToAssign} onChange={(event) => setStaffRoleToAssign(event.target.value)}>
-                        <option value="admin">Admin</option>
-                        <option value="manager">Manager</option>
-                        <option value="cashier">Kasir</option>
-                        <option value="mechanic">Mekanik</option>
-                      </select>
-                    </label>
-                  </div>
-                  <p className="payment-method-note">Undangan dikirim melalui Supabase Auth. Password dibuat oleh staf melalui email, tidak disimpan di kode atau dashboard.</p>
-                  {staffError && <p className="admin-error" role="alert">{staffError}</p>}
-                  {staffNotice && <p className="account-notice" role="status">{staffNotice}</p>}
-                  <button className="primary-button" type="submit" disabled={staffBusy || !staffEmail.trim()}>
-                    {staffBusy ? 'Mengirim undangan...' : 'Undang staf'} <ArrowRight size={17} />
-                  </button>
-                </form>
+                <p className="payment-method-note">Penambahan staf dilakukan manual oleh pemilik melalui Supabase Auth / SQL (insert ke staff_roles). Halaman ini hanya menampilkan direktori staf.</p>
+                <p className="payment-method-note">Permintaan penghapusan akun pelanggan diproses melalui tombol “Hapus akun” di akun pelanggan atau WhatsApp CS; lihat <a href="/privacy.html#penghapusan-akun">Privacy Policy — Penghapusan Akun</a>.</p>
+                {staffError && <p className="admin-error" role="alert">{staffError}</p>}
                 <div className="admin-table-wrap">
                   <table className="admin-table">
                     <thead><tr><th>Email</th><th>Role</th></tr></thead>

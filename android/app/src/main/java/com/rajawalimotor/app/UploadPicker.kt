@@ -1,6 +1,8 @@
 package com.rajawalimotor.app
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -23,7 +25,11 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class UploadSelections(context: Context) {
 
-    private val prefs = context.applicationContext.getSharedPreferences(
+    // Retained (application context only) so clear()/set() can release
+    // persistable URI permissions taken for picked files.
+    private val appContext: Context = context.applicationContext
+
+    private val prefs = appContext.getSharedPreferences(
         PREFS_NAME,
         Context.MODE_PRIVATE
     )
@@ -45,15 +51,48 @@ class UploadSelections(context: Context) {
         observed.getOrPut(key) { MutableStateFlow(_selections.value[key]) }
 
     fun set(key: String, uriString: String) {
-        prefs.edit().putString(key, uriString).apply()
+        // commit() (synchronous) instead of apply(): if the process is
+        // killed right after a pick, apply()'s queued disk write can be
+        // lost and the picked file silently disappears on restore.
+        val previous = _selections.value[key]
+        prefs.edit().putString(key, uriString).commit()
         _selections.value = _selections.value + (key to uriString)
         synchronized(observed) { observed[key]?.value = uriString }
+        if (previous != null && previous != uriString) {
+            releasePersistablePermission(previous)
+        }
     }
 
     fun clear(key: String) {
-        prefs.edit().remove(key).apply()
+        val previous = _selections.value[key] ?: prefs.getString(key, null)
+        prefs.edit().remove(key).commit()
         _selections.value = _selections.value - key
         synchronized(observed) { observed[key]?.value = null }
+        // Return the persistable grant so grants do not accumulate toward
+        // the system limit (~512 per app). Only SAF picker URIs can hold
+        // such a grant; for FileProvider camera URIs (also content://) the
+        // release attempt simply throws IllegalArgumentException, caught
+        // inside releasePersistablePermission as a harmless no-op.
+        previous?.let(::releasePersistablePermission)
+    }
+
+    private fun releasePersistablePermission(uriString: String) {
+        val uri = try {
+            Uri.parse(uriString)
+        } catch (_: Exception) {
+            return
+        }
+        if (uri.scheme != "content") return
+        try {
+            appContext.contentResolver.releasePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (error: SecurityException) {
+            Log.w("UploadPicker", "Could not release persistable permission for $uriString.", error)
+        } catch (error: IllegalArgumentException) {
+            Log.w("UploadPicker", "No persistable permission to release for $uriString.", error)
+        }
     }
 
     fun pendingKey(): String? = prefs.getString(PENDING_KEY, null)
@@ -61,7 +100,10 @@ class UploadSelections(context: Context) {
     fun setPendingKey(key: String?) {
         val editor = prefs.edit()
         if (key == null) editor.remove(PENDING_KEY) else editor.putString(PENDING_KEY, key)
-        editor.apply()
+        // commit(): the pending key must be on disk before the picker
+        // launches, otherwise a process death in between loses which
+        // upload slot the returning result belongs to.
+        editor.commit()
     }
 
     @Composable
@@ -81,13 +123,42 @@ class UploadSelections(context: Context) {
 class UploadPickerLauncherHolder {
     var launchAction: ((key: String, mimeTypes: Array<String>) -> Unit)? = null
 
+    // Single pending-key slot: only one picker launch may be in flight at
+    // a time. A second launch while one is pending is ignored instead of
+    // overwriting the pending key and misattributing the first result.
+    @Volatile
+    private var inFlightKey: String? = null
+
+    val isLaunchInFlight: Boolean
+        get() = inFlightKey != null
+
+    fun markLaunchFinished() {
+        inFlightKey = null
+    }
+
     fun launch(key: String, mimeTypes: Array<String>) {
         val action = launchAction
         if (action == null) {
             Log.e("UploadPicker", "No launch action installed; cannot open picker for key=$key.")
             return
         }
-        action(key, mimeTypes)
+        synchronized(this) {
+            val pending = inFlightKey
+            if (pending != null) {
+                Log.w(
+                    "UploadPicker",
+                    "Picker launch for key=$key ignored; a launch for key=$pending is already in flight."
+                )
+                return
+            }
+            inFlightKey = key
+        }
+        try {
+            action(key, mimeTypes)
+        } catch (error: Exception) {
+            synchronized(this) { inFlightKey = null }
+            throw error
+        }
     }
 }
 

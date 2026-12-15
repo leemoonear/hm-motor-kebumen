@@ -12,7 +12,9 @@ const json = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
-const assignableRoles = new Set(["admin", "manager", "cashier", "mechanic"]);
+// Staff onboarding is manual (owner creates the Auth user and inserts the
+// staff_roles row via SQL/Dashboard). This function only returns the staff
+// directory to a super_admin; the former `invite` action was removed.
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") {
@@ -45,7 +47,7 @@ Deno.serve(async (request) => {
   if (roleError) return json({ error: "Staff authorization could not be checked" }, 500);
   if (currentStaff?.role !== "super_admin") return json({ error: "Super admin access required" }, 403);
 
-  let body: { action?: unknown; email?: unknown; role?: unknown };
+  let body: { action?: unknown };
   try {
     const rawBody = await request.text();
     if (new TextEncoder().encode(rawBody).byteLength > 4_000) {
@@ -56,52 +58,23 @@ Deno.serve(async (request) => {
     return json({ error: "Invalid request body" }, 400);
   }
 
-  if (body.action === "list") {
-    const [{ data: staff, error: staffError }, { data: users, error: usersError }] = await Promise.all([
-      serviceClient.from("staff_roles").select("user_id, role").order("role"),
-      serviceClient.auth.admin.listUsers({ page: 1, perPage: 200 }),
-    ]);
-    if (staffError || usersError) {
-      console.error("Could not load staff directory", staffError?.code, usersError?.message);
-      return json({ error: "Staff directory could not be loaded" }, 500);
-    }
+  if (body.action !== "list") return json({ error: "Unsupported action" }, 400);
 
-    const emails = new Map((users.users ?? []).map((user) => [user.id, user.email ?? ""]));
-    return json({
-      staff: (staff ?? []).map((member) => ({
-        user_id: member.user_id,
-        role: member.role,
-        email: emails.get(member.user_id) ?? "",
-      })),
-    });
+  const [{ data: staff, error: staffError }, { data: users, error: usersError }] = await Promise.all([
+    serviceClient.from("staff_roles").select("user_id, role").order("role"),
+    serviceClient.auth.admin.listUsers({ page: 1, perPage: 200 }),
+  ]);
+  if (staffError || usersError) {
+    console.error("Could not load staff directory", staffError?.code, usersError?.message);
+    return json({ error: "Staff directory could not be loaded" }, 500);
   }
 
-  if (body.action !== "invite") return json({ error: "Unsupported action" }, 400);
-  if (
-    typeof body.email !== "string" ||
-    body.email.length > 254 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim()) ||
-    typeof body.role !== "string" ||
-    !assignableRoles.has(body.role)
-  ) {
-    return json({ error: "Enter a valid email and staff role" }, 400);
-  }
-
-  const email = body.email.trim().toLowerCase();
-  const { data: invited, error: inviteError } = await serviceClient.auth.admin.inviteUserByEmail(email);
-  if (inviteError) {
-    console.error("Staff invitation failed", inviteError.status, inviteError.code);
-    return json({ error: "Invitation could not be sent. Check whether the account already exists." }, 409);
-  }
-  if (!invited.user) return json({ error: "Invitation did not create an account" }, 502);
-
-  const { error: insertError } = await serviceClient
-    .from("staff_roles")
-    .insert({ user_id: invited.user.id, role: body.role });
-  if (insertError) {
-    console.error("Could not assign staff role after invitation", insertError.code);
-    return json({ error: "Invitation was sent, but the staff role could not be assigned. Ask a super admin to resolve it." }, 500);
-  }
-
-  return json({ invited: true, email, role: body.role }, 201);
+  const emails = new Map((users.users ?? []).map((user) => [user.id, user.email ?? ""]));
+  return json({
+    staff: (staff ?? []).map((member) => ({
+      user_id: member.user_id,
+      role: member.role,
+      email: emails.get(member.user_id) ?? "",
+    })),
+  });
 });

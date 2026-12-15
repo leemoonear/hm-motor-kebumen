@@ -418,6 +418,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .account-stat-row span svg { color: var(--mobile-accent); }
 .account-stat-row strong { font-size: 12px; }
 .account-signout { width: 100%; min-height: 42px; margin-top: 8px; display: inline-flex; justify-content: center; align-items: center; gap: 7px; border: 0; color: var(--mobile-accent); background: transparent; font-size: 10px; font-weight: 700; }
+.mobile-account-delete-zone { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--mobile-border); }
+.mobile-account-delete-zone > strong { color: #d92d20; font-size: 13px; }
+.mobile-account-delete-zone p { color: var(--mobile-muted); font-size: 11px; line-height: 1.6; }
+.mobile-account-delete-button { color: #d92d20; }
+.mobile-account-delete-actions { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.mobile-account-delete-confirm { background: #b42318; }
+.mobile-privacy-note { color: var(--mobile-muted); font-size: 11px; line-height: 1.6; margin-top: 12px; }
 .mobile-auth-card { margin-top: 11px; padding: 20px 16px; text-align: center; }
 .mobile-auth-card h2 { margin: 4px 0 6px; font: 800 19px Manrope,sans-serif; letter-spacing: -.5px; }
 .mobile-auth-card > p { margin: 0 0 18px; color: var(--mobile-muted); font-size: 10px; line-height: 1.6; }
@@ -1495,7 +1502,25 @@ img, svg, video { max-width: 100%; }
 .mobile-app .mobile-topbar .mobile-brand-mark::after,
 .mobile-app.theme-light .mobile-topbar .mobile-brand-mark::after { display: none; }
 .mobile-app .mobile-topbar .mobile-brand-mark img {
-  filter: drop-shadow(0 0 8px rgba(96,165,250,.55)) drop-shadow(0 0 22px rgba(22,119,255,.28));
+  filter: drop-shadow(0 0 6px rgba(96,165,250,.38)) drop-shadow(0 0 18px rgba(22,119,255,.18));
+}
+
+/* Ambient glow behind the topbar content (not over the logo): translucent
+   blue gradients clipped to the topbar's own rounded shape via the
+   ::before border-radius. No overflow:hidden added here — the wide
+   layout toggles overflow for its collapse animation and the glow must
+   not interfere with it. */
+.mobile-app .mobile-topbar { isolation: isolate; }
+.mobile-app .mobile-topbar::before {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(360px 110px at 16% 0%, rgba(22,119,255,.20), transparent 65%),
+    radial-gradient(300px 100px at 84% 20%, rgba(96,165,250,.12), transparent 70%),
+    linear-gradient(90deg, rgba(22,119,255,.10), transparent 35%, transparent 65%, rgba(22,119,255,.08));
 }
 @media screen and (min-width: 1000px) {
   .mobile-app .mobile-topbar { overflow: visible; }

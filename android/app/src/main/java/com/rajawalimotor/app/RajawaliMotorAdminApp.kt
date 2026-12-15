@@ -182,6 +182,7 @@ fun RajawaliMotorAdminApp() {
     var staffAvatarUrl by remember { mutableStateOf("") }
     var staffProfileBusy by remember { mutableStateOf(false) }
     var staffProfileNotice by remember { mutableStateOf("") }
+    var accountDeletionBusy by remember { mutableStateOf(false) }
     var dataLoading by remember { mutableStateOf(false) }
     var dataError by remember { mutableStateOf("") }
     var updatingBookingId by remember { mutableStateOf("") }
@@ -193,7 +194,6 @@ fun RajawaliMotorAdminApp() {
     var invoiceBusy by remember { mutableStateOf(false) }
     var proposalBusy by remember { mutableStateOf(false) }
     var paymentBusy by remember { mutableStateOf(false) }
-    var staffBusy by remember { mutableStateOf(false) }
     var paymentSettingsBusy by remember { mutableStateOf(false) }
     var expenseBusy by remember { mutableStateOf(false) }
     var inventoryBusy by remember { mutableStateOf(false) }
@@ -329,6 +329,7 @@ fun RajawaliMotorAdminApp() {
     }
 
     RajawaliMotorTheme(isDarkTheme, language) {
+        PushPermissionAndRegistrationEffect(signedIn = userId != null)
         Scaffold(
             containerColor = Page,
             contentWindowInsets = WindowInsets.navigationBars
@@ -453,7 +454,7 @@ fun RajawaliMotorAdminApp() {
                     invoiceBusy = invoiceBusy,
                     proposalBusy = proposalBusy,
                     paymentBusy = paymentBusy,
-                    staffBusy = staffBusy,
+                    accountDeletionBusy = accountDeletionBusy,
                     paymentSettingsBusy = paymentSettingsBusy,
                     expenseBusy = expenseBusy,
                     inventoryBusy = inventoryBusy,
@@ -718,21 +719,24 @@ fun RajawaliMotorAdminApp() {
                             throw error
                         }
                     },
-                    onInviteStaff = { staffEmail, staffRole ->
-                        staffBusy = true
+                    onDeleteAccount = {
+                        accountDeletionBusy = true
                         dataError = ""
                         try {
-                            AdminData.inviteStaff(staffEmail, staffRole)
-                            staffMembers = AdminData.staffDirectory()
+                            AccountDeletion.deleteCurrentAccount()
+                            SupabaseBackend.client.auth.signOut()
                             true
                         } catch (error: CancellationException) {
                             throw error
                         } catch (error: Exception) {
-                            Log.e("RajawaliMotorAdmin", "Could not invite staff member.", error)
-                            dataError = error.toCustomerError()
+                            Log.e("RajawaliMotorAdmin", "Could not delete staff account.", error)
+                            dataError = accountDeletionErrorMessage(
+                                error,
+                                paymentSettings.customerServiceWhatsapp
+                            )
                             false
                         } finally {
-                            staffBusy = false
+                            accountDeletionBusy = false
                         }
                     },
                     onCreateInvoice = { booking, description, items, received, dueDate, paymentMethod ->
@@ -1106,7 +1110,7 @@ private fun AdminDashboard(
     invoiceBusy: Boolean,
     proposalBusy: Boolean,
     paymentBusy: Boolean,
-    staffBusy: Boolean,
+    accountDeletionBusy: Boolean,
     paymentSettingsBusy: Boolean,
     expenseBusy: Boolean,
     inventoryBusy: Boolean,
@@ -1125,7 +1129,7 @@ private fun AdminDashboard(
     onOpenBillingProposalAttachment: suspend (BillingProposalAttachment) -> String,
     onCreateBillingProposal: suspend (BookingRecord, String, List<InvoiceDraftItem>, String, String, Uri?) -> Boolean,
     onIssueBillingProposalInvoice: suspend (BillingProposalRecord) -> Boolean,
-    onInviteStaff: suspend (String, String) -> Boolean,
+    onDeleteAccount: suspend () -> Boolean,
     onCreateInvoice: suspend (BookingRecord, String, List<InvoiceDraftItem>, Double, String, String) -> Boolean,
     onUpdateInvoice: suspend (String, String, List<InvoiceDraftItem>, String, String) -> Boolean,
     onCancelInvoice: suspend (String, String) -> Boolean,
@@ -1240,8 +1244,6 @@ private fun AdminDashboard(
     var supportMessageText by rememberSaveable { mutableStateOf("") }
     var supportChatLoading by remember { mutableStateOf(false) }
     var supportChatSending by remember { mutableStateOf(false) }
-    var supportAiBusy by remember { mutableStateOf(false) }
-    var supportAiNotice by remember { mutableStateOf("") }
     var supportChatError by remember { mutableStateOf("") }
     val tabs = buildList {
         add("operasional" to "Booking")
@@ -1253,7 +1255,6 @@ private fun AdminDashboard(
         add("inventaris" to "Stok")
         if (role == "super_admin") {
             add("staf" to "Staf")
-            add("ai-agent" to "AI Agent")
         }
     }
     val selectedTabPreferenceKey = remember(userId) { "admin_tab_$userId" }
@@ -1281,15 +1282,32 @@ private fun AdminDashboard(
         if (selectedTab != dataErrorTab) onClearDataError()
     }
     LaunchedEffect(selectedTabPreferenceKey, selectedTab) {
+        // commit(): tab restore must survive an immediate process kill.
         context.getSharedPreferences("rajawalimotor_preferences", Context.MODE_PRIVATE)
             .edit()
             .putString(selectedTabPreferenceKey, selectedTab)
-            .apply()
+            .commit()
     }
     LaunchedEffect(tabs.size) {
         if (tabs.isNotEmpty() && dashboardPager.currentPage >= tabs.size) {
             dashboardPager.scrollToPage(tabs.lastIndex)
         }
+    }
+    // Push deep link (tab-level): chat -> Chat, payment -> Keuangan,
+    // booking/status/info -> Booking (operasional).
+    val pushDestination by PushNavigation.destination.collectAsState()
+    LaunchedEffect(pushDestination, tabs) {
+        val destination = pushDestination ?: return@LaunchedEffect
+        val targetTab = when (normalizedPushRoute(destination.route)) {
+            "chat" -> "chat"
+            "payment" -> "keuangan"
+            else -> "operasional"
+        }
+        val page = tabs.indexOfFirst { it.first == targetTab }
+        if (page >= 0) {
+            dashboardPager.animateScrollToPage(page)
+        }
+        PushNavigation.clear()
     }
     BackHandler(enabled = selectedSupportConversationId != null || selectedTab != "operasional") {
         if (selectedSupportConversationId != null) {
@@ -1503,51 +1521,11 @@ private fun AdminDashboard(
                 loading = supportChatLoading,
                 sending = supportChatSending,
                 error = supportChatError,
-                aiBusy = supportAiBusy,
-                aiNotice = supportAiNotice,
                 onSelectConversation = {
                     selectedSupportConversationId = it
                     supportChatError = ""
-                    supportAiNotice = ""
                 },
                 onMessageTextChange = { supportMessageText = it.take(2000) },
-                onGenerateDraft = {
-                    val conversation = supportConversations.firstOrNull {
-                        it.id == selectedSupportConversationId
-                    }
-                    if (
-                        conversation != null &&
-                        supportMessages.lastOrNull()?.senderId == conversation.customerId &&
-                        !supportAiBusy
-                    ) {
-                        supportAiBusy = true
-                        supportAiNotice = ""
-                        scope.launch {
-                            try {
-                                val turns = supportMessages.takeLast(12).map { message ->
-                                    ChatTurn(
-                                        role = if (message.senderId == userId) "assistant" else "user",
-                                        content = message.body.take(1000)
-                                    )
-                                }
-                                val draft = CustomerData.askAi(turns)
-                                supportMessageText = draft.content.take(2000)
-                                supportAiNotice = if (draft.source == "ai") {
-                                    "Draf AI siap. Periksa dan edit sebelum mengirim."
-                                } else {
-                                    "Draf FAQ siap. Periksa dan edit sebelum mengirim."
-                                }
-                            } catch (failure: CancellationException) {
-                                throw failure
-                            } catch (failure: Exception) {
-                                Log.e("RajawaliMotorAdmin", "Could not generate an AI support draft.", failure)
-                                supportChatError = failure.toCustomerError()
-                            } finally {
-                                supportAiBusy = false
-                            }
-                        }
-                    }
-                },
                 onSendMessage = {
                     val conversation = supportConversations.firstOrNull {
                         it.id == selectedSupportConversationId
@@ -1559,7 +1537,6 @@ private fun AdminDashboard(
                             try {
                                 SupportChatData.sendMessage(conversation.id, userId, body)
                                 supportMessageText = ""
-                                supportAiNotice = ""
                                 supportMessages = SupportChatData.messages(conversation.id)
                                 supportConversations = SupportChatData.conversations()
                                 supportChatError = ""
@@ -1871,7 +1848,7 @@ private fun AdminDashboard(
                     contentPadding = PaddingValues(bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    item { AdminStaffManagementCard(staffMembers, staffBusy, onInviteStaff) }
+                    item { AdminStaffManagementCard(staffMembers) }
                     item {
                         AdminHistoryArchiveCard(
                             archivedCount = archivedHistory.size,
@@ -1913,17 +1890,6 @@ private fun AdminDashboard(
                     item { AdminDataManagementCard(role) }
                     item { AdminSignOutButton(onSignOut) }
                 }
-            }
-            "ai-agent" -> if (role != "super_admin") {
-                AccessMessage("Hanya super admin yang dapat membuka kontrol AI agent.")
-            } else {
-                AdminAiAgentPanel(
-                    webhookUrl = "${BuildConfig.SUPABASE_URL.trimEnd('/')}/functions/v1/telegram-ops",
-                    onOpenInbox = {
-                        val chatPage = tabs.indexOfFirst { it.first == "chat" }
-                        if (chatPage >= 0) scope.launch { dashboardPager.animateScrollToPage(chatPage) }
-                    }
-                )
             }
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -1996,6 +1962,8 @@ private fun AdminDashboard(
                 onLanguageChange = onLanguageChange,
                 onNameChange = onProfileChange,
                 onChooseAvatar = { uploadLauncher.launch("admin_avatar", arrayOf("image/jpeg", "image/png", "image/webp")) },
+                onDeleteAccount = { scope.launch { onDeleteAccount() } },
+                accountDeletionBusy = accountDeletionBusy,
                 onSave = onSaveProfile,
                 onToggleTheme = onToggleTheme,
                 darkTheme = darkTheme,
@@ -2156,15 +2124,25 @@ private fun AdminBillingProposalForm(
                     }
                 }
             }
-            OutlinedButton(
-                onClick = { uploadLauncher.launch("admin_proposal_attachment", arrayOf("*/*")) },
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    attachmentUri?.lastPathSegment?.substringAfterLast('/')?.takeIf(String::isNotBlank)
-                        ?: "Lampirkan gambar atau PDF (opsional)",
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { uploadLauncher.launch("admin_proposal_attachment", arrayOf("*/*")) },
+                    enabled = !busy,
                     modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        attachmentUri?.lastPathSegment?.substringAfterLast('/')?.takeIf(String::isNotBlank)
+                            ?: "Lampirkan gambar atau PDF (opsional)",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                CameraCaptureButton(
+                    selectionKey = "admin_proposal_attachment",
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f),
+                    onDenied = {
+                        uploadLauncher.launch("admin_proposal_attachment", arrayOf("*/*"))
+                    }
                 )
             }
             if (attachmentUri != null) {
@@ -2421,52 +2399,19 @@ private fun AdminBillingProposalCard(
 
 @Composable
 private fun AdminStaffManagementCard(
-    staffMembers: List<StaffMemberRecord>,
-    busy: Boolean,
-    onInvite: suspend (String, String) -> Boolean
+    staffMembers: List<StaffMemberRecord>
 ) {
-    val scope = rememberCoroutineScope()
-    var email by remember { mutableStateOf("") }
-    var role by remember { mutableStateOf("admin") }
     Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
         Column(
             Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("KELOLA AKUN STAF", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text("Undang staf melalui Supabase Auth. Staf akan membuat password dari email undangan.", color = Muted, fontSize = 12.sp)
-            RajawaliTextField(
-                value = email,
-                onValueChange = { email = it.take(254) },
-                label = { Text("Email staf") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                singleLine = true,
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth()
+            Text(
+                "Akun staf yang terdaftar ditampilkan di bawah ini. Pembuatan akun staf baru tidak tersedia di aplikasi; hubungi pemilik untuk pembuatan akun.",
+                color = Muted,
+                fontSize = 12.sp
             )
-            NativeDropdown(
-                label = "Role staf",
-                value = role,
-                options = listOf(
-                    "admin" to "Admin",
-                    "manager" to "Manager",
-                    "cashier" to "Kasir",
-                    "mechanic" to "Mekanik"
-                ),
-                onSelect = { role = it }
-            )
-            Button(
-                onClick = {
-                    scope.launch {
-                        if (onInvite(email.trim(), role)) email = ""
-                    }
-                },
-                enabled = !busy && email.contains("@"),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
-                else Text("Undang staf")
-            }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text("AKUN TERDAFTAR · ${staffMembers.size}", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             if (staffMembers.isEmpty()) {
@@ -2591,7 +2536,6 @@ private fun AdminDataManagementCard(role: String) {
         "expenses" to "Pengeluaran",
         "inventory_movements" to "Mutasi stok",
         "support_chat" to "Chat dukungan",
-        "telegram_ops" to "Operasional Telegram",
         "archives" to "Arsip"
     )
     var selected by remember { mutableStateOf<Set<String>>(setOf("bookings")) }
@@ -2903,12 +2847,22 @@ private fun AdminPaymentSettingsForm(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedButton(
-                onClick = { uploadLauncher.launch("qris_legacy", arrayOf("image/jpeg", "image/png", "image/webp")) },
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(if (busy) "Memproses gambar QRIS..." else "Pilih gambar QRIS (PNG/JPG/WebP, maks. 5 MB)")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { uploadLauncher.launch("qris_legacy", arrayOf("image/jpeg", "image/png", "image/webp")) },
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (busy) "Memproses gambar QRIS..." else "Pilih gambar QRIS (PNG/JPG/WebP, maks. 5 MB)")
+                }
+                CameraCaptureButton(
+                    selectionKey = "qris_legacy",
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f),
+                    onDenied = {
+                        uploadLauncher.launch("qris_legacy", arrayOf("image/jpeg", "image/png", "image/webp"))
+                    }
+                )
             }
             if (qrisImageUrl.startsWith("https://", ignoreCase = true)) {
                 AsyncImage(
@@ -3009,6 +2963,7 @@ private fun PaymentMethodEditSection(
     method: PaymentMethodRecord,
     busy: Boolean,
     onOpenImagePicker: () -> Unit,
+    onPrepareImageCapture: () -> Unit = {},
     onRemoveImage: () -> Unit,
     onSave: (PaymentMethodRecord) -> Unit,
     onCancel: () -> Unit
@@ -3082,6 +3037,13 @@ private fun PaymentMethodEditSection(
                 ) { Text("Hapus gambar") }
             }
         }
+        CameraCaptureButton(
+            selectionKey = "qris_method_${method.id}",
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+            onBeforeCapture = onPrepareImageCapture,
+            onDenied = onOpenImagePicker
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onCancel, enabled = !busy, modifier = Modifier.weight(1f)) {
                 Text("Batal")
@@ -3313,6 +3275,9 @@ private fun AdminPaymentMethodsCard() {
                                 imageTargetId = method.id
                                 uploadLauncher.launch("qris_method_${method.id}", arrayOf("image/jpeg", "image/png", "image/webp"))
                             },
+                            onPrepareImageCapture = {
+                                imageTargetId = method.id
+                            },
                             onRemoveImage = {
                                 scope.launch {
                                     busy = true
@@ -3383,6 +3348,9 @@ private fun AdminPaymentMethodsCard() {
                     onPickImage = {
                         imageTargetId = "add"
                         uploadLauncher.launch("qris_method_add", arrayOf("image/jpeg", "image/png", "image/webp"))
+                    },
+                    onPrepareImageCapture = {
+                        imageTargetId = "add"
                     },
                     onRemoveImage = {
                         val url = addImageUrl
@@ -3497,6 +3465,7 @@ private fun AdminPaymentMethodAddSection(
     busy: Boolean,
     imageUrl: String?,
     onPickImage: () -> Unit,
+    onPrepareImageCapture: () -> Unit = {},
     onRemoveImage: () -> Unit,
     onSave: (String, String, String, String, String, String) -> Unit
 ) {
@@ -3565,8 +3534,17 @@ private fun AdminPaymentMethodAddSection(
                 Text("Hapus gambar")
             }
         }
-        OutlinedButton(onClick = onPickImage, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-            Text("Pilih gambar (opsional)")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onPickImage, enabled = !busy, modifier = Modifier.weight(1f)) {
+                Text("Pilih gambar (opsional)")
+            }
+            CameraCaptureButton(
+                selectionKey = "qris_method_add",
+                enabled = !busy,
+                modifier = Modifier.weight(1f),
+                onBeforeCapture = onPrepareImageCapture,
+                onDenied = onPickImage
+            )
         }
         Button(
             onClick = {
@@ -3594,11 +3572,14 @@ private fun AdminProfileDialog(
     onLanguageChange: (AppLanguage) -> Unit,
     onNameChange: (String) -> Unit,
     onChooseAvatar: () -> Unit,
+    onDeleteAccount: () -> Unit = {},
+    accountDeletionBusy: Boolean = false,
     onSave: () -> Unit,
     onToggleTheme: () -> Unit,
     darkTheme: Boolean,
     onDismiss: () -> Unit
 ) {
+    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Profil & preferensi") },
@@ -3627,6 +3608,12 @@ private fun AdminProfileDialog(
                         Text(if (busy) "Memproses..." else "Ganti avatar")
                     }
                 }
+                CameraCaptureButton(
+                    selectionKey = "admin_avatar",
+                    enabled = !busy && profile != null,
+                    modifier = Modifier.fillMaxWidth(),
+                    onDenied = onChooseAvatar
+                )
                 RajawaliTextField(
                     value = profile?.fullName.orEmpty(),
                     onValueChange = { onNameChange(it.take(120)) },
@@ -3639,6 +3626,13 @@ private fun AdminProfileDialog(
                 AppLanguagePicker(language, onLanguageChange)
                 OutlinedButton(onClick = onToggleTheme, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                     Text(if (darkTheme) "Mode terang" else "Mode gelap")
+                }
+                OutlinedButton(
+                    onClick = { showDeleteConfirm = true },
+                    enabled = !busy && !accountDeletionBusy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Hapus akun", color = DangerTint)
                 }
                 if (notice.isNotBlank()) Text(notice, color = SuccessTint, fontSize = 12.sp)
             }
@@ -3653,319 +3647,16 @@ private fun AdminProfileDialog(
             TextButton(onClick = onDismiss, enabled = !busy) { Text("Tutup") }
         }
     )
-}
-
-@Composable
-private fun AdminAiAgentPanel(
-    webhookUrl: String,
-    onOpenInbox: () -> Unit
-) {
-    val scope = rememberCoroutineScope()
-    var settings by remember {
-        mutableStateOf(
-            AiAgentSettingsRecord(
-                enabled = false,
-                model = "gpt-4o-mini",
-                endpoint = "https://api.openai.com/v1/chat/completions",
-                systemPrompt = "Kamu adalah asisten layanan pelanggan NEW RAJAWALI MOTOR. Jawab dalam Bahasa Indonesia dengan ramah dan singkat. Bantu pertanyaan umum tentang servis, booking, pembayaran, dan penggunaan aplikasi. Jangan mengarang harga, jam operasional, ketersediaan slot, status kendaraan, atau data transaksi; arahkan pelanggan menghubungi admin melalui WhatsApp untuk informasi spesifik. Jangan meminta kata sandi, OTP, nomor kartu, atau data sensitif. Kamu tidak memiliki akses atau izin untuk mengubah data booking, pembayaran, atau operasional.",
-                temperature = 0.3,
-                telegramEnabled = false,
-                telegramAdminBindings = emptyMap(),
-                providerApiKeyConfigured = false,
-                telegramBotTokenConfigured = false,
-                telegramWebhookSecretConfigured = false
-            )
+    if (showDeleteConfirm) {
+        AccountDeletionConfirmDialog(
+            busy = accountDeletionBusy,
+            onDismiss = { showDeleteConfirm = false },
+            onConfirm = {
+                showDeleteConfirm = false
+                onDismiss()
+                onDeleteAccount()
+            }
         )
-    }
-    var bindingsDraft by remember { mutableStateOf("{}") }
-    var providerApiKey by remember { mutableStateOf("") }
-    var telegramBotToken by remember { mutableStateOf("") }
-    var telegramWebhookSecret by remember { mutableStateOf("") }
-    var clearSecrets by remember { mutableStateOf(setOf<String>()) }
-    var loading by remember { mutableStateOf(true) }
-    var loaded by remember { mutableStateOf(false) }
-    var loadAttempt by remember { mutableStateOf(0) }
-    var saving by remember { mutableStateOf(false) }
-    var testing by remember { mutableStateOf(false) }
-    var webhookBusy by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf("") }
-    var notice by remember { mutableStateOf("") }
-
-    LaunchedEffect(loadAttempt) {
-        loading = true
-        errorMessage = ""
-        try {
-            settings = AdminData.aiAgentSettings()
-            bindingsDraft = JSONObject(settings.telegramAdminBindings).toString(2)
-            loaded = true
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            Log.e("RajawaliMotorAdmin", "Could not load AI agent settings.", error)
-            errorMessage = error.toCustomerError()
-        } finally {
-            loading = false
-        }
-    }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                    Text("AI OPERASIONAL", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("Konfigurasi AI agent", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("Secret disimpan di Supabase Vault dan tidak pernah ditampilkan kembali. Token bot yang pernah dibagikan harus dirotasi sebelum digunakan.", color = Muted, fontSize = 12.sp)
-                    if (loading) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Text("Memuat konfigurasi...")
-                        }
-                    } else if (!loaded) {
-                        if (errorMessage.isNotBlank()) Text(errorMessage, color = DangerTint, fontSize = 12.sp)
-                        OutlinedButton(
-                            onClick = { loadAttempt += 1 },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Coba muat ulang konfigurasi")
-                        }
-                    } else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = settings.enabled,
-                                onCheckedChange = { settings = settings.copy(enabled = it) }
-                            )
-                            Text("Aktifkan AI customer service dan perencana Telegram", fontSize = 12.sp)
-                        }
-                        RajawaliTextField(
-                            value = settings.model,
-                            onValueChange = { settings = settings.copy(model = it.take(120)) },
-                            label = { Text("Model AI") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        RajawaliTextField(
-                            value = settings.endpoint,
-                            onValueChange = { settings = settings.copy(endpoint = it.take(2_000)) },
-                            label = { Text("Endpoint OpenAI-compatible (HTTPS)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        RajawaliTextField(
-                            value = settings.temperature.toString(),
-                            onValueChange = { value ->
-                                value.toDoubleOrNull()?.takeIf { it in 0.0..1.0 }?.let {
-                                    settings = settings.copy(temperature = it)
-                                }
-                            },
-                            label = { Text("Suhu jawaban customer (0–1)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        RajawaliTextField(
-                            value = settings.systemPrompt,
-                            onValueChange = { settings = settings.copy(systemPrompt = it.take(8_000)) },
-                            label = { Text("Instruksi customer service") },
-                            minLines = 4,
-                            maxLines = 8,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        RajawaliTextField(
-                            value = providerApiKey,
-                            onValueChange = { providerApiKey = it.take(8_192) },
-                            label = { Text("API key provider") },
-                            placeholder = { Text(if (settings.providerApiKeyConfigured) "Sudah tersimpan; kosongkan untuk mempertahankan" else "Belum dikonfigurasi") },
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text(if (settings.providerApiKeyConfigured) "API key tersimpan; nilainya tidak ditampilkan." else "API key belum tersimpan.", color = Muted, fontSize = 11.sp)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = settings.telegramEnabled,
-                                onCheckedChange = { settings = settings.copy(telegramEnabled = it) }
-                            )
-                            Text("Aktifkan bot Telegram", fontSize = 12.sp)
-                        }
-                        RajawaliTextField(
-                            value = telegramBotToken,
-                            onValueChange = { telegramBotToken = it.take(8_192) },
-                            label = { Text("Token bot Telegram") },
-                            placeholder = { Text(if (settings.telegramBotTokenConfigured) "Sudah tersimpan; kosongkan untuk mempertahankan" else "Belum dikonfigurasi") },
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        RajawaliTextField(
-                            value = telegramWebhookSecret,
-                            onValueChange = { telegramWebhookSecret = it.filter { char -> char.isLetterOrDigit() || char == '_' || char == '-' }.take(256) },
-                            label = { Text("Secret webhook Telegram") },
-                            placeholder = { Text(if (settings.telegramWebhookSecretConfigured) "Sudah tersimpan; kosongkan untuk mempertahankan" else "Huruf, angka, _ atau -") },
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text("Pemetaan Telegram ID ke UUID staf", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                        RajawaliTextField(
-                            value = bindingsDraft,
-                            onValueChange = { bindingsDraft = it.take(8_000) },
-                            label = { Text("Objek JSON") },
-                            placeholder = { Text("{\"123456789\":\"uuid-akun-staf\"}") },
-                            minLines = 3,
-                            maxLines = 6,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text("Hanya akun dengan role staf aktif yang dapat menggunakan bot.", color = Muted, fontSize = 11.sp)
-                        listOf(
-                            "providerApiKey" to ("API key provider" to settings.providerApiKeyConfigured),
-                            "telegramBotToken" to ("token bot Telegram" to settings.telegramBotTokenConfigured),
-                            "telegramWebhookSecret" to ("secret webhook" to settings.telegramWebhookSecretConfigured)
-                        ).forEach { (key, value) ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(
-                                    checked = key in clearSecrets,
-                                    enabled = value.second,
-                                    onCheckedChange = { checked ->
-                                        clearSecrets = if (checked) clearSecrets + key else clearSecrets - key
-                                    }
-                                )
-                                Text("Hapus ${value.first} tersimpan", fontSize = 11.sp, color = Muted)
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            Button(
-                                onClick = {
-                                    errorMessage = ""
-                                    notice = ""
-                                    val bindings = try {
-                                        val json = JSONObject(bindingsDraft)
-                                        json.keys().asSequence().associateWith { key -> json.getString(key) }
-                                    } catch (_: JSONException) {
-                                        errorMessage = "Pemetaan Telegram harus berupa JSON object yang valid."
-                                        return@Button
-                                    }
-                                    saving = true
-                                    scope.launch {
-                                        try {
-                                            settings = AdminData.saveAiAgentSettings(
-                                                settings.copy(telegramAdminBindings = bindings),
-                                                mapOf(
-                                                    "providerApiKey" to providerApiKey,
-                                                    "telegramBotToken" to telegramBotToken,
-                                                    "telegramWebhookSecret" to telegramWebhookSecret
-                                                ),
-                                                clearSecrets
-                                            )
-                                            bindingsDraft = JSONObject(settings.telegramAdminBindings).toString(2)
-                                            providerApiKey = ""
-                                            telegramBotToken = ""
-                                            telegramWebhookSecret = ""
-                                            clearSecrets = emptySet()
-                                            notice = "Konfigurasi AI agent berhasil disimpan."
-                                        } catch (error: CancellationException) {
-                                            throw error
-                                        } catch (error: Exception) {
-                                            Log.e("RajawaliMotorAdmin", "Could not save AI agent settings.", error)
-                                            errorMessage = error.toCustomerError()
-                                        } finally {
-                                            saving = false
-                                        }
-                                    }
-                                },
-                                enabled = !saving && !loading && loaded,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                if (saving) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
-                                else Text("Simpan")
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    testing = true
-                                    errorMessage = ""
-                                    notice = ""
-                                    scope.launch {
-                                        try {
-                                            AdminData.testAiProvider()
-                                            notice = "Koneksi provider AI berhasil."
-                                        } catch (error: CancellationException) {
-                                            throw error
-                                        } catch (error: Exception) {
-                                            Log.e("RajawaliMotorAdmin", "AI provider test failed.", error)
-                                            errorMessage = error.toCustomerError()
-                                        } finally {
-                                            testing = false
-                                        }
-                                    }
-                                },
-                                enabled = !testing && !saving && loaded && settings.enabled &&
-                                    settings.providerApiKeyConfigured && providerApiKey.isBlank(),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                if (testing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                                else Text("Uji AI")
-                            }
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                webhookBusy = true
-                                errorMessage = ""
-                                notice = ""
-                                scope.launch {
-                                    try {
-                                        val activeWebhook = AdminData.configureTelegramWebhook()
-                                        notice = "Webhook Telegram berhasil diaktifkan: $activeWebhook"
-                                    } catch (error: CancellationException) {
-                                        throw error
-                                    } catch (error: Exception) {
-                                        Log.e("RajawaliMotorAdmin", "Telegram webhook setup failed.", error)
-                                        errorMessage = error.toCustomerError()
-                                    } finally {
-                                        webhookBusy = false
-                                    }
-                                }
-                            },
-                            enabled = !webhookBusy && !saving && loaded && settings.telegramEnabled &&
-                                settings.telegramBotTokenConfigured && settings.telegramWebhookSecretConfigured &&
-                                telegramBotToken.isBlank() && telegramWebhookSecret.isBlank(),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            if (webhookBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            else Text("Hubungkan webhook Telegram")
-                        }
-                        if (errorMessage.isNotBlank()) Text(errorMessage, color = DangerTint, fontSize = 12.sp)
-                        if (notice.isNotBlank()) Text(notice, color = SuccessTint, fontSize = 12.sp)
-                    }
-                    Text("Webhook URL", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                    SelectionContainer {
-                        Text(webhookUrl, color = Muted, fontSize = 11.sp)
-                    }
-                }
-            }
-        }
-        item {
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("CUSTOMER SERVICE", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("Draf AI perlu ditinjau admin", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Di kotak masuk chat, AI dapat menyusun draf berdasarkan percakapan pelanggan. Draf hanya mengisi kolom balasan dan tidak dikirim otomatis; admin tetap memeriksa dan menekan Kirim.",
-                        color = Muted,
-                        fontSize = 12.sp
-                    )
-                    Button(onClick = onOpenInbox, modifier = Modifier.fillMaxWidth()) {
-                        Text("Buka kotak masuk chat")
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -4701,12 +4392,22 @@ private fun AdminPaymentForm(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedButton(
-                    onClick = { uploadLauncher.launch("admin_receipt", arrayOf("image/jpeg", "image/png", "application/pdf")) },
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(if (receiptUri == null) "Pilih bukti pembayaran (opsional)" else "Bukti pembayaran dipilih")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { uploadLauncher.launch("admin_receipt", arrayOf("image/jpeg", "image/png", "application/pdf")) },
+                        enabled = !busy,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (receiptUri == null) "Pilih bukti pembayaran (opsional)" else "Bukti pembayaran dipilih")
+                    }
+                    CameraCaptureButton(
+                        selectionKey = "admin_receipt",
+                        enabled = !busy,
+                        modifier = Modifier.weight(1f),
+                        onDenied = {
+                            uploadLauncher.launch("admin_receipt", arrayOf("image/jpeg", "image/png", "application/pdf"))
+                        }
+                    )
                 }
                 receiptUri?.let { uri ->
                     PickedFilePreview(uri = uri, onClear = { uploadSelections.clear("admin_receipt") })
@@ -4904,12 +4605,22 @@ private fun AdminExpenseForm(
                 listOf("paid" to "Sudah dibayar", "unpaid" to "Belum dibayar")
             ) { paymentStatus = it }
             RajawaliTextField(notes, { notes = it.take(500) }, label = { Text("Catatan (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedButton(
-                onClick = { uploadLauncher.launch("admin_expense_attachment", arrayOf("image/jpeg", "image/png", "application/pdf")) },
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(if (attachmentUri == null) "Pilih bukti pengeluaran (opsional)" else "Bukti pengeluaran dipilih")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { uploadLauncher.launch("admin_expense_attachment", arrayOf("image/jpeg", "image/png", "application/pdf")) },
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (attachmentUri == null) "Pilih bukti pengeluaran (opsional)" else "Bukti pengeluaran dipilih")
+                }
+                CameraCaptureButton(
+                    selectionKey = "admin_expense_attachment",
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f),
+                    onDenied = {
+                        uploadLauncher.launch("admin_expense_attachment", arrayOf("image/jpeg", "image/png", "application/pdf"))
+                    }
+                )
             }
             attachmentUri?.let { uri ->
                 PickedFilePreview(uri = uri, onClear = { uploadSelections.clear("admin_expense_attachment") })

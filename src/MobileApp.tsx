@@ -149,7 +149,7 @@ type BillingProposal = {
   invoice_id: string | null
   created_at: string
 }
-type ChatTurn = { role: 'user' | 'assistant'; content: string; source?: 'ai' | 'faq'; at?: number }
+type ChatTurn = { role: 'user' | 'assistant'; content: string; at?: number }
 
 const chatTimestamp = () => new Date().getTime()
 
@@ -397,6 +397,8 @@ function MobileApp() {
   const [accountBusy, setAccountBusy] = useState(false)
   const [accountError, setAccountError] = useState('')
   const [accountNotice, setAccountNotice] = useState('')
+  const [accountDeleteBusy, setAccountDeleteBusy] = useState(false)
+  const [confirmingAccountDelete, setConfirmingAccountDelete] = useState(false)
   const [bookings, setBookings] = useState<Booking[]>([])
   const [invoices, setInvoices] = useState<Invoice[]>([])
   const [invoiceItems, setInvoiceItems] = useState<InvoiceItem[]>([])
@@ -414,8 +416,6 @@ function MobileApp() {
   const [proposalError, setProposalError] = useState('')
   const [chatMessages, setChatMessages] = useState<ChatTurn[]>([])
   const [chatInput, setChatInput] = useState('')
-  const [chatBusy, setChatBusy] = useState(false)
-  const [chatNotice, setChatNotice] = useState('')
   const [chatMode, setChatMode] = useState<'assistant' | 'admin'>('assistant')
   const chatThreadRef = useRef<HTMLDivElement | null>(null)
   const [booking, setBooking] = useState<BookingForm>({ ...blankBooking, service: [] })
@@ -1070,54 +1070,21 @@ function MobileApp() {
   useEffect(() => {
     const thread = chatThreadRef.current
     if (thread) thread.scrollTop = thread.scrollHeight
-  }, [chatMessages, chatBusy, screen])
+  }, [chatMessages, screen])
 
-  const sendChat = async (content: string) => {
+  const sendChat = (content: string) => {
     const message = content.trim()
-    if (!message || chatBusy) return
+    if (!message) return
 
-    const nextMessages = [...chatMessages, { role: 'user' as const, content: message, at: chatTimestamp() }]
-    setChatMessages(nextMessages.slice(-24))
+    const nextMessages: ChatTurn[] = [...chatMessages, { role: 'user', content: message, at: chatTimestamp() }]
     setChatInput('')
-    setChatNotice('')
-    if (!session) {
-      const localReply: ChatTurn = { role: 'assistant', content: replyToFaq(message), source: 'faq', at: chatTimestamp() }
-      setChatMessages([
-        ...nextMessages,
-        localReply,
-      ].slice(-24))
-      return
-    }
-
-    setChatBusy(true)
-    try {
-      const { data, error } = await supabase.functions.invoke('ai-chat', {
-        body: { messages: nextMessages.slice(-12).map(({ role, content: messageContent }) => ({ role, content: messageContent })) },
-      })
-      if (error) throw error
-      if (typeof data?.reply !== 'string' || !data.reply.trim()) {
-        throw new Error('Asisten tidak memberikan jawaban. Coba lagi.')
-      }
-      const assistantReply: ChatTurn = {
-        role: 'assistant',
-        content: data.reply.trim(),
-        source: data.mode === 'faq' ? 'faq' : 'ai',
-        at: chatTimestamp(),
-      }
-      setChatMessages((current) => [...current, assistantReply].slice(-24))
-    } catch {
-      console.error('AI chatbot request failed; replying from the local FAQ.')
-      setChatNotice('Layanan AI tidak tersedia; jawaban tetap diberikan dari FAQ NEW RAJAWALI MOTOR.')
-      const localReply: ChatTurn = { role: 'assistant', content: replyToFaq(message), source: 'faq', at: chatTimestamp() }
-      setChatMessages((current) => [...current, localReply].slice(-24))
-    } finally {
-      setChatBusy(false)
-    }
+    const localReply: ChatTurn = { role: 'assistant', content: replyToFaq(message), at: chatTimestamp() }
+    setChatMessages([...nextMessages, localReply].slice(-24))
   }
 
   const submitChat = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    void sendChat(chatInput)
+    sendChat(chatInput)
   }
 
   const saveHomeScroll = () => {
@@ -1444,6 +1411,31 @@ function MobileApp() {
     else {
       setAccountNotice('')
       setScreen('home')
+    }
+  }
+
+  const requestAccountDeletion = async () => {
+    if (accountDeleteBusy) return
+    setAccountDeleteBusy(true)
+    setAccountError('')
+    setAccountNotice('')
+    try {
+      const { data, error } = await supabase.functions.invoke('account-deletion', {
+        body: { action: 'request' },
+      })
+      if (error) throw error
+      const status = (data as { status?: unknown } | null)?.status
+      await supabase.auth.signOut()
+      setConfirmingAccountDelete(false)
+      setAccountNotice(
+        status === 'completed'
+          ? t('Akun Anda telah dihapus secara permanen.')
+          : t('Permintaan penghapusan akun diterima. Profil Anda dianonimkan dan data transaksi yang wajib disimpan dipertahankan tanpa tautan akun. Proses selesai paling lambat 30 hari setelah verifikasi identitas.'),
+      )
+    } catch (error) {
+      setAccountError(error instanceof Error ? error.message : t('Penghapusan akun tidak dapat diproses. Coba lagi atau hubungi WhatsApp CS.'))
+    } finally {
+      setAccountDeleteBusy(false)
     }
   }
 
@@ -2122,6 +2114,23 @@ function MobileApp() {
                       <div className="account-stat-row"><span><CalendarDays size={17} /> {t('Booking tersimpan')}</span><strong>{bookings.length}</strong></div>
                       <button className="mobile-secondary-button full-width" onClick={() => changeScreen('history')}>{t('Lihat riwayat booking')} <ArrowRight size={16} /></button>
                       <button className="account-signout" onClick={() => { void signOut() }}><LogOut size={16} /> {t('Keluar dari akun')}</button>
+                      <div className="mobile-account-delete-zone">
+                        <strong>{t('Hapus akun')}</strong>
+                        <p>{t('Menghapus akun bersifat permanen. Profil, kendaraan tersimpan, dan foto profil dihapus atau dianonimkan menjadi “Pengguna Terhapus”; riwayat booking, invoice, dan pembayaran yang wajib disimpan tetap dipertahankan tanpa tautan akun.')}</p>
+                        <p><a href="/privacy.html">{t('Privacy Policy')}</a> · <a href="/privacy.html#penghapusan-akun">{t('Penghapusan Akun')}</a></p>
+                        {!confirmingAccountDelete ? (
+                          <button type="button" className="account-signout mobile-account-delete-button" onClick={() => setConfirmingAccountDelete(true)}>{t('Hapus akun')}</button>
+                        ) : (
+                          <div className="mobile-account-delete-actions">
+                            <p>{t('Tindakan ini tidak dapat dibatalkan. Lanjutkan menghapus akun Anda?')}</p>
+                            {accountError && <p className="mobile-error" role="alert">{accountError}</p>}
+                            <button type="button" className="mobile-primary-button full-width mobile-account-delete-confirm" disabled={accountDeleteBusy} onClick={() => { void requestAccountDeletion() }}>
+                              {accountDeleteBusy ? t('Memproses...') : t('Ya, hapus akun saya')}
+                            </button>
+                            <button type="button" className="text-button" disabled={accountDeleteBusy} onClick={() => setConfirmingAccountDelete(false)}>{t('Batal')}</button>
+                          </div>
+                        )}
+                      </div>
                       <div className="mobile-invoice-section">
                         <div className="mobile-section-heading"><div><span className="mobile-eyebrow">{t('PEMBAYARAN')}</span><h2>{t('Tagihan & invoice')}</h2></div><WalletCards size={19} /></div>
                         <p className="mobile-payment-note">{t('Setelah pembayaran diterima dan dicatat admin, invoice resmi akan tampil di sini.')}</p>
@@ -2294,6 +2303,7 @@ function MobileApp() {
                         {t(accountMode === 'signup' ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar')}
                       </button>
                       <div className="auth-security-note"><ShieldCheck size={15} /> {t('Data pelanggan terlindungi.')}</div>
+                      <p className="mobile-privacy-note">{t('Dengan masuk atau membuat akun, Anda menyetujui')} <a href="/privacy.html">{t('Privacy Policy')}</a> {t('kami, termasuk ketentuan')} <a href="/privacy.html#penghapusan-akun">{t('Penghapusan Akun')}</a>.</p>
                     </div>
                   )}
                   <div className="mobile-help-card"><MessageCircle size={18} /><div><strong>{t('Perlu bantuan?')}</strong><small>{t('Hubungi tim NEW RAJAWALI MOTOR via WhatsApp.')}</small></div><a href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer" aria-label="Chat WhatsApp"><ArrowRight size={16} /></a></div>
@@ -2306,11 +2316,11 @@ function MobileApp() {
                     <div><span className="mobile-eyebrow">{t('BANTUAN NEW RAJAWALI MOTOR')}</span><h1>{chatMode === 'admin' && session ? t('Chat admin') : t('Chat asisten')}</h1></div>
                     <span className="page-heading-icon"><MessageCircle size={20} /></span>
                   </div>
-                  {!session && <p className="mobile-chat-notice" role="status">{t('FAQ tersedia tanpa login. Masuk untuk fitur chat AI dan riwayat akun.')}</p>}
+                  {!session && <p className="mobile-chat-notice" role="status">{t('FAQ tersedia tanpa login. Masuk untuk chat admin dan riwayat akun.')}</p>}
                   {session && (
                     <div className="mobile-chat-mode" role="tablist" aria-label={t('Jenis chat')}>
                       <button type="button" role="tab" aria-selected={chatMode === 'assistant'} className={chatMode === 'assistant' ? 'active' : ''} onClick={() => setChatMode('assistant')}>
-                        <Sparkles size={14} /> {t('Asisten AI')}
+                        <Sparkles size={14} /> {t('Asisten FAQ')}
                       </button>
                       <button type="button" role="tab" aria-selected={chatMode === 'admin'} className={chatMode === 'admin' ? 'active' : ''} onClick={() => setChatMode('admin')}>
                         <MessageCircle size={14} /> {t('Admin')}
@@ -2329,14 +2339,14 @@ function MobileApp() {
                             <strong>{t('Halo, ada yang bisa dibantu?')}</strong>
                             <div className="mobile-chat-quick-prompts">
                               {['Bagaimana cara booking servis?', 'Bagaimana status pembayaran diverifikasi?', 'Apa yang perlu disiapkan sebelum servis?'].map((prompt) => (
-                                <button key={prompt} type="button" disabled={chatBusy} onClick={() => { void sendChat(prompt) }}>{t(prompt)}</button>
+                                <button key={prompt} type="button" onClick={() => { sendChat(prompt) }}>{t(prompt)}</button>
                               ))}
                             </div>
                           </div>
                         ) : chatMessages.map((message, index) => (
                           <div className={`mobile-chat-message ${message.role}`} key={`${index}-${message.role}`}>
-                            {(index === 0 || chatMessages[index - 1].role !== message.role || chatMessages[index - 1].source !== message.source) && (
-                              <small>{message.role === 'assistant' ? (message.source === 'faq' ? 'FAQ NEW RAJAWALI MOTOR' : t('ASISTEN NEW RAJAWALI MOTOR')) : t('Anda')}</small>
+                            {(index === 0 || chatMessages[index - 1].role !== message.role) && (
+                              <small>{message.role === 'assistant' ? 'FAQ NEW RAJAWALI MOTOR' : t('Anda')}</small>
                             )}
                             <p>{message.content}</p>
                             {typeof message.at === 'number' && (
@@ -2346,8 +2356,6 @@ function MobileApp() {
                             )}
                           </div>
                         ))}
-                        {chatBusy && <div className="mobile-chat-message assistant"><small>{t('ASISTEN NEW RAJAWALI MOTOR')}</small><p>{t('Menyiapkan jawaban...')}</p></div>}
-                        {chatNotice && <p className="mobile-chat-notice" role="status">{chatNotice}</p>}
                       </div>
                       <form className="mobile-chat-composer" onSubmit={submitChat}>
                         <label htmlFor="mobile-chat-input">{t('Pesan')}</label>
@@ -2359,10 +2367,9 @@ function MobileApp() {
                           placeholder={t('Tulis pertanyaan...')}
                           maxLength={1000}
                           rows={2}
-                          disabled={chatBusy}
                         />
-                        <button className="mobile-primary-button full-width" type="submit" disabled={chatBusy || !chatInput.trim()}>
-                          {chatBusy ? t('Mengirim...') : t('Kirim pesan')} <ArrowRight size={17} />
+                        <button className="mobile-primary-button full-width" type="submit" disabled={!chatInput.trim()}>
+                          {t('Kirim pesan')} <ArrowRight size={17} />
                         </button>
                       </form>
                       <div className="mobile-help-card"><MessageCircle size={18} /><div><strong>{t('Butuh bantuan langsung?')}</strong><small>{t('Hubungi admin NEW RAJAWALI MOTOR via WhatsApp.')}</small></div><a href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer" aria-label="Chat WhatsApp"><ArrowRight size={16} /></a></div>
