@@ -100,6 +100,7 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.auth.user.UserSession
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
@@ -152,7 +153,20 @@ fun RajawaliMotorAdminApp() {
         mutableStateOf(AppLanguage.fromCode(themePreferences.getString("admin_language", "id")))
     }
     val authStatus by SupabaseBackend.client.auth.sessionStatus.collectAsState()
+    // Keep the last signed-in session while a token refresh is failing (for
+    // example a brief network drop right after returning from the file
+    // picker). supabase-kt reports RefreshFailure with no session, which
+    // would otherwise null userId and drop the UI to the login screen.
+    var lastAuthenticatedSession by remember { mutableStateOf<UserSession?>(null) }
+    LaunchedEffect(authStatus) {
+        when (val status = authStatus) {
+            is SessionStatus.Authenticated -> lastAuthenticatedSession = status.session
+            is SessionStatus.NotAuthenticated -> lastAuthenticatedSession = null
+            else -> Unit
+        }
+    }
     val session = (authStatus as? SessionStatus.Authenticated)?.session
+        ?: if (authStatus is SessionStatus.RefreshFailure) lastAuthenticatedSession else null
     val userId = session?.user?.id
     val emailAddress = session?.user?.email.orEmpty()
     var email by rememberSaveable { mutableStateOf("") }
@@ -160,9 +174,19 @@ fun RajawaliMotorAdminApp() {
     var authBusy by remember { mutableStateOf(false) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
     var authError by remember { mutableStateOf("") }
-    var role by remember { mutableStateOf<String?>(null) }
-    var roleLoading by remember { mutableStateOf(false) }
-    var roleChecked by remember { mutableStateOf(false) }
+    // The staff role is cached per user so that, after the Activity or process
+    // is recreated (typical while the system file picker is open), the
+    // dashboard renders straight away instead of passing through the
+    // loading panel. Showing the loading panel removes AdminDashboard from
+    // the composition and throws away its restored state. The role is still
+    // re-verified from the server below; the cache only drives the UI and
+    // data access remains enforced by Supabase RLS.
+    val cachedRole = remember(userId) {
+        userId?.let { themePreferences.getString("admin_role_$it", null) }
+    }
+    var role by remember(userId) { mutableStateOf<String?>(cachedRole) }
+    var roleLoading by remember(userId) { mutableStateOf(false) }
+    var roleChecked by remember(userId) { mutableStateOf(userId == null || cachedRole != null) }
     var roleError by remember { mutableStateOf("") }
     var bookings by remember { mutableStateOf<List<BookingRecord>>(emptyList()) }
     var invoices by remember { mutableStateOf<List<InvoiceRecord>>(emptyList()) }
@@ -243,10 +267,10 @@ fun RajawaliMotorAdminApp() {
     }
 
     LaunchedEffect(userId) {
-        role = null
         roleError = ""
-        roleChecked = userId == null
         if (userId == null) {
+            role = null
+            roleChecked = true
             roleLoading = false
             bookings = emptyList()
             invoices = emptyList()
@@ -265,15 +289,25 @@ fun RajawaliMotorAdminApp() {
             paymentSettings = PaymentSettingsRecord()
             return@LaunchedEffect
         }
-        roleLoading = true
+        val roleCacheKey = "admin_role_$userId"
+        val cached = themePreferences.getString(roleCacheKey, null)
+        role = cached
+        roleChecked = cached != null
+        roleLoading = cached == null
         try {
-            role = AdminData.staffRole(userId)
+            val verified = AdminData.staffRole(userId)
+            role = verified
+            themePreferences.edit().apply {
+                if (verified == null) remove(roleCacheKey) else putString(roleCacheKey, verified)
+            }.commit()
             roleChecked = true
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             Log.e("RajawaliMotorAdmin", "Could not verify staff role.", error)
-            roleError = error.toCustomerError()
+            // With a cached role keep the dashboard usable instead of
+            // replacing it with an error panel.
+            if (cached == null) roleError = error.toCustomerError()
             roleChecked = true
         } finally {
             roleLoading = false
@@ -397,7 +431,7 @@ fun RajawaliMotorAdminApp() {
                     },
                     modifier = Modifier.padding(insets)
                 )
-                roleLoading -> LoadingPanel(
+                roleLoading || (!roleChecked && role == null) -> LoadingPanel(
                     message = "Memverifikasi akses staf...",
                     modifier = Modifier.padding(insets)
                 )

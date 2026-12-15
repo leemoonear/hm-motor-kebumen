@@ -154,6 +154,7 @@ import kotlin.math.sin
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.auth.user.UserSession
 import io.github.jan.supabase.exceptions.HttpRequestException
 import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
@@ -718,7 +719,19 @@ fun RajawaliMotorNativeApp(activity: Activity) {
     val scope = rememberCoroutineScope()
     val uploadSelections = LocalUploadSelections.current
     val authStatus by SupabaseBackend.client.auth.sessionStatus.collectAsState()
+    // Same RefreshFailure guard as the admin app: keep the last signed-in
+    // session during a transient token-refresh failure (e.g. right after
+    // returning from the system file picker) instead of dropping to guest.
+    var lastAuthenticatedSession by remember { mutableStateOf<UserSession?>(null) }
+    LaunchedEffect(authStatus) {
+        when (val status = authStatus) {
+            is SessionStatus.Authenticated -> lastAuthenticatedSession = status.session
+            is SessionStatus.NotAuthenticated -> lastAuthenticatedSession = null
+            else -> Unit
+        }
+    }
     val session = (authStatus as? SessionStatus.Authenticated)?.session
+        ?: if (authStatus is SessionStatus.RefreshFailure) lastAuthenticatedSession else null
     val customerId = session?.user?.id
     val email = session?.user?.email.orEmpty()
 

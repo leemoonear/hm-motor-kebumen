@@ -27,8 +27,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.setBackgroundDrawableResource(R.color.window_background)
-        handleAuthLink(intent)
-        handlePushIntent(intent)
+        Log.i("RajawaliLifecycle", "MainActivity.onCreate recreated=${savedInstanceState != null}")
+        // Only on a real launch. After recreation (e.g. returning from the
+        // system file picker) the original launch intent is still attached;
+        // replaying it re-navigates to the home/first tab and re-runs the
+        // OAuth deep link handler.
+        if (savedInstanceState == null) {
+            handleAuthLink(intent)
+            handlePushIntent(intent)
+        }
         PushNotifications.ensureChannels(this)
         PushNotifications.initializeFirebaseIfConfigured(this)
 
