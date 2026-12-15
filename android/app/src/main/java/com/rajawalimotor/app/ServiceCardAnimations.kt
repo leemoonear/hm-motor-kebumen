@@ -80,12 +80,13 @@ private data class AnimPalette(
     val blue: Color
 )
 
-// Monochrome brand palette only: main is pale in dark theme and deep
-// neutral ink in light theme, so highlights stay readable on the card.
+// Blue is the animation accent colour; red survives only as a tiny
+// literal accent in a couple of drawings (see PistonAnimation spark tip
+// and the brake caliper).
 @Composable
 private fun rememberAnimPalette(): AnimPalette {
     return AnimPalette(
-        main = BrandRed,
+        main = BlueAccent,
         ink = Ink,
         muted = Muted,
         soft = MaterialTheme.colorScheme.surfaceVariant,
@@ -300,6 +301,7 @@ private fun TuneUpGaugeAnimation(palette: AnimPalette, modifier: Modifier = Modi
 @Composable
 private fun PistonAnimation(palette: AnimPalette, modifier: Modifier = Modifier) {
     val clock = rememberAnimClock("engine-pistons", staticPhase = 0.3f)
+    val sparkRed = BrandRed
     Canvas(modifier) {
         val t = clock.current
         // Three crank revolutions per 6s loop so the pistons visibly pump.
@@ -331,8 +333,9 @@ private fun PistonAnimation(palette: AnimPalette, modifier: Modifier = Modifier)
                 drawCircle(palette.main, 3.5f, pin)
                 val spark = ((up - 0.8f) / 0.2f).coerceIn(0f, 1f)
                 if (spark > 0f) {
-                    drawCircle(palette.main.copy(alpha = 0.35f * spark), 7f, Offset(cx, 31f))
-                    drawCircle(palette.main.copy(alpha = spark), 2.5f, Offset(cx, 31f))
+                    // Tiny brand-red accent at the spark tip.
+                    drawCircle(sparkRed.copy(alpha = 0.35f * spark), 7f, Offset(cx, 31f))
+                    drawCircle(sparkRed.copy(alpha = spark), 2.5f, Offset(cx, 31f))
                 }
             }
             drawGear(Offset(214f, crankY), 17f, 13f, teeth = 8, rotationDeg = t * 1080f, color = palette.main, hubColor = palette.panel)
@@ -351,76 +354,153 @@ private fun OilPourAnimation(palette: AnimPalette, modifier: Modifier = Modifier
     Canvas(modifier) {
         val t = clock.current
         withDesign {
-            // Drain pan with a calm oil surface
-            val pan = Path().apply {
-                moveTo(104f, 97f)
-                quadraticTo(162f, 121f, 220f, 97f)
+            // Bottle placement: drawn upright around the origin, then tilted
+            // 120 degrees so the mouth aims down-right at the pan's
+            // centre-left. The mouth point is computed from the same numbers
+            // so the oil stream starts exactly at the drawn mouth.
+            val bottleCenter = Offset(121f, 40f)
+            val bottleAngle = 120f
+            val angleRad = (bottleAngle * PI / 180.0).toFloat()
+            // Local mouth (top centre of the cap) rotated into design space.
+            val mouthLocal = Offset(0f, -52f)
+            val mouth = Offset(
+                bottleCenter.x + mouthLocal.x * cos(angleRad) - mouthLocal.y * sin(angleRad),
+                bottleCenter.y + mouthLocal.x * sin(angleRad) + mouthLocal.y * cos(angleRad)
+            )
+            // Oil surface inside the pan (centre-left landing point).
+            val landX = 168f
+            val surfaceY = 96f
+
+            // Drain pan basin: trapezoid body under a rim ellipse, with a
+            // calm inner oil surface ellipse.
+            val basin = Path().apply {
+                moveTo(134f, 93f)
+                lineTo(150f, 113f)
+                lineTo(214f, 113f)
+                lineTo(226f, 93f)
                 close()
             }
-            drawPath(pan, palette.soft)
-            drawPath(pan, palette.ink, style = Stroke(3.5f, join = StrokeJoin.Round))
-            drawOval(palette.main.copy(alpha = 0.85f), Offset(108f, 93f), Size(108f, 9f))
+            drawPath(basin, palette.soft)
+            drawPath(basin, palette.ink, style = Stroke(3.5f, join = StrokeJoin.Round))
+            drawOval(
+                palette.blue.copy(alpha = 0.9f),
+                Offset(140f, 89.5f), Size(80f, 13f)
+            )
+            // Light specular streak on the oil surface.
+            drawOval(
+                Color.White.copy(alpha = 0.45f),
+                Offset(150f, 92f), Size(20f, 4f)
+            )
+            drawOval(
+                palette.ink,
+                Offset(128f, 86f), Size(104f, 20f),
+                style = Stroke(3.5f)
+            )
 
-            // Oil bottle in pouring pose: drawn upright around the origin,
-            // then rotated so the neck points down-right toward the pan.
-            withTransform({
-                translate(100f, 42f)
-                rotate(115f, Offset.Zero)
-            }) {
-                // Body
-                drawRoundRect(
-                    palette.soft, Offset(-27f, -30f), Size(54f, 68f), CornerRadius(10f)
-                )
-                drawRoundRect(
-                    palette.ink, Offset(-27f, -30f), Size(54f, 68f), CornerRadius(10f),
-                    style = Stroke(3.5f)
-                )
-                // Shoulder tapering to the neck
-                val shoulder = Path().apply {
-                    moveTo(-27f, -30f); lineTo(27f, -30f); lineTo(11f, -48f); lineTo(-11f, -48f); close()
-                }
-                drawPath(shoulder, palette.soft)
-                drawPath(shoulder, palette.ink, style = Stroke(3.5f, join = StrokeJoin.Round))
-                // Neck and mouth opening
-                drawRoundRect(palette.main, Offset(-11f, -58f), Size(22f, 11f), CornerRadius(3f))
-                drawOval(palette.ink, Offset(-11f, -61f), Size(22f, 7f))
-                // Label band and grip lines
-                drawRect(palette.main.copy(alpha = 0.85f), Offset(-27f, -6f), Size(54f, 22f))
-                drawLine(palette.muted, Offset(-18f, 24f), Offset(18f, 24f), 2.5f, StrokeCap.Round)
-                drawLine(palette.muted, Offset(-18f, 31f), Offset(18f, 31f), 2.5f, StrokeCap.Round)
+            // Continuous oil stream: a tapered quadratic ribbon from the
+            // mouth to the surface, fading down its length.
+            val stream = Path().apply {
+                moveTo(mouth.x - 2.2f, mouth.y - 1f)
+                quadraticTo(mouth.x + 15f, mouth.y + 9f, landX - 4.2f, surfaceY)
+                lineTo(landX + 4.2f, surfaceY)
+                quadraticTo(mouth.x + 19f, mouth.y + 11f, mouth.x + 2.2f, mouth.y + 1f)
+                close()
             }
+            drawPath(
+                stream,
+                Brush.verticalGradient(
+                    colors = listOf(
+                        palette.blue.copy(alpha = 0.95f),
+                        palette.blue.copy(alpha = 0.55f)
+                    ),
+                    startY = mouth.y,
+                    endY = surfaceY
+                )
+            )
 
-            // Droplet particles: staggered spawns, accelerating fall.
-            // Mouth lands at ~(152, 68); oil surface at y=97.
-            val mouth = Offset(152f, 68f)
-            val surfaceY = 97f
-            val fallSpan = 0.16f // fraction of the loop each drop takes
-            for (k in 0 until 12) {
-                val frac = (t / fallSpan + k / 12f) % 1f
-                val y = mouth.y + (surfaceY - mouth.y) * frac.pow(1.7f)
-                val r = 2.4f + 2.4f * frac
+            // A few small droplets ride the stream with gravity-style
+            // acceleration (quadratic fall), then ripple on the surface.
+            val fallSpan = 0.22f // fraction of the loop each drop takes
+            for (k in 0 until 6) {
+                val frac = (t / fallSpan + k / 6f) % 1f
+                val progress = frac * frac
+                val x = mouth.x + (landX - mouth.x) * frac
+                val y = mouth.y + 2f + (surfaceY - mouth.y - 2f) * progress
+                val r = 1.5f + 1.4f * frac
                 val alpha = 1f - smoothstep(0.9f, 1f, frac) * 0.35f
-                if (frac > 0.92f) {
-                    // Squash flat just before touching the surface
+                if (frac > 0.93f) {
                     drawOval(
-                        palette.main.copy(alpha = alpha),
-                        Offset(mouth.x - r * 1.5f, y - r * 0.6f), Size(r * 3f, r * 1.2f)
+                        palette.blue.copy(alpha = alpha),
+                        Offset(x - r * 1.5f, y - r * 0.6f), Size(r * 3f, r * 1.2f)
                     )
                 } else {
                     drawOval(
-                        palette.main.copy(alpha = alpha),
-                        Offset(mouth.x - r * 0.8f, y - r * (1f + frac * 0.5f)),
+                        palette.blue.copy(alpha = alpha),
+                        Offset(x - r * 0.8f, y - r * (1f + frac * 0.5f)),
                         Size(r * 1.6f, r * (2f + frac))
                     )
                 }
-                // Expanding ripple when this droplet lands
                 if (frac > 0.9f) {
                     val ripple = (frac - 0.9f) / 0.1f
                     drawOval(
-                        palette.main.copy(alpha = (1f - ripple) * 0.7f),
-                        Offset(mouth.x - 4f - 12f * ripple, surfaceY - 2f - 2.5f * ripple),
+                        palette.blue.copy(alpha = (1f - ripple) * 0.7f),
+                        Offset(landX - 4f - 12f * ripple, surfaceY - 2f - 2.5f * ripple),
                         Size(8f + 24f * ripple, 4f + 5f * ripple),
                         style = Stroke(2f)
+                    )
+                }
+            }
+
+            // Proportional oil bottle: rounded body with a smooth quadratic
+            // shoulder, neck and ring, ridged cap, blue label band with a
+            // droplet mark, grip lines and a highlight stripe.
+            withTransform({
+                translate(bottleCenter.x, bottleCenter.y)
+                rotate(bottleAngle, Offset.Zero)
+            }) {
+                val bottlePath = Path().apply {
+                    moveTo(-23f, 30f)
+                    quadraticTo(-23f, 38f, -15f, 38f)
+                    lineTo(15f, 38f)
+                    quadraticTo(23f, 38f, 23f, 30f)
+                    lineTo(23f, -12f)
+                    quadraticTo(23f, -27f, 8f, -31f)
+                    lineTo(-8f, -31f)
+                    quadraticTo(-23f, -27f, -23f, -12f)
+                    close()
+                }
+                drawPath(bottlePath, palette.soft)
+                // Highlight stripe down the left side of the body.
+                drawRoundRect(
+                    Color.White.copy(alpha = 0.35f),
+                    Offset(-17f, -8f), Size(5f, 38f), CornerRadius(2.5f)
+                )
+                // Blue label band with a white droplet mark.
+                drawRect(palette.blue.copy(alpha = 0.92f), Offset(-23f, 0f), Size(46f, 20f))
+                val droplet = Path().apply {
+                    moveTo(0f, 4f)
+                    quadraticTo(4.5f, 10.5f, 3.2f, 14f)
+                    quadraticTo(1.8f, 16.5f, 0f, 16.5f)
+                    quadraticTo(-1.8f, 16.5f, -3.2f, 14f)
+                    quadraticTo(-4.5f, 10.5f, 0f, 4f)
+                    close()
+                }
+                drawPath(droplet, Color.White)
+                // Grip lines below the label.
+                drawLine(palette.muted, Offset(-14f, 27f), Offset(14f, 27f), 2.2f, StrokeCap.Round)
+                drawLine(palette.muted, Offset(-14f, 32f), Offset(14f, 32f), 2.2f, StrokeCap.Round)
+                // Clean outline over the details.
+                drawPath(bottlePath, palette.ink, style = Stroke(3f, join = StrokeJoin.Round))
+                // Neck, neck ring and ridged cap (cap top = mouthLocal).
+                drawRoundRect(palette.soft, Offset(-8f, -41f), Size(16f, 10f), CornerRadius(2f))
+                drawRoundRect(palette.ink, Offset(-8f, -41f), Size(16f, 10f), CornerRadius(2f), style = Stroke(2.5f))
+                drawRoundRect(palette.blue, Offset(-10.5f, -42f), Size(21f, 4.5f), CornerRadius(2f))
+                drawRoundRect(palette.ink, Offset(-9f, -52f), Size(18f, 11f), CornerRadius(3f))
+                for (ridgeX in listOf(-4.5f, 0f, 4.5f)) {
+                    drawLine(
+                        Color.White.copy(alpha = 0.85f),
+                        Offset(ridgeX, -50f), Offset(ridgeX, -44.5f),
+                        1.6f, StrokeCap.Round
                     )
                 }
             }
@@ -437,6 +517,7 @@ private fun OilPourAnimation(palette: AnimPalette, modifier: Modifier = Modifier
 @Composable
 private fun BrakeAnimation(palette: AnimPalette, modifier: Modifier = Modifier) {
     val clock = rememberAnimClock("brake-disc", staticPhase = 0.2f)
+    val caliperRed = BrandRed
     Canvas(modifier) {
         val t = clock.current
         withDesign {
@@ -470,9 +551,9 @@ private fun BrakeAnimation(palette: AnimPalette, modifier: Modifier = Modifier) 
             drawCircle(palette.ink, 6f, center)
             drawCircle(palette.panel, 2.5f, center)
 
-            // Caliper astride the right edge of the disc
+            // Caliper astride the right edge of the disc (tiny red accent)
             drawArc(
-                palette.main, -40f, 80f, false,
+                caliperRed, -40f, 80f, false,
                 Offset(center.x - radius - 2f, center.y - radius - 2f),
                 Size((radius + 2f) * 2f, (radius + 2f) * 2f),
                 style = Stroke(width = 16f, cap = StrokeCap.Round)

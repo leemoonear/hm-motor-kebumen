@@ -1,7 +1,9 @@
 package com.rajawalimotor.app
 
 import android.util.Log
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,6 +23,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -29,7 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import com.rajawalimotor.app.designsystem.RajawaliTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,6 +53,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.rpc
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -85,7 +92,8 @@ data class SupportMessageRecord(
     @SerialName("conversation_id") val conversationId: String,
     @SerialName("sender_id") val senderId: String,
     val body: String,
-    @SerialName("created_at") val createdAt: String
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("deleted_at") val deletedAt: String? = null
 )
 
 @Serializable
@@ -122,7 +130,23 @@ object SupportChatData {
         SupabaseBackend.client.from("support_messages").select {
             filter { eq("conversation_id", conversationId) }
         }.decodeList<SupportMessageRecord>()
+            // Soft-deleted rows stay in the table; hide them client-side.
+            .filter { it.deletedAt == null }
             .sortedWith(compareBy(SupportMessageRecord::createdAt, SupportMessageRecord::id))
+
+    suspend fun deleteMessage(messageId: Long) {
+        SupabaseBackend.client.postgrest.rpc(
+            function = "delete_support_message",
+            parameters = buildJsonObject { put("p_message_id", messageId) }
+        )
+    }
+
+    suspend fun restoreMessage(messageId: Long) {
+        SupabaseBackend.client.postgrest.rpc(
+            function = "restore_support_message",
+            parameters = buildJsonObject { put("p_message_id", messageId) }
+        )
+    }
 
     suspend fun sendMessage(conversationId: String, senderId: String, body: String) {
         val cleanBody = body.trim()
@@ -150,7 +174,16 @@ internal fun CustomerSupportChat(
     var loading by remember(customerId) { mutableStateOf(customerId != null) }
     var sending by remember { mutableStateOf(false) }
     var error by remember(customerId) { mutableStateOf("") }
+    var pendingDelete by remember(customerId) { mutableStateOf<SupportMessageRecord?>(null) }
+    var undoMessageId by remember(customerId) { mutableStateOf<Long?>(null) }
     val listState = rememberLazyListState()
+
+    LaunchedEffect(undoMessageId) {
+        if (undoMessageId != null) {
+            delay(30_000)
+            undoMessageId = null
+        }
+    }
 
     LaunchedEffect(customerId) {
         if (customerId == null) return@LaunchedEffect
@@ -241,12 +274,20 @@ internal fun CustomerSupportChat(
                         item {
                             SupportMessageBubble(
                                 text = "Halo! Sampaikan pertanyaan Anda. Admin akan membalas di sini.",
-                                mine = false
+                                mine = false,
+                                isStaff = true
                             )
                         }
                     }
                     items(messages, key = SupportMessageRecord::id) { message ->
-                        SupportMessageBubble(message.body, mine = message.senderId == customerId, timestamp = formatChatTime(message.createdAt))
+                        val mine = message.senderId == customerId
+                        SupportMessageBubble(
+                            message.body,
+                            mine = mine,
+                            timestamp = formatChatTime(message.createdAt),
+                            isStaff = !mine,
+                            onLongClick = if (mine) ({ pendingDelete = message }) else null
+                        )
                     }
                 }
             }
@@ -256,12 +297,59 @@ internal fun CustomerSupportChat(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+            undoMessageId?.let { deletedId ->
+                ChatUndoBanner(
+                    onUndo = {
+                        undoMessageId = null
+                        val conversationId = conversation?.id
+                        scope.launch {
+                            try {
+                                SupportChatData.restoreMessage(deletedId)
+                                if (conversationId != null) {
+                                    messages = SupportChatData.messages(conversationId)
+                                }
+                            } catch (failure: CancellationException) {
+                                throw failure
+                            } catch (failure: Exception) {
+                                Log.e("RajawaliMotorSupportChat", "Could not restore deleted message.", failure)
+                                error = failure.toCustomerError()
+                            }
+                        }
+                    },
+                    onDismiss = { undoMessageId = null }
+                )
+            }
+            pendingDelete?.let { message ->
+                ChatDeleteConfirmDialog(
+                    onConfirm = {
+                        pendingDelete = null
+                        messages = messages.filterNot { it.id == message.id }
+                        undoMessageId = message.id
+                        scope.launch {
+                            try {
+                                SupportChatData.deleteMessage(message.id)
+                            } catch (failure: CancellationException) {
+                                throw failure
+                            } catch (failure: Exception) {
+                                Log.e("RajawaliMotorSupportChat", "Could not delete message.", failure)
+                                error = failure.toCustomerError()
+                                undoMessageId = null
+                                val conversationId = conversation?.id
+                                if (conversationId != null) {
+                                    runCatching { messages = SupportChatData.messages(conversationId) }
+                                }
+                            }
+                        }
+                    },
+                    onDismiss = { pendingDelete = null }
+                )
+            }
             if (conversation != null) Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
+                RajawaliTextField(
                     value = messageText,
                     onValueChange = { messageText = it.take(2000) },
                     modifier = Modifier.weight(1f),
@@ -319,8 +407,21 @@ internal fun AdminSupportInbox(
     onMessageTextChange: (String) -> Unit,
     onGenerateDraft: () -> Unit,
     onSendMessage: () -> Unit,
+    onMessagesChanged: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val scope = rememberCoroutineScope()
+    var pendingDelete by remember { mutableStateOf<SupportMessageRecord?>(null) }
+    var undoMessageId by remember { mutableStateOf<Long?>(null) }
+    var optimisticallyDeleted by remember { mutableStateOf<Set<Long>>(emptySet()) }
+
+    LaunchedEffect(undoMessageId) {
+        if (undoMessageId != null) {
+            delay(30_000)
+            undoMessageId = null
+        }
+    }
+
     Column(modifier.fillMaxSize().imePadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (selectedConversationId == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -397,9 +498,10 @@ internal fun AdminSupportInbox(
                     CircularProgressIndicator()
                 }
             } else {
+                val visibleMessages = messages.filterNot { it.id in optimisticallyDeleted }
                 val listState = rememberLazyListState()
-                LaunchedEffect(messages.size) {
-                    if (messages.isNotEmpty()) listState.scrollToItem(messages.lastIndex)
+                LaunchedEffect(visibleMessages.size) {
+                    if (visibleMessages.isNotEmpty()) listState.scrollToItem(visibleMessages.lastIndex)
                 }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -407,10 +509,57 @@ internal fun AdminSupportInbox(
                     contentPadding = PaddingValues(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(messages, key = SupportMessageRecord::id) { message ->
-                        SupportMessageBubble(message.body, mine = message.senderId == adminId, timestamp = formatChatTime(message.createdAt))
+                    items(visibleMessages, key = SupportMessageRecord::id) { message ->
+                        SupportMessageBubble(
+                            message.body,
+                            mine = message.senderId == adminId,
+                            timestamp = formatChatTime(message.createdAt),
+                            isStaff = message.senderId == adminId,
+                            onLongClick = { pendingDelete = message }
+                        )
                     }
                 }
+            }
+            undoMessageId?.let { deletedId ->
+                ChatUndoBanner(
+                    onUndo = {
+                        undoMessageId = null
+                        optimisticallyDeleted = optimisticallyDeleted - deletedId
+                        scope.launch {
+                            try {
+                                SupportChatData.restoreMessage(deletedId)
+                            } catch (failure: CancellationException) {
+                                throw failure
+                            } catch (failure: Exception) {
+                                Log.e("RajawaliMotorSupportChat", "Could not restore deleted message.", failure)
+                            }
+                            onMessagesChanged()
+                        }
+                    },
+                    onDismiss = { undoMessageId = null }
+                )
+            }
+            pendingDelete?.let { message ->
+                ChatDeleteConfirmDialog(
+                    onConfirm = {
+                        pendingDelete = null
+                        optimisticallyDeleted = optimisticallyDeleted + message.id
+                        undoMessageId = message.id
+                        scope.launch {
+                            try {
+                                SupportChatData.deleteMessage(message.id)
+                            } catch (failure: CancellationException) {
+                                throw failure
+                            } catch (failure: Exception) {
+                                Log.e("RajawaliMotorSupportChat", "Could not delete message.", failure)
+                                optimisticallyDeleted = optimisticallyDeleted - message.id
+                                undoMessageId = null
+                            }
+                            onMessagesChanged()
+                        }
+                    },
+                    onDismiss = { pendingDelete = null }
+                )
             }
             if (error.isNotBlank()) Text(error, color = DeepRed, fontSize = 12.sp)
             if (aiNotice.isNotBlank()) Text(aiNotice, color = Muted, fontSize = 11.sp)
@@ -431,7 +580,7 @@ internal fun AdminSupportInbox(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
+                RajawaliTextField(
                     value = messageText,
                     onValueChange = onMessageTextChange,
                     modifier = Modifier.weight(1f).heightIn(max = 112.dp),
@@ -455,38 +604,99 @@ private fun formatChatTime(iso: String): String = try {
     iso.take(16)
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SupportMessageBubble(text: String, mine: Boolean, timestamp: String? = null) {
+private fun SupportMessageBubble(
+    text: String,
+    mine: Boolean,
+    timestamp: String? = null,
+    isStaff: Boolean = false,
+    onLongClick: (() -> Unit)? = null
+) {
+    // Colour follows the sender's role: staff (admin) blue, customer red.
+    // Position still follows mine (own messages on the right).
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(0.88f),
+            modifier = Modifier
+                .fillMaxWidth(0.88f)
+                .then(
+                    if (onLongClick != null) {
+                        Modifier.combinedClickable(
+                            onClick = {},
+                            onLongClick = onLongClick
+                        )
+                    } else {
+                        Modifier
+                    }
+                ),
             shape = RoundedCornerShape(
                 topStart = 16.dp,
                 topEnd = 16.dp,
                 bottomStart = if (mine) 16.dp else 4.dp,
                 bottomEnd = if (mine) 4.dp else 16.dp
             ),
-            color = if (mine) BlueAccent else PanelSoft,
-            border = if (mine) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            color = if (isStaff) BlueAccent else BrandRed
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = text,
-                    color = if (mine) Color.White else Ink,
+                    color = Color.White,
                     fontSize = 14.sp
                 )
                 if (timestamp != null) {
                     Text(
                         text = timestamp,
                         modifier = Modifier.align(Alignment.End),
-                        color = if (mine) Color.White.copy(alpha = 0.72f) else Muted,
+                        color = Color.White.copy(alpha = 0.72f),
                         fontSize = 9.sp
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ChatDeleteConfirmDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Hapus pesan ini?") },
+        text = { Text("Pesan akan dihapus dari percakapan. Anda dapat membatalkannya segera setelah penghapusan.") },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text("Hapus") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Batal") }
+        },
+        containerColor = Panel
+    )
+}
+
+@Composable
+private fun ChatUndoBanner(
+    onUndo: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = PanelSoft
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("Pesan dihapus", modifier = Modifier.weight(1f), fontSize = 13.sp)
+            TextButton(onClick = onUndo) { Text("Urungkan") }
+            TextButton(onClick = onDismiss) { Text("Tutup") }
         }
     }
 }

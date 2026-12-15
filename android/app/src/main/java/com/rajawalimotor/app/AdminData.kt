@@ -180,6 +180,30 @@ data class InventoryMovementRecord(
 )
 
 @Serializable
+data class PaymentMethodRecord(
+    val id: String = "",
+    val code: String = "",
+    val label: String = "",
+    val kind: String = "custom",
+    val instructions: String? = null,
+    @SerialName("image_url") val imageUrl: String? = null,
+    @SerialName("bank_name") val bankName: String? = null,
+    @SerialName("account_number") val accountNumber: String? = null,
+    @SerialName("account_name") val accountName: String? = null,
+    @SerialName("is_active") val isActive: Boolean = true,
+    @SerialName("is_system") val isSystem: Boolean = false,
+    @SerialName("sort_order") val sortOrder: Int = 0,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("updated_at") val updatedAt: String? = null
+)
+
+@Serializable
+data class OperationalCountRecord(
+    val category: String,
+    @SerialName("record_count") val recordCount: Int = 0
+)
+
+@Serializable
 private data class ExpenseInsert(
     val category: String,
     val description: String,
@@ -288,19 +312,28 @@ object AdminData {
         val bucket = SupabaseBackend.client.storage.from("billing-attachments")
         try {
             val attachments = attachmentUri?.let { uri ->
-                val contentType = documentContentType(context, uri)
                 val fileName = safeDocumentFileName(documentDisplayName(context, uri))
+                // Only jpeg/png/pdf are accepted (5 MB bucket limit); the
+                // object path must be "<uid>/<uuid>.<ext>" to satisfy the
+                // create_billing_proposal_with_attachments RPC contract.
+                val contentType = paymentProofContentType(documentContentType(context, uri), fileName)
+                val extension = when (contentType) {
+                    "image/jpeg" -> "jpg"
+                    "image/png" -> "png"
+                    "application/pdf" -> "pdf"
+                    else -> throw IllegalArgumentException("File lampiran harus berupa JPG, PNG, atau PDF.")
+                }
                 val bytes = readDocumentBytes(
                     context,
                     uri,
-                    maxBytes = 25 * 1024 * 1024,
+                    maxBytes = 5 * 1024 * 1024,
                     unavailableMessage = "File lampiran tidak dapat dibuka.",
                     emptyMessage = "File lampiran kosong.",
-                    tooLargeMessage = "Ukuran file maksimal 25 MB."
+                    tooLargeMessage = "Ukuran file maksimal 5 MB."
                 )
 
                 val attachmentId = UUID.randomUUID().toString()
-                val path = "$adminUserId/$attachmentId-$fileName"
+                val path = "$adminUserId/$attachmentId.$extension"
                 bucket.upload(path, bytes) {
                     upsert = false
                     this.contentType = ContentType.parse(contentType)
@@ -478,6 +511,146 @@ object AdminData {
             this.contentType = ContentType.parse(contentType)
         }
         return "${SupabaseBackend.client.storage.from("payment-qris").publicUrl("qris/current")}?v=${Instant.now().toEpochMilli()}"
+    }
+
+    suspend fun fetchPaymentMethods(activeOnly: Boolean = false): List<PaymentMethodRecord> {
+        val methods = SupabaseBackend.client.from("payment_methods").select()
+            .decodeList<PaymentMethodRecord>()
+            .sortedBy(PaymentMethodRecord::sortOrder)
+        return if (activeOnly) methods.filter(PaymentMethodRecord::isActive) else methods
+    }
+
+    suspend fun savePaymentMethod(method: PaymentMethodRecord) {
+        require(method.label.isNotBlank()) { "Nama metode pembayaran wajib diisi." }
+        require(method.kind in setOf("bank_transfer", "qris", "midtrans", "custom")) {
+            "Jenis metode pembayaran tidak valid."
+        }
+        // instructions/image_url/bank_* are NOT NULL with '' defaults in the
+        // payment_methods table, so blanks are sent as empty strings.
+        fun String?.jsonText() = JsonPrimitive(this?.trim().orEmpty())
+        if (method.id.isBlank()) {
+            require(method.code.isNotBlank()) { "Kode metode pembayaran wajib diisi." }
+            SupabaseBackend.client.from("payment_methods").insert(
+                buildJsonObject {
+                    put("code", method.code.trim())
+                    put("label", method.label.trim())
+                    put("kind", method.kind)
+                    put("instructions", method.instructions.jsonText())
+                    put("image_url", method.imageUrl.jsonText())
+                    put("bank_name", method.bankName.jsonText())
+                    put("account_number", method.accountNumber.jsonText())
+                    put("account_name", method.accountName.jsonText())
+                    put("is_active", method.isActive)
+                    put("sort_order", method.sortOrder)
+                }
+            )
+        } else {
+            SupabaseBackend.client.from("payment_methods").update({
+                set("label", method.label.trim())
+                set("kind", method.kind)
+                set("instructions", method.instructions.jsonText())
+                set("image_url", method.imageUrl.jsonText())
+                set("bank_name", method.bankName.jsonText())
+                set("account_number", method.accountNumber.jsonText())
+                set("account_name", method.accountName.jsonText())
+                set("is_active", method.isActive)
+                set("sort_order", method.sortOrder)
+                set("updated_at", Instant.now().toString())
+            }) {
+                filter { eq("id", method.id) }
+            }
+        }
+    }
+
+    suspend fun deletePaymentMethod(id: String) {
+        SupabaseBackend.client.from("payment_methods").delete {
+            filter { eq("id", id) }
+        }
+    }
+
+    suspend fun deletePaymentQrisImage(imageUrl: String) {
+        val marker = "/payment-qris/"
+        val markerIndex = imageUrl.indexOf(marker)
+        if (markerIndex < 0) return
+        val path = Uri.decode(
+            imageUrl.substring(markerIndex + marker.length)
+                .substringBefore("?")
+                .substringBefore("#")
+        )
+        if (path.isBlank()) return
+        SupabaseBackend.client.storage.from("payment-qris").delete(path)
+    }
+
+    suspend fun uploadPaymentMethodImage(context: Context, uri: Uri): String {
+        val contentType = documentContentType(context, uri)
+        require(contentType in setOf("image/png", "image/jpeg", "image/webp")) {
+            "Pilih gambar berformat PNG, JPG, atau WebP."
+        }
+        val extension = when (contentType) {
+            "image/png" -> "png"
+            "image/jpeg" -> "jpg"
+            else -> "webp"
+        }
+        val bytes = readDocumentBytes(
+            context,
+            uri,
+            maxBytes = 5 * 1024 * 1024,
+            unavailableMessage = "File gambar tidak dapat dibuka.",
+            emptyMessage = "File gambar kosong.",
+            tooLargeMessage = "Ukuran gambar maksimal 5 MB."
+        )
+        val path = "qris/${UUID.randomUUID()}.$extension"
+        SupabaseBackend.client.storage.from("payment-qris").upload(path, bytes) {
+            upsert = false
+            this.contentType = ContentType.parse(contentType)
+        }
+        return SupabaseBackend.client.storage.from("payment-qris").publicUrl(path)
+    }
+
+    suspend fun previewOperationalCounts(
+        dateFrom: String?,
+        dateTo: String?,
+        status: String?
+    ): List<OperationalCountRecord> =
+        SupabaseBackend.client.postgrest.rpc(
+            function = "preview_operational_counts",
+            parameters = buildJsonObject {
+                put("p_date_from", dateFrom?.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
+                put("p_date_to", dateTo?.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
+                put("p_status", status?.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
+            }
+        ).decodeList<OperationalCountRecord>()
+
+    suspend fun runDataManagement(
+        categories: List<String>,
+        dateFrom: String?,
+        dateTo: String?,
+        status: String?,
+        restartSequences: Boolean
+    ): String {
+        val response = SupabaseBackend.client.functions.invoke(
+            "data-management",
+            buildJsonObject {
+                put("categories", JsonArray(categories.map(::JsonPrimitive)))
+                put("date_from", dateFrom?.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
+                put("date_to", dateTo?.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
+                put("status", status?.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
+                put("restart_sequences", restartSequences)
+            }
+        )
+        val result = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+        val deleted = result["deleted"]?.jsonObject
+            ?.entries?.joinToString(", ") { (category, count) ->
+                "$category: ${count.jsonPrimitive.contentOrNull ?: count.toString()}"
+            }.orEmpty()
+        val storageDeleted = result["storage_deleted"]?.jsonPrimitive?.contentOrNull
+            ?: result["storage_deleted"]?.toString().orEmpty()
+        val auditId = result["audit_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        return buildList {
+            if (deleted.isNotEmpty()) add("Terhapus — $deleted")
+            if (storageDeleted.isNotEmpty()) add("Objek storage terhapus: $storageDeleted")
+            if (auditId.isNotEmpty()) add("Audit ID: $auditId")
+        }.joinToString("\n").ifBlank { "Reset selesai." }
     }
 
     suspend fun expenses(): List<ExpenseRecord> =

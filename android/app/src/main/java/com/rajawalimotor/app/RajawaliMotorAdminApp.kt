@@ -49,8 +49,13 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -64,7 +69,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import com.rajawalimotor.app.designsystem.RajawaliTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -125,6 +130,8 @@ import com.rajawalimotor.app.designsystem.Panel
 import com.rajawalimotor.app.designsystem.BlueAccent
 import com.rajawalimotor.app.designsystem.BlueSecondary
 import com.rajawalimotor.app.designsystem.PanelSoft
+import com.rajawalimotor.app.designsystem.BrandOrange
+import com.rajawalimotor.app.designsystem.RajawaliFloatingHeader
 import com.rajawalimotor.app.designsystem.SuccessTint
 import com.rajawalimotor.app.designsystem.RajawaliLogo
 
@@ -1024,14 +1031,14 @@ private fun AdminLoginScreen(
                 Modifier.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                OutlinedTextField(
+                RajawaliTextField(
                     value = email,
                     onValueChange = onEmailChange,
                     label = { Text("Email staf") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                RajawaliTextField(
                     value = password,
                     onValueChange = onPasswordChange,
                     label = { Text("Password") },
@@ -1237,6 +1244,10 @@ private fun AdminDashboard(
             .getString(selectedTabPreferenceKey, null)
         tabs.indexOfFirst { it.first == savedTab }.coerceAtLeast(0)
     }
+    // Foundation 1.13's rememberPagerState already persists via
+    // DefaultPagerState.Saver internally (PagerState.Saver is not public
+    // API in this version), so the pager survives recreation; the
+    // SharedPreferences tab restore below remains the fallback.
     val dashboardPager = rememberPagerState(initialPage = initialTabPage, pageCount = { tabs.size })
     val selectedTab = tabs.getOrNull(dashboardPager.currentPage)?.first ?: "operasional"
     var dataErrorTab by remember { mutableStateOf("operasional") }
@@ -1381,46 +1392,19 @@ private fun AdminDashboard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
         if (!imeVisible && selectedTab != "chat") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    RajawaliLogo(
-                        modifier = Modifier
-                            .width(132.dp)
-                            .height(44.dp)
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        "OPERASIONAL BENGKEL",
-                        color = BlueSecondary,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 2.2.sp
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("${profile?.fullName?.takeIf(String::isNotBlank) ?: email} · ${role.replaceFirstChar(Char::uppercase)}", color = Muted, fontSize = 11.sp)
-                }
-                IconButton(onClick = onRefreshData, enabled = !dataLoading) {
-                    if (dataLoading) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    } else {
-                        Icon(Icons.Filled.Refresh, contentDescription = localizedUiText("Segarkan data"), tint = BrandRed)
-                    }
-                }
-                TextButton(onClick = { profileDialogOpen = true }) {
-                    if (avatarUrl.isNotBlank()) {
-                        AsyncImage(
-                            model = avatarUrl,
-                            contentDescription = localizedUiText("Avatar staf"),
-                            modifier = Modifier.size(36.dp).clip(CircleShape),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Icon(Icons.Filled.Person, contentDescription = localizedUiText("Profil staf"), tint = BrandRed)
-                    }
-                }
-            }
+            RajawaliFloatingHeader(
+                tagline = "OPERASIONAL BENGKEL",
+                accountText = "${profile?.fullName?.takeIf(String::isNotBlank) ?: email} · ${role.replaceFirstChar(Char::uppercase)}",
+                onRefresh = onRefreshData,
+                refreshing = dataLoading,
+                avatarUrl = avatarUrl,
+                avatarInitial = (profile?.fullName?.takeIf(String::isNotBlank) ?: email).ifBlank { null },
+                onAvatarClick = { profileDialogOpen = true },
+                // The dashboard column already pads 16dp horizontally and
+                // 10dp vertically, so the header pill aligns with the content.
+                marginHorizontal = 0.dp,
+                marginVertical = 0.dp
+            )
         }
         if (selectedSupportConversationId == null && !imeVisible) {
             Row(
@@ -1434,7 +1418,11 @@ private fun AdminDashboard(
                                 scope.launch { dashboardPager.animateScrollToPage(tabs.indexOfFirst { it.first == tab }) }
                             },
                             modifier = Modifier.widthIn(min = 64.dp),
-                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 9.dp)
+                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 9.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = BrandOrange,
+                                contentColor = Color.White
+                            )
                         ) { Text(label, fontSize = 11.sp) }
                     } else {
                         OutlinedButton(
@@ -1560,6 +1548,20 @@ private fun AdminDashboard(
                         }
                     }
                 },
+                onMessagesChanged = {
+                    val conversationId = selectedSupportConversationId
+                    if (conversationId != null) {
+                        scope.launch {
+                            try {
+                                supportMessages = SupportChatData.messages(conversationId)
+                            } catch (failure: CancellationException) {
+                                throw failure
+                            } catch (failure: Exception) {
+                                Log.w("RajawaliMotorAdmin", "Refresh after chat delete/undo failed.", failure)
+                            }
+                        }
+                    }
+                },
                 modifier = Modifier.fillMaxSize()
             )
             "keuangan" -> if (!canReadFinance) {
@@ -1577,7 +1579,11 @@ private fun AdminDashboard(
                             if (financePager.currentPage == index) {
                                 Button(
                                     onClick = { scope.launch { financePager.animateScrollToPage(index) } },
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = BrandOrange,
+                                        contentColor = Color.White
+                                    )
                                 ) { Text(label, fontSize = 12.sp) }
                             } else {
                                 OutlinedButton(
@@ -1754,7 +1760,7 @@ private fun AdminDashboard(
                                 }
                                 item {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedTextField(
+                                        RajawaliTextField(
                                             value = paymentSearch,
                                             onValueChange = { paymentSearch = it },
                                             label = { Text("Cari pembayaran") },
@@ -1878,6 +1884,7 @@ private fun AdminDashboard(
                             }
                         )
                     }
+                    item { AdminDataManagementCard(role) }
                     item { AdminSignOutButton(onSignOut) }
                 }
             }
@@ -1919,7 +1926,7 @@ private fun AdminDashboard(
                     }
                 }
                 item {
-                    OutlinedTextField(
+                    RajawaliTextField(
                         value = inventorySearch,
                         onValueChange = { inventorySearch = it.take(80) },
                         modifier = Modifier.fillMaxWidth(),
@@ -2060,7 +2067,7 @@ private fun AdminBillingProposalForm(
                     }
                 }
             }
-            OutlinedTextField(
+            RajawaliTextField(
                 value = description,
                 onValueChange = { description = it.take(500) },
                 label = { Text("Judul / keterangan penawaran") },
@@ -2068,7 +2075,7 @@ private fun AdminBillingProposalForm(
                 minLines = 2,
                 maxLines = 3
             )
-            OutlinedTextField(
+            RajawaliTextField(
                 value = lineDescription,
                 onValueChange = { lineDescription = it.take(250) },
                 label = { Text("Rincian jasa / suku cadang") },
@@ -2076,7 +2083,7 @@ private fun AdminBillingProposalForm(
                 singleLine = true
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                RajawaliTextField(
                     value = quantity,
                     onValueChange = { quantity = it.filter(Char::isDigit).take(6) },
                     label = { Text("Jumlah") },
@@ -2084,7 +2091,7 @@ private fun AdminBillingProposalForm(
                     modifier = Modifier.weight(1f),
                     singleLine = true
                 )
-                OutlinedTextField(
+                RajawaliTextField(
                     value = unitPrice,
                     onValueChange = { unitPrice = it.filter(Char::isDigit).take(12) },
                     label = { Text("Harga satuan (Rp)") },
@@ -2095,7 +2102,7 @@ private fun AdminBillingProposalForm(
             }
             val total = (quantity.toDoubleOrNull() ?: 0.0) * (unitPrice.toLongOrNull() ?: 0L)
             Text("Total penawaran ${formatRupiah(total)}", fontWeight = FontWeight.Bold)
-            OutlinedTextField(
+            RajawaliTextField(
                 value = dueDate,
                 onValueChange = { dueDate = it.take(10) },
                 label = { Text("Batas penawaran (YYYY-MM-DD, opsional)") },
@@ -2305,7 +2312,7 @@ private fun AdminBillingProposalCard(
             }
             if (proposal.status == "accepted" && proposal.paymentStatus == "pending") {
                 Text("Bukti: ${formatRupiah(proposal.paymentAmount)} · ${proposal.transactionAt?.take(10).orEmpty()}", color = Muted, fontSize = 12.sp)
-                OutlinedTextField(
+                RajawaliTextField(
                     value = reviewerNote,
                     onValueChange = { reviewerNote = it.take(500) },
                     label = { Text("Catatan penolakan (wajib jika ditolak)") },
@@ -2401,7 +2408,7 @@ private fun AdminStaffManagementCard(
         ) {
             Text("KELOLA AKUN STAF", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Text("Undang staf melalui Supabase Auth. Staf akan membuat password dari email undangan.", color = Muted, fontSize = 12.sp)
-            OutlinedTextField(
+            RajawaliTextField(
                 value = email,
                 onValueChange = { email = it.take(254) },
                 label = { Text("Email staf") },
@@ -2545,6 +2552,208 @@ private fun AdminHistoryArchiveCard(
 }
 
 @Composable
+private fun AdminDataManagementCard(role: String) {
+    if (role !in setOf("super_admin", "owner")) return
+    val scope = rememberCoroutineScope()
+    val categories = listOf(
+        "bookings" to "Booking",
+        "invoices" to "Invoice",
+        "payments" to "Pembayaran",
+        "payment_proofs" to "Bukti pembayaran",
+        "billing_proposals" to "Penawaran tagihan",
+        "expenses" to "Pengeluaran",
+        "inventory_movements" to "Mutasi stok",
+        "support_chat" to "Chat dukungan",
+        "telegram_ops" to "Operasional Telegram",
+        "archives" to "Arsip"
+    )
+    var selected by remember { mutableStateOf<Set<String>>(setOf("bookings")) }
+    var counts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var dateFrom by rememberSaveable { mutableStateOf("") }
+    var dateTo by rememberSaveable { mutableStateOf("") }
+    var status by rememberSaveable { mutableStateOf("") }
+    var restartSequences by rememberSaveable { mutableStateOf(false) }
+    var confirmText by rememberSaveable { mutableStateOf("") }
+    var showConfirm by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var previewText by remember { mutableStateOf("") }
+    var resultText by rememberSaveable { mutableStateOf("") }
+    var errorText by rememberSaveable { mutableStateOf("") }
+
+    fun loadCounts(showPreview: Boolean) {
+        scope.launch {
+            busy = true
+            errorText = ""
+            try {
+                val rows = AdminData.previewOperationalCounts(dateFrom, dateTo, status)
+                counts = rows.associate { it.category to it.recordCount }
+                if (showPreview) {
+                    previewText = if (rows.isEmpty()) {
+                        "Tidak ada data untuk filter ini."
+                    } else {
+                        rows.joinToString("\n") { "${it.category}: ${it.recordCount}" }
+                    }
+                }
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                Log.e("RajawaliMotorAdmin", "Could not preview operational counts.", failure)
+                errorText = failure.toCustomerError()
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("DATA MANAGEMENT / RESET DATA", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(
+                "Hapus data operasional terpilih secara permanen di server. Tindakan ini tidak dapat dibatalkan; periksa pratinjau jumlah sebelum menjalankan.",
+                color = Muted,
+                fontSize = 12.sp
+            )
+            categories.forEach { (category, label) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = category in selected,
+                        onCheckedChange = { checked ->
+                            selected = if (checked) selected + category else selected - category
+                        },
+                        enabled = !busy
+                    )
+                    Text(label, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                    Text(
+                        counts[category]?.toString() ?: "—",
+                        color = Muted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+            RajawaliTextField(
+                value = dateFrom,
+                onValueChange = { dateFrom = it.take(10) },
+                label = { Text("Tanggal dari (YYYY-MM-DD, opsional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            RajawaliTextField(
+                value = dateTo,
+                onValueChange = { dateTo = it.take(10) },
+                label = { Text("Tanggal sampai (YYYY-MM-DD, opsional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            RajawaliTextField(
+                value = status,
+                onValueChange = { status = it.take(80) },
+                label = { Text("Status (opsional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = restartSequences,
+                    onCheckedChange = { restartSequences = it },
+                    enabled = !busy
+                )
+                Text("Restart sequence setelah reset", fontSize = 13.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { loadCounts(false) },
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f)
+                ) { Text("Muat jumlah") }
+                OutlinedButton(
+                    onClick = { loadCounts(true) },
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f)
+                ) { Text("Pratinjau") }
+            }
+            if (busy) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text("Memproses...", color = Muted, fontSize = 12.sp)
+                }
+            }
+            if (previewText.isNotBlank()) {
+                Text(previewText, color = Muted, fontSize = 12.sp)
+            }
+            RajawaliTextField(
+                value = confirmText,
+                onValueChange = { confirmText = it.take(20) },
+                label = { Text("Ketik RESET untuk konfirmasi") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Button(
+                onClick = { showConfirm = true },
+                enabled = !busy && selected.isNotEmpty() && confirmText == "RESET",
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Jalankan reset")
+            }
+            if (resultText.isNotBlank()) Text(resultText, color = SuccessTint, fontSize = 12.sp)
+            if (errorText.isNotBlank()) Text(errorText, color = DangerTint, fontSize = 12.sp)
+        }
+    }
+
+    if (showConfirm) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showConfirm = false },
+            title = { Text("Reset data terpilih?") },
+            text = {
+                Text(
+                    "Kategori berikut akan dihapus permanen di server: ${selected.joinToString(", ")}." +
+                        " Tindakan ini tidak dapat dibatalkan."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showConfirm = false
+                        scope.launch {
+                            busy = true
+                            errorText = ""
+                            resultText = ""
+                            try {
+                                resultText = AdminData.runDataManagement(
+                                    categories = selected.toList(),
+                                    dateFrom = dateFrom,
+                                    dateTo = dateTo,
+                                    status = status,
+                                    restartSequences = restartSequences
+                                )
+                                confirmText = ""
+                                val rows = AdminData.previewOperationalCounts(dateFrom, dateTo, status)
+                                counts = rows.associate { it.category to it.recordCount }
+                            } catch (failure: CancellationException) {
+                                throw failure
+                            } catch (failure: Exception) {
+                                Log.e("RajawaliMotorAdmin", "Data management reset failed.", failure)
+                                errorText = failure.toCustomerError()
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    },
+                    enabled = !busy
+                ) { Text("Ya, jalankan reset") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirm = false }, enabled = !busy) { Text("Batal") }
+            },
+            containerColor = Panel
+        )
+    }
+}
+
+@Composable
 private fun AdminPaymentSettingsForm(
     settings: PaymentSettingsRecord,
     busy: Boolean,
@@ -2578,13 +2787,14 @@ private fun AdminPaymentSettingsForm(
         }
     }
 
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
         Column(
             Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("KONTAK CS & PEMBAYARAN CUSTOMER", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            OutlinedTextField(
+            RajawaliTextField(
                 value = customerServiceWhatsapp,
                 onValueChange = { value ->
                     customerServiceWhatsapp = value.filter { it.isDigit() || it == '+' || it == ' ' || it == '-' }.take(24)
@@ -2636,7 +2846,7 @@ private fun AdminPaymentSettingsForm(
                 }
             }
             Text("Midtrans memerlukan server key yang tersimpan di Supabase Edge Function Secrets.", color = Muted, fontSize = 11.sp)
-            OutlinedTextField(
+            RajawaliTextField(
                 value = bankName,
                 onValueChange = { bankName = it },
                 label = { Text("Nama bank") },
@@ -2644,7 +2854,7 @@ private fun AdminPaymentSettingsForm(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            RajawaliTextField(
                 value = bankAccountNumber,
                 onValueChange = { bankAccountNumber = it },
                 label = { Text("Nomor rekening") },
@@ -2652,7 +2862,7 @@ private fun AdminPaymentSettingsForm(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            RajawaliTextField(
                 value = bankAccountName,
                 onValueChange = { bankAccountName = it },
                 label = { Text("Nama pemilik rekening") },
@@ -2681,7 +2891,31 @@ private fun AdminPaymentSettingsForm(
                     }
                 )
             }
-            OutlinedTextField(
+            if (qrisImageUrl.isNotBlank()) {
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            val oldUrl = qrisImageUrl
+                            qrisImageUrl = ""
+                            enabledMethods = enabledMethods - "qris"
+                            try {
+                                AdminData.deletePaymentQrisImage(oldUrl)
+                            } catch (failure: CancellationException) {
+                                throw failure
+                            } catch (_: Exception) {
+                                // The field is cleared either way; an orphaned
+                                // object can be cleaned up later.
+                            }
+                            notice = "Gambar QRIS dihapus. Tekan Simpan untuk memperbarui tampilan ke customer."
+                        }
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Hapus gambar QRIS")
+                }
+            }
+            RajawaliTextField(
                 value = instructions,
                 onValueChange = { instructions = it },
                 label = { Text("Petunjuk pembayaran") },
@@ -2732,6 +2966,578 @@ private fun AdminPaymentSettingsForm(
             }
         }
     }
+    AdminPaymentMethodsCard()
+    }
+}
+
+@Composable
+private fun PaymentMethodEditSection(
+    method: PaymentMethodRecord,
+    busy: Boolean,
+    onOpenImagePicker: () -> Unit,
+    onRemoveImage: () -> Unit,
+    onSave: (PaymentMethodRecord) -> Unit,
+    onCancel: () -> Unit
+) {
+    var label by rememberSaveable(method.id) { mutableStateOf(method.label) }
+    var instructions by rememberSaveable(method.id) { mutableStateOf(method.instructions.orEmpty()) }
+    var bankName by rememberSaveable(method.id) { mutableStateOf(method.bankName.orEmpty()) }
+    // (length caps mirror the payment_methods CHECK constraints)
+    var accountNumber by rememberSaveable(method.id) { mutableStateOf(method.accountNumber.orEmpty()) }
+    var accountName by rememberSaveable(method.id) { mutableStateOf(method.accountName.orEmpty()) }
+    val showBankFields = method.kind == "bank_transfer" ||
+        bankName.isNotBlank() || accountNumber.isNotBlank() || accountName.isNotBlank()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        RajawaliTextField(
+            value = label,
+            onValueChange = { label = it.take(80) },
+            label = { Text("Nama metode") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        RajawaliTextField(
+            value = instructions,
+            onValueChange = { instructions = it.take(500) },
+            label = { Text("Petunjuk pembayaran") },
+            minLines = 2,
+            maxLines = 4,
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (showBankFields) {
+            RajawaliTextField(
+                value = bankName,
+                onValueChange = { bankName = it.take(100) },
+                label = { Text("Nama bank") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            RajawaliTextField(
+                value = accountNumber,
+                onValueChange = { accountNumber = it.take(80) },
+                label = { Text("Nomor rekening") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            RajawaliTextField(
+                value = accountName,
+                onValueChange = { accountName = it.take(120) },
+                label = { Text("Nama pemilik rekening") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        if (!method.imageUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = method.imageUrl,
+                contentDescription = localizedUiText("Gambar ${method.label}"),
+                modifier = Modifier.width(200.dp).clip(RoundedCornerShape(10.dp))
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = onOpenImagePicker,
+                enabled = !busy,
+                modifier = Modifier.weight(1f)
+            ) { Text("Ganti gambar") }
+            if (!method.imageUrl.isNullOrBlank()) {
+                OutlinedButton(
+                    onClick = onRemoveImage,
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f)
+                ) { Text("Hapus gambar") }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onCancel, enabled = !busy, modifier = Modifier.weight(1f)) {
+                Text("Batal")
+            }
+            Button(
+                onClick = {
+                    onSave(
+                        method.copy(
+                            label = label.trim(),
+                            instructions = instructions.trim().takeIf(String::isNotBlank),
+                            bankName = bankName.trim().takeIf(String::isNotBlank),
+                            accountNumber = accountNumber.trim().takeIf(String::isNotBlank),
+                            accountName = accountName.trim().takeIf(String::isNotBlank)
+                        )
+                    )
+                },
+                enabled = !busy && label.isNotBlank(),
+                modifier = Modifier.weight(1f)
+            ) { Text("Simpan") }
+        }
+    }
+}
+
+@Composable
+private fun AdminPaymentMethodsCard() {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var methods by remember { mutableStateOf<List<PaymentMethodRecord>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var notice by rememberSaveable { mutableStateOf("") }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingDelete by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAdd by rememberSaveable { mutableStateOf(false) }
+    var imageTargetId by rememberSaveable { mutableStateOf<String?>(null) }
+    var addImageUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var refreshToken by remember { mutableStateOf(0) }
+
+    fun reload() {
+        refreshToken += 1
+    }
+
+    LaunchedEffect(refreshToken) {
+        loading = true
+        try {
+            methods = AdminData.fetchPaymentMethods()
+            notice = ""
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: Exception) {
+            Log.e("RajawaliMotorAdmin", "Could not load payment methods.", failure)
+            notice = failure.toCustomerError()
+        } finally {
+            loading = false
+        }
+    }
+
+    val methodImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            retainDocumentPermission(context, uri)
+            val target = imageTargetId
+            imageTargetId = null
+            scope.launch {
+                busy = true
+                try {
+                    val uploadedUrl = AdminData.uploadPaymentMethodImage(context, uri)
+                    when {
+                        target == "add" -> addImageUrl = uploadedUrl
+                        target != null -> {
+                            val method = methods.firstOrNull { it.id == target }
+                            if (method != null) {
+                                AdminData.savePaymentMethod(method.copy(imageUrl = uploadedUrl))
+                                reload()
+                            }
+                        }
+                    }
+                    notice = "Gambar metode pembayaran diperbarui."
+                } catch (failure: CancellationException) {
+                    throw failure
+                } catch (failure: Exception) {
+                    Log.e("RajawaliMotorAdmin", "Could not upload payment method image.", failure)
+                    notice = failure.toCustomerError()
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
+    fun moveMethod(method: PaymentMethodRecord, direction: Int) {
+        val index = methods.indexOfFirst { it.id == method.id }
+        val targetIndex = index + direction
+        if (index < 0 || targetIndex !in methods.indices) return
+        val reordered = methods.toMutableList().apply {
+            val item = removeAt(index)
+            add(targetIndex, item)
+        }
+        scope.launch {
+            busy = true
+            try {
+                reordered.forEachIndexed { position, item ->
+                    val order = (position + 1) * 10
+                    if (item.sortOrder != order) {
+                        AdminData.savePaymentMethod(item.copy(sortOrder = order))
+                    }
+                }
+                reload()
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                Log.e("RajawaliMotorAdmin", "Could not reorder payment methods.", failure)
+                notice = failure.toCustomerError()
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("METODE PEMBAYARAN", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(
+                "Atur urutan, tampilkan/sembunyikan, dan gambar setiap metode. Metode sistem tidak dapat dihapus permanen; menonaktifkannya menyembunyikannya dari customer.",
+                color = Muted,
+                fontSize = 12.sp
+            )
+            if (loading && methods.isEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text("Memuat metode pembayaran...", color = Muted, fontSize = 12.sp)
+                }
+            } else if (methods.isEmpty()) {
+                Text("Belum ada metode pembayaran tambahan. Gunakan Tambah metode untuk membuat metode kustom.", color = Muted, fontSize = 12.sp)
+            }
+            methods.forEachIndexed { index, method ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            editingId = if (editingId == method.id) null else method.id
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(method.label, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(
+                                "${paymentMethodKindLabel(method.kind)} · ${if (method.isActive) "Aktif" else "Nonaktif"}${if (method.isSystem) " · Sistem" else ""}",
+                                color = Muted,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Switch(
+                            checked = method.isActive,
+                            onCheckedChange = { active ->
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        AdminData.savePaymentMethod(method.copy(isActive = active))
+                                        reload()
+                                    } catch (failure: CancellationException) {
+                                        throw failure
+                                    } catch (failure: Exception) {
+                                        Log.e("RajawaliMotorAdmin", "Could not toggle payment method.", failure)
+                                        notice = failure.toCustomerError()
+                                    } finally {
+                                        busy = false
+                                    }
+                                }
+                            },
+                            enabled = !busy
+                        )
+                        IconButton(
+                            onClick = { moveMethod(method, -1) },
+                            enabled = !busy && index > 0
+                        ) {
+                            Icon(Icons.Filled.ArrowUpward, contentDescription = localizedUiText("Pindah ke atas"))
+                        }
+                        IconButton(
+                            onClick = { moveMethod(method, 1) },
+                            enabled = !busy && index < methods.lastIndex
+                        ) {
+                            Icon(Icons.Filled.ArrowDownward, contentDescription = localizedUiText("Pindah ke bawah"))
+                        }
+                        IconButton(
+                            onClick = {
+                                if (method.isSystem) {
+                                    scope.launch {
+                                        busy = true
+                                        try {
+                                            AdminData.savePaymentMethod(
+                                                method.copy(isActive = false, imageUrl = null)
+                                            )
+                                            reload()
+                                            notice = "Metode sistem dinonaktifkan dan gambarnya dibersihkan."
+                                        } catch (failure: CancellationException) {
+                                            throw failure
+                                        } catch (failure: Exception) {
+                                            Log.e("RajawaliMotorAdmin", "Could not deactivate payment method.", failure)
+                                            notice = failure.toCustomerError()
+                                        } finally {
+                                            busy = false
+                                        }
+                                    }
+                                } else {
+                                    pendingDelete = method.id
+                                }
+                            },
+                            enabled = !busy
+                        ) {
+                            Icon(Icons.Filled.Delete, contentDescription = localizedUiText("Hapus metode"), tint = DangerTint)
+                        }
+                    }
+                    if (editingId == method.id) {
+                        PaymentMethodEditSection(
+                            method = method,
+                            busy = busy,
+                            onOpenImagePicker = {
+                                imageTargetId = method.id
+                                methodImagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+                            },
+                            onRemoveImage = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        AdminData.savePaymentMethod(method.copy(imageUrl = null))
+                                        method.imageUrl?.let { oldUrl ->
+                                            try {
+                                                AdminData.deletePaymentQrisImage(oldUrl)
+                                            } catch (_: Exception) {
+                                                // Field already cleared; object cleanup is best effort.
+                                            }
+                                        }
+                                        reload()
+                                        notice = "Gambar metode pembayaran dihapus."
+                                    } catch (failure: CancellationException) {
+                                        throw failure
+                                    } catch (failure: Exception) {
+                                        Log.e("RajawaliMotorAdmin", "Could not remove payment method image.", failure)
+                                        notice = failure.toCustomerError()
+                                    } finally {
+                                        busy = false
+                                    }
+                                }
+                            },
+                            onSave = { updated ->
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        AdminData.savePaymentMethod(updated)
+                                        editingId = null
+                                        reload()
+                                        notice = "Metode pembayaran disimpan."
+                                    } catch (failure: CancellationException) {
+                                        throw failure
+                                    } catch (failure: Exception) {
+                                        Log.e("RajawaliMotorAdmin", "Could not save payment method.", failure)
+                                        notice = failure.toCustomerError()
+                                    } finally {
+                                        busy = false
+                                    }
+                                }
+                            },
+                            onCancel = { editingId = null }
+                        )
+                    }
+                }
+                if (index < methods.lastIndex) HorizontalDivider()
+            }
+            if (notice.isNotBlank()) Text(notice, color = Muted, fontSize = 12.sp)
+            if (busy) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text("Memproses metode pembayaran...", color = Muted, fontSize = 12.sp)
+                }
+            }
+            OutlinedButton(
+                onClick = { showAdd = !showAdd },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (showAdd) "Tutup tambah metode" else "Tambah metode")
+            }
+            if (showAdd) {
+                AdminPaymentMethodAddSection(
+                    busy = busy,
+                    imageUrl = addImageUrl,
+                    onPickImage = {
+                        imageTargetId = "add"
+                        methodImagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+                    },
+                    onRemoveImage = {
+                        val url = addImageUrl
+                        addImageUrl = null
+                        if (!url.isNullOrBlank()) {
+                            scope.launch {
+                                try {
+                                    AdminData.deletePaymentQrisImage(url)
+                                } catch (_: Exception) {
+                                    // Best effort cleanup only.
+                                }
+                            }
+                        }
+                    },
+                    onSave = { label, kind, instructions, bankName, accountNumber, accountName ->
+                        scope.launch {
+                            busy = true
+                            try {
+                                val slug = label.lowercase()
+                                    .replace(Regex("[^a-z0-9]+"), "-")
+                                    .trim('-')
+                                    .ifBlank { "metode" }
+                                val code = "$slug-${java.util.UUID.randomUUID().toString().take(6)}"
+                                AdminData.savePaymentMethod(
+                                    PaymentMethodRecord(
+                                        code = code,
+                                        label = label.trim(),
+                                        kind = kind,
+                                        instructions = instructions.trim().takeIf(String::isNotBlank),
+                                        imageUrl = addImageUrl,
+                                        bankName = bankName.trim().takeIf(String::isNotBlank),
+                                        accountNumber = accountNumber.trim().takeIf(String::isNotBlank),
+                                        accountName = accountName.trim().takeIf(String::isNotBlank),
+                                        isActive = true,
+                                        isSystem = false,
+                                        sortOrder = (methods.maxOfOrNull(PaymentMethodRecord::sortOrder) ?: 0) + 1
+                                    )
+                                )
+                                addImageUrl = null
+                                showAdd = false
+                                reload()
+                                notice = "Metode pembayaran baru ditambahkan."
+                            } catch (failure: CancellationException) {
+                                throw failure
+                            } catch (failure: Exception) {
+                                Log.e("RajawaliMotorAdmin", "Could not add payment method.", failure)
+                                notice = failure.toCustomerError()
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    pendingDelete?.let { methodId ->
+        val method = methods.firstOrNull { it.id == methodId }
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Hapus metode ini?") },
+            text = { Text("${method?.label.orEmpty()} akan dihapus permanen dari daftar metode pembayaran.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDelete = null
+                        scope.launch {
+                            busy = true
+                            try {
+                                AdminData.deletePaymentMethod(methodId)
+                                method?.imageUrl?.let { url ->
+                                    try {
+                                        AdminData.deletePaymentQrisImage(url)
+                                    } catch (_: Exception) {
+                                        // Best effort cleanup only.
+                                    }
+                                }
+                                reload()
+                                notice = "Metode pembayaran dihapus."
+                            } catch (failure: CancellationException) {
+                                throw failure
+                            } catch (failure: Exception) {
+                                Log.e("RajawaliMotorAdmin", "Could not delete payment method.", failure)
+                                notice = failure.toCustomerError()
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    },
+                    enabled = !busy
+                ) { Text("Hapus") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }, enabled = !busy) { Text("Batal") }
+            },
+            containerColor = Panel
+        )
+    }
+}
+
+private fun paymentMethodKindLabel(kind: String): String = when (kind) {
+    "bank_transfer" -> "Transfer bank"
+    "qris" -> "QRIS"
+    "midtrans" -> "Midtrans"
+    else -> "Kustom"
+}
+
+@Composable
+private fun AdminPaymentMethodAddSection(
+    busy: Boolean,
+    imageUrl: String?,
+    onPickImage: () -> Unit,
+    onRemoveImage: () -> Unit,
+    onSave: (String, String, String, String, String, String) -> Unit
+) {
+    var label by rememberSaveable { mutableStateOf("") }
+    var kind by rememberSaveable { mutableStateOf("custom") }
+    var instructions by rememberSaveable { mutableStateOf("") }
+    var bankName by rememberSaveable { mutableStateOf("") }
+    var accountNumber by rememberSaveable { mutableStateOf("") }
+    var accountName by rememberSaveable { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        RajawaliTextField(
+            value = label,
+            onValueChange = { label = it.take(80) },
+            label = { Text("Nama metode") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        NativeDropdown(
+            "Jenis metode",
+            kind,
+            listOf(
+                "custom" to "Kustom",
+                "qris" to "QRIS",
+                "bank_transfer" to "Transfer bank"
+            )
+        ) { kind = it }
+        RajawaliTextField(
+            value = instructions,
+            onValueChange = { instructions = it.take(500) },
+            label = { Text("Petunjuk pembayaran (opsional)") },
+            minLines = 2,
+            maxLines = 4,
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (kind == "bank_transfer") {
+            RajawaliTextField(
+                value = bankName,
+                onValueChange = { bankName = it.take(100) },
+                label = { Text("Nama bank") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            RajawaliTextField(
+                value = accountNumber,
+                onValueChange = { accountNumber = it.take(80) },
+                label = { Text("Nomor rekening") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            RajawaliTextField(
+                value = accountName,
+                onValueChange = { accountName = it.take(120) },
+                label = { Text("Nama pemilik rekening") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        if (!imageUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = localizedUiText("Gambar metode baru"),
+                modifier = Modifier.width(200.dp).clip(RoundedCornerShape(10.dp))
+            )
+            OutlinedButton(onClick = onRemoveImage, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text("Hapus gambar")
+            }
+        }
+        OutlinedButton(onClick = onPickImage, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+            Text("Pilih gambar (opsional)")
+        }
+        Button(
+            onClick = {
+                onSave(label, kind, instructions, bankName, accountNumber, accountName)
+                label = ""
+                instructions = ""
+                bankName = ""
+                accountNumber = ""
+                accountName = ""
+                kind = "custom"
+            },
+            enabled = !busy && label.isNotBlank(),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Simpan metode baru") }
+    }
 }
 
 @Composable
@@ -2777,7 +3583,7 @@ private fun AdminProfileDialog(
                         Text(if (busy) "Memproses..." else "Ganti avatar")
                     }
                 }
-                OutlinedTextField(
+                RajawaliTextField(
                     value = profile?.fullName.orEmpty(),
                     onValueChange = { onNameChange(it.take(120)) },
                     label = { Text("Nama tampilan") },
@@ -2890,14 +3696,14 @@ private fun AdminAiAgentPanel(
                             )
                             Text("Aktifkan AI customer service dan perencana Telegram", fontSize = 12.sp)
                         }
-                        OutlinedTextField(
+                        RajawaliTextField(
                             value = settings.model,
                             onValueChange = { settings = settings.copy(model = it.take(120)) },
                             label = { Text("Model AI") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        OutlinedTextField(
+                        RajawaliTextField(
                             value = settings.endpoint,
                             onValueChange = { settings = settings.copy(endpoint = it.take(2_000)) },
                             label = { Text("Endpoint OpenAI-compatible (HTTPS)") },
@@ -2905,7 +3711,7 @@ private fun AdminAiAgentPanel(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        OutlinedTextField(
+                        RajawaliTextField(
                             value = settings.temperature.toString(),
                             onValueChange = { value ->
                                 value.toDoubleOrNull()?.takeIf { it in 0.0..1.0 }?.let {
@@ -2917,7 +3723,7 @@ private fun AdminAiAgentPanel(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        OutlinedTextField(
+                        RajawaliTextField(
                             value = settings.systemPrompt,
                             onValueChange = { settings = settings.copy(systemPrompt = it.take(8_000)) },
                             label = { Text("Instruksi customer service") },
@@ -2925,7 +3731,7 @@ private fun AdminAiAgentPanel(
                             maxLines = 8,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        OutlinedTextField(
+                        RajawaliTextField(
                             value = providerApiKey,
                             onValueChange = { providerApiKey = it.take(8_192) },
                             label = { Text("API key provider") },
@@ -2943,7 +3749,7 @@ private fun AdminAiAgentPanel(
                             )
                             Text("Aktifkan bot Telegram", fontSize = 12.sp)
                         }
-                        OutlinedTextField(
+                        RajawaliTextField(
                             value = telegramBotToken,
                             onValueChange = { telegramBotToken = it.take(8_192) },
                             label = { Text("Token bot Telegram") },
@@ -2953,7 +3759,7 @@ private fun AdminAiAgentPanel(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        OutlinedTextField(
+                        RajawaliTextField(
                             value = telegramWebhookSecret,
                             onValueChange = { telegramWebhookSecret = it.filter { char -> char.isLetterOrDigit() || char == '_' || char == '-' }.take(256) },
                             label = { Text("Secret webhook Telegram") },
@@ -2964,7 +3770,7 @@ private fun AdminAiAgentPanel(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Text("Pemetaan Telegram ID ke UUID staf", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                        OutlinedTextField(
+                        RajawaliTextField(
                             value = bindingsDraft,
                             onValueChange = { bindingsDraft = it.take(8_000) },
                             label = { Text("Objek JSON") },
@@ -3405,7 +4211,7 @@ private fun AdminInvoiceForm(
                     }
                 }
             }
-            OutlinedTextField(
+            RajawaliTextField(
                 value = description,
                 onValueChange = { description = it.take(500) },
                 label = { Text("Uraian servis / invoice") },
@@ -3432,7 +4238,7 @@ private fun AdminInvoiceForm(
                                 if (lineIndex == index) current.copy(itemType = type) else current
                             }
                         }
-                        OutlinedTextField(
+                        RajawaliTextField(
                             value = line.description,
                             onValueChange = { value ->
                                 lines = lines.mapIndexed { lineIndex, current ->
@@ -3444,7 +4250,7 @@ private fun AdminInvoiceForm(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
+                            RajawaliTextField(
                                 value = line.quantity,
                                 onValueChange = { value ->
                                     lines = lines.mapIndexed { lineIndex, current ->
@@ -3456,7 +4262,7 @@ private fun AdminInvoiceForm(
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
-                            OutlinedTextField(
+                            RajawaliTextField(
                                 value = line.unitPrice,
                                 onValueChange = { value ->
                                     lines = lines.mapIndexed { lineIndex, current ->
@@ -3481,7 +4287,7 @@ private fun AdminInvoiceForm(
                                     }
                                 }
                             }
-                            OutlinedTextField(
+                            RajawaliTextField(
                                 value = line.unit,
                                 onValueChange = { value ->
                                     lines = lines.mapIndexed { lineIndex, current ->
@@ -3513,7 +4319,7 @@ private fun AdminInvoiceForm(
                 sign * (kotlin.math.round(quantity * unitPrice * 100) / 100)
             }
             Text("Total invoice ${formatRupiah(total.coerceAtLeast(0.0))}", fontWeight = FontWeight.Bold)
-            OutlinedTextField(
+            RajawaliTextField(
                 value = receivedAmount,
                 onValueChange = { receivedAmount = it.filter(Char::isDigit) },
                 label = { Text("Sudah diterima (Rp)") },
@@ -3543,7 +4349,7 @@ private fun AdminInvoiceForm(
                 }
             }
             Text("Nominal awal dicatat sebagai pembayaran yang sudah diterima.", color = Muted, fontSize = 11.sp)
-            OutlinedTextField(
+            RajawaliTextField(
                 value = dueDate,
                 onValueChange = { dueDate = it.take(10) },
                 label = { Text("Jatuh tempo (YYYY-MM-DD, opsional)") },
@@ -3686,7 +4492,7 @@ private fun AdminInvoiceCard(
             onDismissRequest = { showCancelDialog = false },
             title = { Text("Batalkan invoice ${invoice.invoiceNumber}") },
             text = {
-                OutlinedTextField(
+                RajawaliTextField(
                     value = cancelReason,
                     onValueChange = { cancelReason = it.take(500) },
                     label = { Text("Alasan pembatalan (wajib)") },
@@ -3744,7 +4550,7 @@ private fun AdminPaymentProofCard(
                 onOpen = onOpen,
                 onDownload = onDownload
             )
-            OutlinedTextField(
+            RajawaliTextField(
                 value = rejectionNote,
                 onValueChange = { rejectionNote = it.take(500) },
                 label = { Text("Catatan jika bukti ditolak") },
@@ -3829,7 +4635,7 @@ private fun AdminPaymentForm(
                     },
                     onSelect = { selectedInvoiceId = it }
                 )
-                OutlinedTextField(
+                RajawaliTextField(
                     value = amount,
                     onValueChange = { amount = it.filter(Char::isDigit).take(12) },
                     label = { Text("Nominal diterima (Rp)") },
@@ -3838,14 +4644,14 @@ private fun AdminPaymentForm(
                     modifier = Modifier.fillMaxWidth()
                 )
                 NativeDropdown("Metode pembayaran", method, methods) { method = it }
-                OutlinedTextField(
+                RajawaliTextField(
                     value = reference,
                     onValueChange = { reference = it.take(160) },
                     label = { Text("Referensi (opsional)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                RajawaliTextField(
                     value = paymentNotes,
                     onValueChange = { paymentNotes = it.take(500) },
                     label = { Text("Catatan pembayaran (opsional)") },
@@ -3858,6 +4664,9 @@ private fun AdminPaymentForm(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (receiptUri == null) "Pilih bukti pembayaran (opsional)" else "Bukti pembayaran dipilih")
+                }
+                receiptUri?.let { uri ->
+                    PickedFilePreview(uri = uri, onClear = { receiptUri = null })
                 }
                 Text("Format JPG, PNG, atau PDF; maksimal 5 MB.", color = Muted, fontSize = 11.sp)
                 if (validationError.isNotBlank()) Text(validationError, color = DangerTint, fontSize = 12.sp)
@@ -4031,8 +4840,8 @@ private fun AdminExpenseForm(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("CATAT PENGELUARAN", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             NativeDropdown("Kategori", category, EXPENSE_CATEGORIES.map { it to it }) { category = it }
-            OutlinedTextField(description, { description = it.take(500) }, label = { Text("Uraian") }, minLines = 2, maxLines = 3, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(
+            RajawaliTextField(description, { description = it.take(500) }, label = { Text("Uraian") }, minLines = 2, maxLines = 3, modifier = Modifier.fillMaxWidth())
+            RajawaliTextField(
                 amount,
                 { amount = it.filter(Char::isDigit).take(12) },
                 label = { Text("Nominal (Rp)") },
@@ -4041,25 +4850,28 @@ private fun AdminExpenseForm(
                 modifier = Modifier.fillMaxWidth()
             )
             NativeDropdown("Metode pembayaran", method, methods) { method = it }
-            OutlinedTextField(reference, { reference = it.take(160) }, label = { Text("Referensi (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            RajawaliTextField(reference, { reference = it.take(160) }, label = { Text("Referensi (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             NativeDropdown(
                 "Pemasok",
                 supplierId,
                 listOf("" to "Tanpa supplier") + suppliers.map { it.id to it.name }
             ) { supplierId = it }
-            OutlinedTextField(recipient, { recipient = it.take(160) }, label = { Text("Penerima (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            RajawaliTextField(recipient, { recipient = it.take(160) }, label = { Text("Penerima (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             NativeDropdown(
                 "Status pembayaran",
                 paymentStatus,
                 listOf("paid" to "Sudah dibayar", "unpaid" to "Belum dibayar")
             ) { paymentStatus = it }
-            OutlinedTextField(notes, { notes = it.take(500) }, label = { Text("Catatan (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            RajawaliTextField(notes, { notes = it.take(500) }, label = { Text("Catatan (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedButton(
                 onClick = { attachmentPicker.launch(arrayOf("image/jpeg", "image/png", "application/pdf")) },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (attachmentUri == null) "Pilih bukti pengeluaran (opsional)" else "Bukti pengeluaran dipilih")
+            }
+            attachmentUri?.let { uri ->
+                PickedFilePreview(uri = uri, onClear = { attachmentUri = null })
             }
             if (validationError.isNotBlank()) Text(validationError, color = DangerTint, fontSize = 12.sp)
             Button(
@@ -4152,7 +4964,7 @@ private fun AdminExpenseCard(
             onDismissRequest = { showVoidDialog = false },
             title = { Text("Void pengeluaran") },
             text = {
-                OutlinedTextField(
+                RajawaliTextField(
                     value = voidReason,
                     onValueChange = { voidReason = it.take(500) },
                     label = { Text("Alasan void (wajib)") },
@@ -4215,8 +5027,8 @@ private fun AdminInventoryForms(
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("TAMBAH PEMASOK", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                OutlinedTextField(supplierName, { supplierName = it.take(160) }, label = { Text("Nama pemasok") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(supplierPhone, { supplierPhone = it.take(40) }, label = { Text("Telepon (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                RajawaliTextField(supplierName, { supplierName = it.take(160) }, label = { Text("Nama pemasok") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                RajawaliTextField(supplierPhone, { supplierPhone = it.take(40) }, label = { Text("Telepon (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Button(
                     onClick = {
                         validationError = if (supplierName.isBlank()) "Isi nama pemasok." else ""
@@ -4236,11 +5048,11 @@ private fun AdminInventoryForms(
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("TAMBAH BARANG", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                OutlinedTextField(sku, { sku = it.take(80) }, label = { Text("SKU") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(itemName, { itemName = it.take(180) }, label = { Text("Nama barang") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(category, { category = it.take(100) }, label = { Text("Kategori") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(unit, { unit = it.take(32) }, label = { Text("Satuan") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(
+                RajawaliTextField(sku, { sku = it.take(80) }, label = { Text("SKU") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                RajawaliTextField(itemName, { itemName = it.take(180) }, label = { Text("Nama barang") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                RajawaliTextField(category, { category = it.take(100) }, label = { Text("Kategori") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                RajawaliTextField(unit, { unit = it.take(32) }, label = { Text("Satuan") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                RajawaliTextField(
                     reorderPoint,
                     { reorderPoint = it.filter { char -> char.isDigit() || char == '.' }.take(12) },
                     label = { Text("Batas stok minimum") },
@@ -4248,7 +5060,7 @@ private fun AdminInventoryForms(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                RajawaliTextField(
                     costPrice,
                     { costPrice = it.filter(Char::isDigit).take(12) },
                     label = { Text("Harga pokok (Rp)") },
@@ -4256,7 +5068,7 @@ private fun AdminInventoryForms(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                RajawaliTextField(
                     salePrice,
                     { salePrice = it.filter(Char::isDigit).take(12) },
                     label = { Text("Harga jual (Rp)") },
@@ -4317,7 +5129,7 @@ private fun AdminInventoryForms(
                         activeItems.map { it.id to "${it.sku} · ${it.name} (${it.stockOnHand} ${it.unit})" }
                     ) { itemId = it }
                     NativeDropdown("Jenis mutasi", movementType, movementTypes) { movementType = it }
-                    OutlinedTextField(
+                    RajawaliTextField(
                         quantity,
                         { quantity = it.filter { char -> char.isDigit() || char == '.' || char == '-' }.take(14) },
                         label = { Text(if (movementType == "adjustment") "Jumlah (+/-)" else "Jumlah") },
@@ -4325,8 +5137,8 @@ private fun AdminInventoryForms(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(reason, { reason = it.take(300) }, label = { Text("Alasan") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(reference, { reference = it.take(160) }, label = { Text("Referensi (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    RajawaliTextField(reason, { reason = it.take(300) }, label = { Text("Alasan") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    RajawaliTextField(reference, { reference = it.take(160) }, label = { Text("Referensi (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (validationError.isNotBlank()) Text(validationError, color = DangerTint, fontSize = 12.sp)
                     Button(
                         onClick = {
@@ -4414,7 +5226,8 @@ private fun NativeDropdown(
         OutlinedButton(
             onClick = { expanded = true },
             enabled = options.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = RoundedCornerShape(12.dp)
         ) {
             Text(selectedLabel, modifier = Modifier.weight(1f), fontSize = 12.sp)
             Icon(Icons.Filled.Tune, contentDescription = localizedUiText("Pilih $label"), tint = BrandRed)
@@ -4599,7 +5412,7 @@ private fun BookingQueueHeader(totalCount: Int, activeCount: Int, waitingCount: 
 
 @Composable
 private fun BookingQueueSearch(search: String, onSearchChange: (String) -> Unit) {
-    OutlinedTextField(
+    RajawaliTextField(
         value = search,
         onValueChange = onSearchChange,
         modifier = Modifier.fillMaxWidth(),

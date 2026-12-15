@@ -1096,3 +1096,242 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .mobile-app.theme-light .mobile-chat-message.assistant small { color: var(--rajawali-blue-deep); }
   .mobile-app.theme-light .mobile-chat-message.user { background: var(--rajawali-blue); }
 }
+
+/* ===== PHASE 4 — floating orange topbar/tabbar, compact 3-col services,
+   red customer / blue admin bubbles, oil-pour animation, unified inputs.
+   Orange = header + bottom nav only; blue = primary/animation + Admin bubble;
+   red = Customer bubble; green = success/WhatsApp only. */
+:root {
+  --rajawali-orange: #F26B1D;
+  --rajawali-orange-deep: #D9540A;
+  --rajawali-blue: #1677FF;
+  --mobile-orange: #F26B1D;
+  --mobile-orange-deep: #D9540A;
+}
+.mobile-app .mobile-topbar {
+  position: sticky; top: calc(10px + env(safe-area-inset-top)); z-index: 50;
+  height: 64px; min-height: 64px;
+  margin: 10px 12px 6px; padding: 8px 14px;
+  border-radius: 18px; border: 0;
+  background: linear-gradient(180deg, var(--rajawali-orange), var(--rajawali-orange-deep));
+  color: #FFFFFF; box-shadow: 0 12px 32px rgba(217, 84, 10, .32);
+  display: flex; align-items: center; gap: 9px;
+}
+.mobile-app .mobile-brand { display: inline-flex; align-items: center; margin-right: auto; color: #FFFFFF; }
+.mobile-app .mobile-brand-text { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1; }
+.mobile-app .mobile-brand-mark { height: 32px; }
+.mobile-app .mobile-brand-mark img { height: 32px; width: auto; }
+.mobile-app .mobile-topbar .brand-logo-light { display: block !important; }
+.mobile-app .mobile-topbar .brand-logo-dark { display: none !important; }
+.mobile-app .mobile-brand-mark::after {
+  -webkit-mask-image: url('/logo/rajawali-logo.png'); mask-image: url('/logo/rajawali-logo.png');
+}
+.mobile-app .mobile-brand-tagline { font-size: 8px; letter-spacing: 2.4px; line-height: 1.1; color: #FFFFFF !important; }
+.mobile-app .mobile-topbar .icon-button,
+.mobile-app .mobile-topbar .avatar-button {
+  color: #FFFFFF; background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.5);
+}
+.mobile-app .mobile-topbar .mobile-language-select {
+  color: #FFFFFF; background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.5);
+}
+.mobile-app .mobile-topbar .mobile-language-select option { color: #141414; background: #FFFFFF; }
+.mobile-app.theme-light .mobile-topbar .icon-button,
+.mobile-app.theme-light .mobile-topbar .avatar-button,
+.mobile-app.theme-light .mobile-topbar .mobile-language-select {
+  color: #FFFFFF; background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.5);
+}
+.mobile-app.theme-light .mobile-topbar .mobile-brand-tagline { color: #FFFFFF !important; }
+.mobile-app-content { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+
+/* Floating orange bottom nav */
+.mobile-app .mobile-tabbar {
+  left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom));
+  transform: none; width: auto; min-height: 64px;
+  padding: 8px 10px; border-radius: 22px; border: 0;
+  background: linear-gradient(180deg, var(--rajawali-orange), var(--rajawali-orange-deep));
+  box-shadow: 0 14px 36px rgba(217, 84, 10, .34);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.mobile-app .mobile-tab { color: rgba(255,255,255,.82); border-radius: 16px; }
+.mobile-app .mobile-tab small { color: #FFFFFF; }
+.mobile-app .mobile-tab.active { color: #FFFFFF; background: rgba(255,255,255,.20); }
+.mobile-app.theme-light .mobile-tabbar { background: linear-gradient(180deg, var(--rajawali-orange), var(--rajawali-orange-deep)); }
+.mobile-app.theme-light .mobile-tab { color: rgba(255,255,255,.82); }
+.mobile-app.theme-light .mobile-tab.active { color: #FFFFFF; background: rgba(255,255,255,.20); }
+.mobile-app .mobile-tab.active::before { display: none; }
+.mobile-app .mobile-tab.active span { transform: none; }
+.mobile-app .mobile-safe-area { display: none; }
+@media screen and (min-width: 700px) {
+  .mobile-app .mobile-tabbar { bottom: 26px; border-radius: 22px; }
+}
+@media screen and (min-width: 1000px) {
+  .mobile-app-content > .mobile-tabbar {
+    background: linear-gradient(180deg, var(--rajawali-orange), var(--rajawali-orange-deep));
+    border: 0; box-shadow: 0 14px 36px rgba(217, 84, 10, .28);
+  }
+  .mobile-app-content > .mobile-tabbar .mobile-tab { color: rgba(255,255,255,.85); }
+  .mobile-app-content > .mobile-tabbar .mobile-tab.active { background: rgba(255,255,255,.20); color: #FFFFFF; }
+  .mobile-app.theme-light .mobile-app-content > .mobile-tabbar { background: linear-gradient(180deg, var(--rajawali-orange), var(--rajawali-orange-deep)); }
+}
+
+/* Compact hero + 3-column services */
+.mobile-app .mobile-hero-card { min-height: 190px; margin-bottom: 20px; border-radius: 18px; }
+.mobile-app .hero-card-content { padding: 17px 18px; }
+.mobile-app .hero-card-content h2 { font-size: 25px; margin: 10px 0 6px; }
+.mobile-app .hero-card-content p { margin-bottom: 12px; }
+.mobile-app .hero-car-art { width: 225px; height: 126px; right: -18px; bottom: 2px; }
+.mobile-service-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mobile-service-card { min-height: 78px; padding: 10px 9px; border-radius: 13px; }
+.mobile-service-card .service-icon-wrap { width: 28px; height: 28px; margin-bottom: 6px; border-radius: 9px; }
+.mobile-service-card .service-icon-wrap svg { width: 22px; height: 22px; }
+.mobile-service-card strong { font-size: 10.5px; line-height: 1.25; }
+.mobile-service-card small { font-size: 8.5px; line-height: 1.3; }
+.mobile-service-card:hover { border-color: #1677FF; }
+.mobile-service-card:hover .service-icon-wrap { background: rgba(22,119,255,.18); }
+@media (max-width: 350px) {
+  .mobile-service-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mobile-service-card strong { font-size: 9.5px; }
+}
+@media screen and (min-width: 1000px) {
+  .mobile-service-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* New home sections: tentang / lokasi / WhatsApp CS */
+.mobile-about-card, .mobile-location-card {
+  display: grid; gap: 8px; margin-top: 14px; padding: 15px;
+  border: 1px solid var(--mobile-border); border-radius: 16px; background: rgba(255,255,255,.025);
+}
+.mobile-location-card { grid-template-columns: auto 1fr; align-items: start; }
+.mobile-location-card .mobile-secondary-button { grid-column: 1 / -1; justify-self: start; }
+.mobile-about-card h2, .mobile-location-card h2 { margin: 0; font: 800 15px 'Manrope', sans-serif; letter-spacing: -.3px; }
+.mobile-about-card p, .mobile-location-card p { margin: 0; color: var(--mobile-muted); font-size: 11px; line-height: 1.6; }
+.mobile-whatsapp-cs-button {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin-top: 12px; min-height: 46px; padding: 0 16px; border-radius: 13px;
+  background: #22C55E; color: #FFFFFF; font-size: 12px; font-weight: 800; text-decoration: none;
+}
+.mobile-app.theme-light .mobile-about-card,
+.mobile-app.theme-light .mobile-location-card { background: #FFFFFF; color: #202227; }
+
+/* Oil-pour animation (blue accents; disabled under reduced motion) */
+.oil-pour { display: inline-block; vertical-align: middle; }
+.oil-bottle { transform-box: fill-box; transform-origin: 30% 30%; }
+.oil-drop { transform-box: fill-box; transform-origin: center; }
+.mobile-app .service-part-art .oil-bottle { transform-box: fill-box; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .oil-bottle { animation: oilSway 2.4s ease-in-out infinite alternate; }
+  .oil-stream { stroke-dasharray: 4 3; animation: oilStream .9s linear infinite; }
+  .oil-drop { animation: oilDrop 1.8s ease-in infinite; }
+}
+@keyframes oilSway { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
+@keyframes oilStream { to { stroke-dashoffset: -14; } }
+@keyframes oilDrop {
+  0% { transform: translateY(-2px) scale(.7); opacity: 0; }
+  25% { opacity: 1; }
+  75% { transform: translateY(7px) scale(1); opacity: 1; }
+  100% { transform: translateY(10px) scale(.6); opacity: 0; }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+  .oil-bottle, .oil-stream, .oil-drop { animation: none !important; }
+}
+
+/* Chat bubbles by role in the customer view: own (customer) = red on the
+   right, admin/staff = blue on the left. The AI assistant (non-support)
+   stays a neutral panel on the left. */
+.mobile-app .mobile-chat-message.user,
+.mobile-app .mobile-chat-message.user.customer,
+.mobile-app.theme-light .mobile-chat-message.user,
+.mobile-app.theme-light .mobile-chat-message.user.customer {
+  background: #E00027; border-color: #E00027; color: #FFFFFF; justify-self: end;
+}
+.mobile-app .mobile-chat-message.user p,
+.mobile-app .mobile-chat-message.user.customer p { color: #FFFFFF; }
+.mobile-app .mobile-chat-message.user small,
+.mobile-app .mobile-chat-message.user.customer small { color: rgba(255,255,255,.78); }
+.mobile-app .mobile-chat-message.user time,
+.mobile-app .mobile-chat-message.user.customer time { color: rgba(255,255,255,.68); }
+.mobile-app .support-chat .mobile-chat-message.assistant.staff,
+.mobile-app.theme-light .support-chat .mobile-chat-message.assistant.staff {
+  background: #1677FF; border-color: #1677FF; color: #FFFFFF; justify-self: start;
+}
+.mobile-app .support-chat .mobile-chat-message.assistant.staff p { color: #FFFFFF; }
+.mobile-app .support-chat .mobile-chat-message.assistant.staff small { color: rgba(255,255,255,.78); }
+.mobile-app .support-chat .mobile-chat-message.assistant.staff time { color: rgba(255,255,255,.68); }
+.support-message-delete {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; margin-top: 6px;
+  border: 1px solid rgba(255,255,255,.35); border-radius: 8px; background: rgba(255,255,255,.12);
+  color: #FFFFFF; cursor: pointer;
+}
+.support-delete-confirm { display: inline-flex; align-items: center; gap: 7px; margin-top: 7px; flex-wrap: wrap; }
+.support-delete-confirm small { font-size: 10px; }
+.support-delete-confirm button {
+  border: 1px solid rgba(255,255,255,.45); border-radius: 8px; padding: 4px 9px;
+  background: rgba(255,255,255,.14); color: #FFFFFF; font-size: 10px; font-weight: 800; cursor: pointer;
+}
+.support-undo-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; border-radius: 12px; background: #1C1C1C; color: #FFFFFF;
+  border: 1px solid #292929; font-size: 12px;
+}
+.support-undo-bar button { border: 0; background: none; color: #258BFF; font-weight: 800; cursor: pointer; }
+.mobile-profile-avatar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ===== PHASE 4 input system — LAST rules in this file ===== */
+.mobile-app .field-wrap { display: flex; flex-direction: column; gap: 7px; min-width: 0; margin: 0; }
+.mobile-app .field-label { font-size: 11px; font-weight: 700; color: var(--mobile-muted); }
+.mobile-app .field-hint-text { font-size: 10px; color: var(--mobile-dim); }
+.mobile-app .field-error-text { font-size: 10px; font-weight: 600; color: #FF9A8B; }
+.mobile-app .field-input {
+  width: 100%; min-width: 0; height: 46px; min-height: 46px;
+  padding: 0 12px; border: 1px solid var(--mobile-border); border-radius: 12px;
+  color: #F2F0EF; background: #141414; font: inherit; font-size: 12px; outline: none;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.mobile-app textarea.field-input { height: auto; min-height: 84px; padding: 11px 12px; resize: vertical; }
+.mobile-app .field-input:focus { border-color: #1677FF; box-shadow: 0 0 0 3px rgba(22,119,255,.16); outline: none; }
+.mobile-app .field-input:disabled { opacity: .55; cursor: not-allowed; }
+.mobile-app .field-input.field-error, .mobile-app .field-input[aria-invalid="true"] { border-color: #E00027; }
+.mobile-app.theme-light .field-input { color: #202227; background: #FFFFFF; }
+.mobile-app .file-field-wrap { gap: 7px; }
+.mobile-app .file-upload-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  width: fit-content; max-width: 100%; min-height: 46px; padding: 8px 14px;
+  border: 1px dashed rgba(22,119,255,.55); border-radius: 12px;
+  background: rgba(22,119,255,.08); color: #258BFF; font-size: 11px; font-weight: 700; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
+}
+.mobile-app .file-upload-button.disabled { opacity: .55; cursor: not-allowed; }
+.mobile-app .field-input-file { display: none !important; }
+.mobile-app .file-upload-preview { width: min(100%, 220px); max-height: 180px; object-fit: contain; border-radius: 12px; background: #FFFFFF; }
+.mobile-app .file-upload-progress { position: relative; height: 12px; border-radius: 999px; background: rgba(128,128,128,.25); overflow: hidden; }
+.mobile-app .file-upload-progress i { display: block; height: 100%; background: #1677FF; border-radius: 999px; transition: width .2s ease; }
+.mobile-app .file-upload-progress small { position: absolute; inset: 0; display: grid; place-items: center; font-size: 8px; font-weight: 800; color: #FFFFFF; }
+.mobile-app .mobile-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.mobile-app .mobile-field select,
+.mobile-app .mobile-payment-proof-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.mobile-app .mobile-payment-choice select,
+.mobile-app .mobile-profile-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.mobile-app .mobile-chat-composer textarea,
+.mobile-app .support-chat textarea,
+.mobile-app .booking-service input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.mobile-app .status-code-input,
+.mobile-app .mobile-status-contact-input {
+  height: 46px; min-height: 46px; border-radius: 12px;
+}
+.mobile-app .mobile-field textarea,
+.mobile-app .mobile-chat-composer textarea,
+.mobile-app .support-chat textarea { height: auto; min-height: 84px; border-radius: 12px; }
+.mobile-app .mobile-field input:focus,
+.mobile-app .mobile-field select:focus,
+.mobile-app .mobile-field textarea:focus,
+.mobile-app .mobile-payment-proof-form input:focus,
+.mobile-app .mobile-payment-choice select:focus,
+.mobile-app .mobile-profile-form input:focus,
+.mobile-app .mobile-chat-composer textarea:focus,
+.mobile-app .support-chat textarea:focus {
+  border-color: #1677FF; box-shadow: 0 0 0 3px rgba(22,119,255,.16); outline: none;
+}
+.mobile-app .mobile-field input:disabled,
+.mobile-app .mobile-field select:disabled,
+.mobile-app .mobile-field textarea:disabled,
+.mobile-app .mobile-payment-proof-form input:disabled { opacity: .55; cursor: not-allowed; }

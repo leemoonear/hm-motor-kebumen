@@ -10,6 +10,26 @@ export type PaymentSettings = {
   updated_at: string
 }
 
+export type PaymentMethodRow = {
+  id: string
+  code: string
+  label: string
+  kind: 'bank_transfer' | 'qris' | 'midtrans' | 'custom' | string
+  instructions: string | null
+  image_url: string | null
+  bank_name: string | null
+  account_number: string | null
+  account_name: string | null
+  is_active: boolean
+  is_system: boolean
+  sort_order: number
+  created_at?: string
+  updated_at?: string
+}
+
+export const paymentMethodColumns =
+  'id, code, label, kind, instructions, image_url, bank_name, account_number, account_name, is_active, is_system, sort_order, created_at, updated_at'
+
 export const emptyPaymentSettings: PaymentSettings = {
   id: true,
   bank_name: '',

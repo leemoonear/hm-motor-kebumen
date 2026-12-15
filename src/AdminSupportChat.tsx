@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { MessageCircle, RefreshCw, Send } from 'lucide-react'
+import { MessageCircle, RefreshCw, Send, Trash2 } from 'lucide-react'
 import {
+  deleteSupportMessage,
   fetchSupportConversations,
   fetchSupportMessages,
   formatSupportTime,
+  restoreSupportMessage,
   sendSupportMessage,
   type SupportConversation,
   type SupportMessage,
@@ -27,6 +29,9 @@ function AdminSupportChat({ staffId, t, locale }: Props) {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
+  const [undoMessage, setUndoMessage] = useState<SupportMessage | null>(null)
+  const undoTimerRef = useRef<number | null>(null)
   const threadRef = useRef<HTMLDivElement | null>(null)
   const mounted = useRef(true)
   // See CustomerSupportChat: keep `t` in a ref so poll timers stay stable.
@@ -132,6 +137,43 @@ function AdminSupportChat({ staffId, t, locale }: Props) {
     }
   }
 
+  useEffect(() => () => {
+    if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current)
+  }, [])
+
+  const handleDeleteMessage = async (message: SupportMessage) => {
+    setConfirmDeleteId(null)
+    setMessages((current) => current.filter((item) => item.id !== message.id))
+    setUndoMessage(message)
+    if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current)
+    undoTimerRef.current = window.setTimeout(() => setUndoMessage(null), 30000)
+    try {
+      await deleteSupportMessage(message.id)
+      void loadMessages(selectedId, true)
+      void loadConversations(true)
+    } catch (deleteError) {
+      setUndoMessage(null)
+      if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current)
+      setError(deleteError instanceof Error ? deleteError.message : t('Pesan tidak dapat dihapus.'))
+      void loadMessages(selectedId, true)
+    }
+  }
+
+  const handleUndoDelete = async () => {
+    if (!undoMessage) return
+    const message = undoMessage
+    if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current)
+    setUndoMessage(null)
+    try {
+      await restoreSupportMessage(message.id)
+      await loadMessages(selectedId, true)
+      void loadConversations(true)
+    } catch (restoreError) {
+      setError(restoreError instanceof Error ? restoreError.message : t('Pesan tidak dapat dipulihkan.'))
+      await loadMessages(selectedId, true)
+    }
+  }
+
   return (
     <section className="admin-table-card admin-support" id="admin-support-chat">
       <div className="admin-support-heading">
@@ -190,13 +232,32 @@ function AdminSupportChat({ staffId, t, locale }: Props) {
                       {showLabel && <small>{fromStaff ? t('Admin NEW RAJAWALI MOTOR') : `${t('Pelanggan')} · ${selected.customer_id.slice(0, 8)}`}</small>}
                       <p>{message.body}</p>
                       <time dateTime={message.created_at}>{formatSupportTime(message.created_at, locale)}</time>
+                      {confirmDeleteId !== message.id && (
+                        <button type="button" className="support-message-delete" aria-label={t('Hapus pesan')} onClick={() => setConfirmDeleteId(message.id)}>
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                      {confirmDeleteId === message.id && (
+                        <span className="support-delete-confirm">
+                          <small>{t('Hapus pesan ini?')}</small>
+                          <button type="button" onClick={() => { void handleDeleteMessage(message) }}>{t('Hapus')}</button>
+                          <button type="button" onClick={() => setConfirmDeleteId(null)}>{t('Batal')}</button>
+                        </span>
+                      )}
                     </div>
                   )
                 })}
               </div>
+              {undoMessage && (
+                <div className="support-undo-bar" role="status">
+                  <span>{t('Pesan dihapus.')}</span>
+                  <button type="button" onClick={() => { void handleUndoDelete() }}>{t('Urungkan')}</button>
+                </div>
+              )}
               <form className="admin-support-composer" onSubmit={submit}>
                 <label htmlFor="admin-support-input">{t('Balas pelanggan')}</label>
                 <textarea
+                  className="field-input"
                   id="admin-support-input"
                   value={input}
                   onChange={(event) => setInput(event.target.value)}

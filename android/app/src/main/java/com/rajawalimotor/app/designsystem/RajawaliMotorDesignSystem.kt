@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,10 +21,21 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,16 +57,23 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.rajawalimotor.app.AppLanguage
 import com.rajawalimotor.app.ProvideAppLanguage
 import com.rajawalimotor.app.R
@@ -80,7 +99,9 @@ private data class RajawaliMotorPalette(
     val infoSurface: Color,
     val blue: Color,
     val blueSecondary: Color,
-    val blueDeep: Color
+    val blueDeep: Color,
+    val brandOrange: Color,
+    val orangeDeep: Color
 )
 
 // NEW RAJAWALI MOTOR primitives: pure black surfaces with racing red accent.
@@ -92,6 +113,11 @@ private val RajawaliAccent = Color(0xFFE00027)
 private val RajawaliHighlight = Color(0xFFFF3355)
 private val RajawaliTextMuted = Color(0xFFA3A3A3)
 private val RajawaliOnAccent = Color(0xFFFFFFFF)
+
+// Orange is reserved for the floating header + bottom navigation (and the
+// admin selected-tab chips): #F26B1D grading into the deeper #D9540A.
+private val RajawaliOrange = Color(0xFFF26B1D)
+private val RajawaliOrangeDeep = Color(0xFFD9540A)
 
 private val DarkRajawaliMotorPalette = RajawaliMotorPalette(
     brandRed = RajawaliAccent,
@@ -112,7 +138,9 @@ private val DarkRajawaliMotorPalette = RajawaliMotorPalette(
     infoSurface = Color(0xFF0A2547),
     blue = Color(0xFF1677FF),
     blueSecondary = Color(0xFF258BFF),
-    blueDeep = Color(0xFF0B3D91)
+    blueDeep = Color(0xFF0B3D91),
+    brandOrange = RajawaliOrange,
+    orangeDeep = RajawaliOrangeDeep
 )
 
 private val LightRajawaliMotorPalette = RajawaliMotorPalette(
@@ -135,7 +163,9 @@ private val LightRajawaliMotorPalette = RajawaliMotorPalette(
     infoSurface = Color(0xFFEAF2FD),
     blue = Color(0xFF1677FF),
     blueSecondary = Color(0xFF258BFF),
-    blueDeep = Color(0xFF0B3D91)
+    blueDeep = Color(0xFF0B3D91),
+    brandOrange = RajawaliOrange,
+    orangeDeep = RajawaliOrangeDeep
 )
 
 private val LocalRajawaliMotorPalette = staticCompositionLocalOf { DarkRajawaliMotorPalette }
@@ -157,6 +187,8 @@ internal val WarningTint: Color @Composable get() = LocalRajawaliMotorPalette.cu
 internal val BlueAccent: Color @Composable get() = LocalRajawaliMotorPalette.current.blue
 internal val BlueSecondary: Color @Composable get() = LocalRajawaliMotorPalette.current.blueSecondary
 internal val BlueDeep: Color @Composable get() = LocalRajawaliMotorPalette.current.blueDeep
+internal val BrandOrange: Color @Composable get() = LocalRajawaliMotorPalette.current.brandOrange
+internal val OrangeDeep: Color @Composable get() = LocalRajawaliMotorPalette.current.orangeDeep
 internal val RajawaliMotionEnabled: Boolean @Composable get() = LocalHmMotionEnabled.current
 
 private val LocalStatusColors = staticCompositionLocalOf {
@@ -365,6 +397,69 @@ internal fun RajawaliLoadingState(message: String, modifier: Modifier = Modifier
     }
 }
 
+/**
+ * The one text-field style for the whole app: 12dp rounded corners, at least
+ * 48dp tall, theme container colours and a blue focused border/label. The
+ * parameter list mirrors Material3's OutlinedTextField so existing call sites
+ * migrate by name alone.
+ */
+@Composable
+internal fun RajawaliTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: (@Composable () -> Unit)? = null,
+    placeholder: (@Composable () -> Unit)? = null,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    isError: Boolean = false,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    singleLine: Boolean = false,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    textStyle: TextStyle = LocalTextStyle.current,
+    interactionSource: MutableInteractionSource? = null
+) {
+    val blue = BlueAccent
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.heightIn(min = 48.dp),
+        enabled = enabled,
+        readOnly = readOnly,
+        textStyle = textStyle,
+        label = label,
+        placeholder = placeholder,
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
+        supportingText = supportingText,
+        isError = isError,
+        visualTransformation = visualTransformation,
+        keyboardOptions = keyboardOptions,
+        singleLine = singleLine,
+        minLines = minLines,
+        maxLines = maxLines,
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = blue,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            disabledBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .12f),
+            errorBorderColor = MaterialTheme.colorScheme.error,
+            focusedLabelColor = blue,
+            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            cursorColor = blue,
+            errorCursorColor = MaterialTheme.colorScheme.error
+        )
+    )
+}
+
 @Composable
 internal fun RajawaliPrimaryButton(
     text: String,
@@ -458,8 +553,11 @@ internal fun RajawaliMoneyText(
  * white-wordmark variant (same shapes, only black wordmark pixels recolored).
  */
 @Composable
-internal fun RajawaliLogo(modifier: Modifier = Modifier) {
-    val isDarkSurface = MaterialTheme.colorScheme.background == Color.Black
+internal fun RajawaliLogo(modifier: Modifier = Modifier, forceLightVariant: Boolean = false) {
+    // rajawali_logo_dark is the white-wordmark (light-text) variant of the
+    // same artwork; forceLightVariant selects it on coloured surfaces such
+    // as the orange header without touching the artwork itself.
+    val isDarkSurface = forceLightVariant || MaterialTheme.colorScheme.background == Color.Black
     val motionEnabled = RajawaliMotionEnabled
     val transition = if (motionEnabled) rememberInfiniteTransition(label = "rajawali-logo-shine") else null
     val sweepState = if (transition != null) {
@@ -508,6 +606,123 @@ internal fun RajawaliLogo(modifier: Modifier = Modifier) {
                         ),
                         topLeft = Offset(bandX, -size.height * 0.3f),
                         size = androidx.compose.ui.geometry.Size(bandWidth, size.height * 1.6f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Shared floating orange header for the customer and admin apps. The logo
+ * (existing light-text variant, artwork unchanged) and its tagline form one
+ * lockup on the left; account text, refresh and the avatar sit on the same
+ * horizontal line on the right. The header stays in the normal layout flow —
+ * the floating look comes from its margins, rounded corners and shadow.
+ */
+@Composable
+internal fun RajawaliFloatingHeader(
+    tagline: String,
+    accountText: String? = null,
+    onRefresh: (() -> Unit)? = null,
+    refreshing: Boolean = false,
+    avatarUrl: String = "",
+    avatarInitial: String? = null,
+    onAvatarClick: (() -> Unit)? = null,
+    marginHorizontal: Dp = 12.dp,
+    marginVertical: Dp = 10.dp,
+    modifier: Modifier = Modifier
+) {
+    val orange = BrandOrange
+    val orangeDeep = OrangeDeep
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = marginHorizontal, vertical = marginVertical)
+            .shadow(8.dp, RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(Brush.horizontalGradient(listOf(orange, orangeDeep)))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column {
+            RajawaliLogo(
+                modifier = Modifier.width(128.dp).height(38.dp),
+                forceLightVariant = true
+            )
+            Text(
+                tagline,
+                color = Color.White.copy(alpha = .85f),
+                fontSize = 8.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.6.sp,
+                maxLines = 1
+            )
+        }
+        Column(
+            Modifier.weight(1f),
+            horizontalAlignment = Alignment.End
+        ) {
+            if (!accountText.isNullOrBlank()) {
+                Text(
+                    accountText,
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (onRefresh != null) {
+            IconButton(onClick = onRefresh, enabled = !refreshing) {
+                if (refreshing) {
+                    CircularProgressIndicator(
+                        Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = Color.White
+                    )
+                } else {
+                    Icon(
+                        Icons.Filled.Refresh,
+                        contentDescription = "Segarkan data",
+                        tint = Color.White
+                    )
+                }
+            }
+        }
+        if (onAvatarClick != null || avatarUrl.isNotBlank() || !avatarInitial.isNullOrBlank()) {
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = .25f))
+                    .then(
+                        if (onAvatarClick != null) Modifier.clickable(onClick = onAvatarClick)
+                        else Modifier
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (avatarUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = avatarUrl,
+                        contentDescription = "Profil",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else if (!avatarInitial.isNullOrBlank()) {
+                    Text(
+                        avatarInitial.take(1).uppercase(Locale.ROOT),
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                } else {
+                    Icon(
+                        Icons.Filled.Person,
+                        contentDescription = "Profil",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }

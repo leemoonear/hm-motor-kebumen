@@ -14,10 +14,11 @@ export type SupportMessage = {
   sender_id: string
   body: string
   created_at: string
+  deleted_at?: string | null
 }
 
 const conversationColumns = 'id, customer_id, last_message_id, last_message_sender_id, last_message_at'
-const messageColumns = 'id, conversation_id, sender_id, body, created_at'
+const messageColumns = 'id, conversation_id, sender_id, body, created_at, deleted_at'
 
 export async function openSupportConversation(customerId: string): Promise<SupportConversation> {
   const { data: existing, error: readError } = await supabase
@@ -51,6 +52,7 @@ export async function fetchSupportMessages(conversationId: string): Promise<Supp
     .from('support_messages')
     .select(messageColumns)
     .eq('conversation_id', conversationId)
+    .is('deleted_at', null)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(200)
@@ -70,6 +72,16 @@ export async function sendSupportMessage(
     .single()
   if (error) throw error
   return data as SupportMessage
+}
+
+export async function deleteSupportMessage(id: number): Promise<void> {
+  const { error } = await supabase.rpc('delete_support_message', { p_message_id: id })
+  if (error) throw error
+}
+
+export async function restoreSupportMessage(id: number): Promise<void> {
+  const { error } = await supabase.rpc('restore_support_message', { p_message_id: id })
+  if (error) throw error
 }
 
 export async function fetchSupportConversations(): Promise<SupportConversation[]> {

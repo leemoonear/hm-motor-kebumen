@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, FormEvent, ReactNode } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { App as CapacitorApp } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
 import { Capacitor } from '@capacitor/core'
@@ -47,10 +47,12 @@ import {
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { calculatePaidForInvoice } from './lib/payment'
-import { CUSTOMER_SERVICE_WHATSAPP } from './lib/contact'
+import { CUSTOMER_SERVICE_WHATSAPP, WORKSHOP_ADDRESS, WORKSHOP_MAPS_URL } from './lib/contact'
+import { FileUploadField } from './ui/Field'
+import { uploadToBucket } from './lib/upload'
 import { bookingDisplayCode, createBookingId, withServerBookingCode } from './lib/booking'
 import { replyToFaq } from './lib/faq'
-import { emptyPaymentSettings, type PaymentSettings } from './lib/payment-settings'
+import { emptyPaymentSettings, paymentMethodColumns, type PaymentMethodRow, type PaymentSettings } from './lib/payment-settings'
 import { readThemePreference, saveThemePreference } from './lib/theme'
 import { localizeUiNode, readLanguagePreference, saveLanguagePreference, translateUi } from './lib/language'
 import { findService, services, type ServiceDefinition, type ServicePart } from './lib/services'
@@ -395,6 +397,7 @@ function MobileApp() {
   const [paymentProofs, setPaymentProofs] = useState<PaymentProof[]>([])
   const [paymentSettings, setPaymentSettings] = useState<PaymentSettings>(emptyPaymentSettings)
   const [paymentSettingsError, setPaymentSettingsError] = useState('')
+  const [paymentMethodsRows, setPaymentMethodsRows] = useState<PaymentMethodRow[]>([])
   const [invoicePaymentSelections, setInvoicePaymentSelections] = useState<Record<string, string>>({})
   const [paymentBusyInvoiceId, setPaymentBusyInvoiceId] = useState('')
   const [paymentActionNotice, setPaymentActionNotice] = useState('')
@@ -463,6 +466,14 @@ function MobileApp() {
       } catch {
         if (active) setPaymentSettingsError('Informasi pembayaran belum dapat dimuat.')
       }
+      try {
+        const { data: methodsData, error: methodsError } = await supabase
+          .from('payment_methods')
+          .select(paymentMethodColumns)
+          .eq('is_active', true)
+          .order('sort_order', { ascending: true })
+        if (active && !methodsError && methodsData) setPaymentMethodsRows(methodsData as PaymentMethodRow[])
+      } catch { /* payment_methods may not be deployed yet; singleton fallback applies */ }
     })()
     return () => { active = false }
   }, [])
@@ -724,6 +735,7 @@ function MobileApp() {
     transactionAt: string,
     file: File,
     note: string,
+    onProgress?: (percent: number) => void,
   ): Promise<boolean> => {
     if (!session) return false
     const parsedAmount = Number(amount)
@@ -749,10 +761,7 @@ function MobileApp() {
     setPaymentActionNotice('')
     setAccountError('')
     try {
-      const { error: uploadError } = await supabase.storage
-        .from('payment-proofs')
-        .upload(objectPath, file, { contentType, upsert: false })
-      if (uploadError) throw uploadError
+      await uploadToBucket('payment-proofs', objectPath, file, contentType, onProgress)
 
       const { error } = await supabase.rpc('submit_payment_proof', {
         p_proof_id: proofId,
@@ -841,6 +850,7 @@ function MobileApp() {
     transactionAt: string,
     file: File,
     note: string,
+    onProgress?: (percent: number) => void,
   ): Promise<boolean> => {
     if (!session) return false
     const parsedAmount = Number(amount)
@@ -865,10 +875,7 @@ function MobileApp() {
     setProposalError('')
     setProposalNotice('')
     try {
-      const { error: uploadError } = await supabase.storage
-        .from('payment-proofs')
-        .upload(objectPath, file, { contentType, upsert: false })
-      if (uploadError) throw uploadError
+      await uploadToBucket('payment-proofs', objectPath, file, contentType, onProgress)
       const { error } = await supabase.rpc('submit_billing_proposal_proof', {
         p_proposal_id: proposal.id,
         p_object_path: objectPath,
@@ -1082,6 +1089,14 @@ function MobileApp() {
   // already-mounted tab (editing the URL or clicking an in-page #link).
   useEffect(() => {
     const handleHashChange = () => {
+      if (filePickerActive.current) {
+        const hashScreen = window.location.hash.slice(1)
+        if (hashScreen !== screen) {
+          window.history.pushState({ ...window.history.state, rajawaliScreen: screen }, '', `#${screen}`)
+        }
+        cancelFilePickerGuard()
+        return
+      }
       const hashScreen = window.location.hash.slice(1)
       if (!isCustomerScreen(hashScreen) || hashScreen === 'service') return
       persistCustomerScreen(hashScreen)
@@ -1091,7 +1106,7 @@ function MobileApp() {
     }
     window.addEventListener('hashchange', handleHashChange)
     return () => window.removeEventListener('hashchange', handleHashChange)
-  }, [])
+  }, [screen, cancelFilePickerGuard])
 
   const updateBooking = <K extends keyof BookingForm>(key: K, value: BookingForm[K]) => {
     setBooking((current) => ({ ...current, [key]: value }))
@@ -1365,10 +1380,8 @@ function MobileApp() {
       }
     }
 
-    const selectCustomerAvatar = (event: ChangeEvent<HTMLInputElement>) => {
+    const selectCustomerAvatar = (file: File) => {
       releaseFilePickerGuard()
-      const file = event.currentTarget.files?.[0]
-      event.currentTarget.value = ''
       if (!file || !session) return
       const extensions: Record<string, string> = {
         'image/jpeg': 'jpg',
@@ -1515,7 +1528,7 @@ function MobileApp() {
                           <linearGradient id="rajawali-car-paint" x1="0" y1="0" x2="1" y2="1">
                             <stop offset="0" stopColor="#FFFFFF" />
                             <stop offset=".48" stopColor="#2E7CD6" />
-                            <stop offset="1" stopColor="#E00027" />
+                            <stop offset="1" stopColor="#A8D8FF" />
                           </linearGradient>
                           <linearGradient id="rajawali-car-glass" x1="0" y1="0" x2="1" y2="1">
                             <stop offset="0" stopColor="#45515a" />
@@ -1587,6 +1600,26 @@ function MobileApp() {
                     })}
                   </div>
 
+                  <section className="mobile-about-card" aria-labelledby="mobile-about-heading">
+                    <span className="mobile-eyebrow">{t('TENTANG KAMI')}</span>
+                    <h2 id="mobile-about-heading">{t('Tentang NEW RAJAWALI MOTOR')}</h2>
+                    <p>{t('NEW RAJAWALI MOTOR adalah bengkel umum di Kebumen yang melayani perawatan dan perbaikan kendaraan pribadi, niaga, dan armada. Layanan kami meliputi servis mesin, ganti oli, rem, tune-up, kelistrikan, kaki-kaki, AC, modifikasi, dan pengecatan bodi.')}</p>
+                  </section>
+
+                  <section className="mobile-location-card" aria-labelledby="mobile-location-heading">
+                    <span className="promo-icon"><MapPin size={19} /></span>
+                    <div>
+                      <span className="mobile-eyebrow">{t('LOKASI')}</span>
+                      <h2 id="mobile-location-heading">{t('Kunjungi bengkel kami')}</h2>
+                      <p>{WORKSHOP_ADDRESS}</p>
+                    </div>
+                    <a className="mobile-secondary-button" href={WORKSHOP_MAPS_URL} target="_blank" rel="noreferrer">{t('Buka Google Maps')} <ArrowRight size={15} /></a>
+                  </section>
+
+                  <a className="mobile-whatsapp-cs-button" href={`https://wa.me/${CUSTOMER_SERVICE_WHATSAPP}?text=${encodeURIComponent('Halo NEW RAJAWALI MOTOR, saya ingin bertanya tentang layanan servis.')}`} target="_blank" rel="noreferrer">
+                    <MessageCircle size={18} /> {t('Chat WhatsApp CS')}
+                  </a>
+
                   <div className="mobile-promo-row">
                     <span className="promo-icon"><ShieldCheck size={19} /></span>
                     <div><strong>{t('Transparan dari awal.')}</strong><p>{t('Setiap pengerjaan dikonfirmasi sebelum dimulai.')}</p></div>
@@ -1598,7 +1631,7 @@ function MobileApp() {
                       <div><span className="mobile-eyebrow">{t('PEMBAYARAN')}</span><h2 id="mobile-payment-heading">{t('Rekening & QRIS')}</h2></div>
                       <WalletCards size={20} />
                     </div>
-                    <PaymentSettingsView settings={paymentSettings} error={paymentSettingsError} language={language} />
+                    <PaymentSettingsView settings={paymentSettings} error={paymentSettingsError} language={language} methods={paymentMethodsRows} />
                     <a className="mobile-subtle-button" href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer">{t('Tanya admin')} <ArrowRight size={15} /></a>
                   </section>
 
@@ -1898,16 +1931,16 @@ function MobileApp() {
                       <form className="mobile-profile-form" onSubmit={saveCustomerProfile}>
                         <label>{t('Nama lengkap')}<input value={profileName} onChange={(event) => setProfileName(event.target.value)} maxLength={120} required /></label>
                         <label>{t('Nomor telepon')}<input value={profilePhone} onChange={(event) => setProfilePhone(event.target.value)} inputMode="tel" maxLength={30} /></label>
-                        <label className="mobile-avatar-upload">
-                          {profileBusy ? t('Mengunggah avatar...') : t('Pilih avatar')}
-                          <input
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                            onClick={startFilePicker}
-                            onChange={selectCustomerAvatar}
-                            disabled={profileBusy}
-                          />
-                        </label>
+                        <FileUploadField
+                          label={profileBusy ? t('Mengunggah avatar...') : t('Pilih avatar')}
+                          accept="image/jpeg,image/png,image/webp"
+                          busy={profileBusy}
+                          disabled={profileBusy}
+                          previewUrl={pendingProfileAvatarUrl || undefined}
+                          onPickerStart={startFilePicker}
+                          onPickerEnd={releaseFilePickerGuard}
+                          onFileSelect={(file) => selectCustomerAvatar(file)}
+                        />
                         {pendingProfileAvatar && (
                           <div className="mobile-profile-avatar-actions">
                             <small>{pendingProfileAvatar.name}</small>
@@ -1951,7 +1984,7 @@ function MobileApp() {
                             busy={proposalBusyId === proposal.id}
                             onRespond={(decision) => { void respondToProposal(proposal, decision) }}
                             onConfirmUnpaid={() => { void confirmProposalUnpaid(proposal) }}
-                            onSubmitProof={(amount, transactionAt, file, note) => submitProposalProof(proposal, amount, transactionAt, file, note)}
+                            onSubmitProof={(amount, transactionAt, file, note, onProgress) => submitProposalProof(proposal, amount, transactionAt, file, note, onProgress)}
                             onFilePickerStart={startFilePicker}
                             onFilePickerEnd={releaseFilePickerGuard}
                           />
@@ -2073,8 +2106,8 @@ function MobileApp() {
                                         hasPendingProof={paymentProofs.some((proof) => proof.invoice_id === invoice.id && proof.status === 'pending')}
                                         onFilePickerStart={startFilePicker}
                                         onFilePickerEnd={releaseFilePickerGuard}
-                                        onSubmit={(amount, transactionAt, file, note) =>
-                                          submitPaymentProof(invoice.id, amount, selectedMethod, transactionAt, file, note)}
+                                        onSubmit={(amount, transactionAt, file, note, onProgress) =>
+                                          submitPaymentProof(invoice.id, amount, selectedMethod, transactionAt, file, note, onProgress)}
                                       />
                                     )}
                                     {pendingManual && <small>{t('Pembayaran manual sedang menunggu verifikasi admin.')}</small>}
@@ -2164,6 +2197,7 @@ function MobileApp() {
                       <form className="mobile-chat-composer" onSubmit={submitChat}>
                         <label htmlFor="mobile-chat-input">{t('Pesan')}</label>
                         <textarea
+                          className="field-input"
                           id="mobile-chat-input"
                           value={chatInput}
                           onChange={(event) => setChatInput(event.target.value)}
@@ -2215,7 +2249,7 @@ function CustomerBillingProposalCard({
   busy: boolean
   onRespond: (decision: 'accepted' | 'declined') => void
   onConfirmUnpaid: () => void
-  onSubmitProof: (amount: string, transactionAt: string, file: File, note: string) => Promise<boolean>
+  onSubmitProof: (amount: string, transactionAt: string, file: File, note: string, onProgress?: (percent: number) => void) => Promise<boolean>
   onFilePickerStart: () => void
   onFilePickerEnd: () => void
 }) {
@@ -2375,7 +2409,7 @@ function PaymentProofForm({
   hasPendingProof: boolean
   onFilePickerStart: () => void
   onFilePickerEnd: () => void
-  onSubmit: (amount: string, transactionAt: string, file: File, note: string) => Promise<boolean>
+  onSubmit: (amount: string, transactionAt: string, file: File, note: string, onProgress?: (percent: number) => void) => Promise<boolean>
 }) {
   const draftKey = `invoice:${invoiceId}`
   const [amount, setAmount] = useState(() => {
@@ -2407,6 +2441,7 @@ function PaymentProofForm({
   const [file, setFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState('')
   const [fileDraftError, setFileDraftError] = useState('')
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => () => {
@@ -2439,7 +2474,14 @@ function PaymentProofForm({
       setFileDraftError(language === 'en' ? 'Choose a proof file before submitting.' : 'Pilih file bukti sebelum mengirim.')
       return
     }
-    if (file && await onSubmit(amount, transactionAt, file, note)) {
+    setUploadProgress(0)
+    let submitted = false
+    try {
+      submitted = await onSubmit(amount, transactionAt, file, note, setUploadProgress)
+    } finally {
+      setUploadProgress(null)
+    }
+    if (file && submitted) {
       try {
         await removePaymentProofDraft(draftKey)
         sessionStorage.removeItem(`rajawalimotor-proof-fields-${invoiceId}`)
@@ -2465,26 +2507,26 @@ function PaymentProofForm({
       <label>Tanggal dan waktu transaksi
         <input type="datetime-local" value={transactionAt} onChange={(event) => setTransactionAt(event.target.value)} required />
       </label>
-      <label>Foto atau PDF bukti (maks. 5 MB)
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/jpeg,image/png,application/pdf"
-          onClick={onFilePickerStart}
-          onChange={(event) => {
-            onFilePickerEnd()
-            const selectedFile = event.target.files?.[0] ?? null
-            if (!selectedFile) return
-            setFileDraftError('')
-            setFile(selectedFile)
-            const selectedType = paymentUploadContentType(selectedFile.type, selectedFile.name) ?? selectedFile.type
-            setPreviewUrl(selectedType.startsWith('image/') ? URL.createObjectURL(selectedFile) : '')
-            void savePaymentProofDraft(draftKey, selectedFile).catch((error: unknown) => {
-              setFileDraftError(error instanceof Error ? error.message : 'Draft bukti tidak dapat disimpan.')
-            })
-          }}
-        />
-      </label>
+      <FileUploadField
+        label="Foto atau PDF bukti (maks. 5 MB)"
+        accept="image/jpeg,image/png,application/pdf"
+        busy={busy}
+        disabled={busy}
+        previewUrl={previewUrl || undefined}
+        progress={uploadProgress}
+        onPickerStart={onFilePickerStart}
+        onPickerEnd={onFilePickerEnd}
+        onFileSelect={(selectedFile) => {
+          onFilePickerEnd()
+          setFileDraftError('')
+          setFile(selectedFile)
+          const selectedType = paymentUploadContentType(selectedFile.type, selectedFile.name) ?? selectedFile.type
+          setPreviewUrl(selectedType.startsWith('image/') ? URL.createObjectURL(selectedFile) : '')
+          void savePaymentProofDraft(draftKey, selectedFile).catch((error: unknown) => {
+            setFileDraftError(error instanceof Error ? error.message : 'Draft bukti tidak dapat disimpan.')
+          })
+        }}
+      />
       {file && <small>File siap dikirim: {file.name}</small>}
       {file && (
         <button
@@ -2504,7 +2546,6 @@ function PaymentProofForm({
         </button>
       )}
       {fileDraftError && <p className="mobile-error" role="alert">{fileDraftError}</p>}
-      {previewUrl && <img className="mobile-payment-proof-preview" src={previewUrl} alt="Pratinjau bukti pembayaran" />}
       {file?.type === 'application/pdf' && <small>PDF siap dikirim: {file.name}</small>}
       <label>Catatan (opsional)
         <input maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Contoh: transfer dari rekening atas nama..." />
@@ -2517,7 +2558,23 @@ function PaymentProofForm({
   ), language)
 }
 
-function PaymentSettingsView({ settings, error, language }: { settings: PaymentSettings; error: string; language: 'id' | 'en' }) {
+function PaymentSettingsView({ settings, error, language, methods }: { settings: PaymentSettings; error: string; language: 'id' | 'en'; methods?: PaymentMethodRow[] }) {
+  if (methods && methods.length > 0) {
+    return localizeUiNode((
+      <div className="mobile-payment-details">
+        {methods.map((row) => (
+          <div className="mobile-payment-bank" key={row.id}>
+            <strong>{row.label}</strong>
+            {row.bank_name && <small>{row.bank_name}</small>}
+            {row.account_number && <b>{row.account_number}</b>}
+            {row.account_name && <small>Atas nama {row.account_name}</small>}
+            {row.image_url && <img src={row.image_url} alt={row.label} loading="lazy" />}
+            {row.instructions && <small>{row.instructions}</small>}
+          </div>
+        ))}
+      </div>
+    ), language)
+  }
   if (error) return localizeUiNode(<p className="mobile-payment-note" role="alert">{error}</p>, language)
 
   const hasBank = settings.enabled_methods.includes('bank_transfer') && Boolean(settings.bank_account_number)
@@ -2577,7 +2634,25 @@ function TabButton({ label, active, onClick, children }: { label: string; active
   )
 }
 
+function OilPourAnimation({ className = '' }: { className?: string }) {
+  return (
+    <svg className={`oil-pour ${className}`} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <circle className="part-halo" cx="24" cy="24" r="22" />
+      <g className="oil-bottle">
+        <path d="M16 5h9v4l3 4v10H13V13l3-4z" fill="#1677FF" stroke="#0B3D91" strokeWidth="1.6" strokeLinejoin="round" />
+        <rect x="15" y="2.5" width="11" height="4" rx="1.5" fill="#258BFF" stroke="#0B3D91" strokeWidth="1.4" />
+        <path d="M16 17h10" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" />
+      </g>
+      <path className="oil-stream" d="M27 14c2 5 2 8 1 12" stroke="#1677FF" strokeWidth="2.4" strokeLinecap="round" />
+      <ellipse className="oil-drop" cx="28" cy="29" rx="2.6" ry="3.6" fill="#1677FF" />
+      <path className="oil-pan" d="M9 38h30l-3.5 6h-23z" fill="#1C1C1C" stroke="#1677FF" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M15 40.5h18" stroke="#258BFF" strokeWidth="1.6" strokeLinecap="round" opacity=".8" />
+    </svg>
+  )
+}
+
 function ServicePartArt({ kind, className }: { kind: ServicePartKind; className: string }) {
+  if (kind === 'oil-filter') return <OilPourAnimation className={`${className} svc-part-oil-filter`} />
   const illustrations: Record<ServicePartKind, ReactNode> = {
     piston: (
       <>

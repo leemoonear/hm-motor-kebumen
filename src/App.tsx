@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import { MotionConfig, motion } from 'framer-motion'
 import PaymentFileActions from './PaymentFileActions'
 import { supabase } from './lib/supabase'
 import { CUSTOMER_SERVICE_DISPLAY_NUMBER, CUSTOMER_SERVICE_WHATSAPP } from './lib/contact'
 import { bookingDisplayCode, createBookingId, withServerBookingCode } from './lib/booking'
 import { calculatePaidForInvoice } from './lib/payment'
-import { createPaymentContactLink, emptyPaymentSettings, type PaymentSettings } from './lib/payment-settings'
+import { createPaymentContactLink, emptyPaymentSettings, paymentMethodColumns, type PaymentMethodRow, type PaymentSettings } from './lib/payment-settings'
+import { FileUploadField } from './ui/Field'
 import { findService, services, type ServicePart } from './lib/services'
 import {
   ArrowRight,
@@ -46,6 +47,22 @@ const servicePartIcons: Record<ServicePart, LucideIcon> = {
   paint: Paintbrush,
 }
 
+function OilPourAnimation({ size = 48, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg className={`oil-pour ${className}`} width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <g className="oil-bottle">
+        <path d="M16 5h9v4l3 4v10H13V13l3-4z" fill="#1677FF" stroke="#0B3D91" strokeWidth="1.6" strokeLinejoin="round" />
+        <rect x="15" y="2.5" width="11" height="4" rx="1.5" fill="#258BFF" stroke="#0B3D91" strokeWidth="1.4" />
+        <path d="M16 17h10" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" />
+      </g>
+      <path className="oil-stream" d="M27 14c2 5 2 8 1 12" stroke="#1677FF" strokeWidth="2.4" strokeLinecap="round" />
+      <ellipse className="oil-drop" cx="28" cy="29" rx="2.6" ry="3.6" fill="#1677FF" />
+      <path className="oil-pan" d="M9 38h30l-3.5 6h-23z" fill="#1C1C1C" stroke="#1677FF" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M15 40.5h18" stroke="#258BFF" strokeWidth="1.6" strokeLinecap="round" opacity=".8" />
+    </svg>
+  )
+}
+
 function ServiceIcon({ part, size = 22 }: { part: ServicePart; size?: number }) {
   const Icon = servicePartIcons[part]
   // Gentle per-service loop on cards and the detail hero; the root
@@ -62,7 +79,7 @@ function ServiceIcon({ part, size = 22 }: { part: ServicePart; size?: number }) 
             : { animate: { y: [0, -3, 0] }, transition: { duration: part === 'piston' ? 1 : 1.8, repeat: Infinity, ease: 'easeInOut' as const } }
   return (
     <motion.span style={{ display: 'inline-flex' }} {...motionProps}>
-      <Icon size={size} />
+      {part === 'oil-filter' ? <OilPourAnimation size={size} /> : <Icon size={size} />}
     </motion.span>
   )
 }
@@ -156,14 +173,36 @@ function getServiceFromHistory(): string {
   return typeof id === 'string' && findService(id) ? id : ''
 }
 
+const landingOverlayStorageKey = 'rajawalimotor-landing-overlay'
+
+function getStoredLandingOverlay(): { overlay: PublicOverlay | null; serviceId: string; selectedServices: string[] } {
+  try {
+    const raw = window.sessionStorage.getItem(landingOverlayStorageKey)
+    if (!raw) return { overlay: null, serviceId: '', selectedServices: [] }
+    const parsed = JSON.parse(raw) as { overlay?: unknown; serviceId?: unknown; selectedServices?: unknown }
+    const overlay = parsed.overlay === 'booking' || parsed.overlay === 'status' || parsed.overlay === 'account' || parsed.overlay === 'service'
+      ? parsed.overlay
+      : null
+    const serviceId = typeof parsed.serviceId === 'string' && findService(parsed.serviceId) ? parsed.serviceId : ''
+    const selectedServices = Array.isArray(parsed.selectedServices)
+      ? parsed.selectedServices.filter((item): item is string => typeof item === 'string' && services.some((service) => service.title === item))
+      : []
+    return { overlay, serviceId, selectedServices }
+  } catch {
+    return { overlay: null, serviceId: '', selectedServices: [] }
+  }
+}
+
 function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const initialOverlay = getPublicOverlayFromHistory()
+  const storedOverlay = getStoredLandingOverlay()
+  const effectiveInitialOverlay = initialOverlay ?? storedOverlay.overlay
   const [serviceDetailId, setServiceDetailId] = useState<string>(() =>
-    initialOverlay === 'service' ? getServiceFromHistory() : '',
+    effectiveInitialOverlay === 'service' ? (getServiceFromHistory() || storedOverlay.serviceId) : '',
   )
-  const [bookingOpen, setBookingOpen] = useState(initialOverlay === 'booking')
-  const [statusOpen, setStatusOpen] = useState(initialOverlay === 'status')
+  const [bookingOpen, setBookingOpen] = useState(effectiveInitialOverlay === 'booking')
+  const [statusOpen, setStatusOpen] = useState(effectiveInitialOverlay === 'status')
   const [statusQuery, setStatusQuery] = useState('')
   const [statusPhone, setStatusPhone] = useState('')
   const [statusPlate, setStatusPlate] = useState('')
@@ -178,11 +217,11 @@ function App() {
       return []
     }
   })
-  const [selectedServices, setSelectedServices] = useState<string[]>([])
+  const [selectedServices, setSelectedServices] = useState<string[]>(storedOverlay.selectedServices)
   const [toast, setToast] = useState('')
   const [darkMode, setDarkMode] = useState(true)
   const [openFaq, setOpenFaq] = useState<number | null>(0)
-  const [accountOpen, setAccountOpen] = useState(initialOverlay === 'account')
+  const [accountOpen, setAccountOpen] = useState(effectiveInitialOverlay === 'account')
   const [accountMode, setAccountMode] = useState<'login' | 'signup' | 'reset' | 'update'>('login')
   const [accountEmail, setAccountEmail] = useState('')
   const [accountPassword, setAccountPassword] = useState('')
@@ -234,6 +273,7 @@ function App() {
   const [customerBookings, setCustomerBookings] = useState<Booking[]>([])
   const [paymentSettings, setPaymentSettings] = useState<PaymentSettings>(emptyPaymentSettings)
   const [paymentSettingsError, setPaymentSettingsError] = useState('')
+  const [paymentMethodsRows, setPaymentMethodsRows] = useState<PaymentMethodRow[]>([])
 
   useEffect(() => {
     let active = true
@@ -250,6 +290,16 @@ function App() {
       } catch {
         if (active) setPaymentSettingsError('Informasi pembayaran belum dapat dimuat.')
       }
+      try {
+        const { data: methodsData, error: methodsError } = await supabase
+          .from('payment_methods')
+          .select(paymentMethodColumns)
+          .eq('is_active', true)
+          .order('sort_order', { ascending: true })
+        if (active && !methodsError && methodsData) {
+          setPaymentMethodsRows(methodsData as PaymentMethodRow[])
+        }
+      } catch { /* payment_methods table may not be deployed yet; singleton fallback applies */ }
     })()
     return () => { active = false }
   }, [])
@@ -299,6 +349,24 @@ function App() {
     const timer = window.setTimeout(() => setToast(''), 3200)
     return () => window.clearTimeout(timer)
   }, [toast])
+
+  useEffect(() => {
+    const overlay: PublicOverlay | null = bookingOpen
+      ? 'booking'
+      : statusOpen
+        ? 'status'
+        : accountOpen
+          ? 'account'
+          : serviceDetailId
+            ? 'service'
+            : null
+    try {
+      window.sessionStorage.setItem(
+        landingOverlayStorageKey,
+        JSON.stringify({ overlay, serviceId: serviceDetailId, selectedServices }),
+      )
+    } catch { /* ignore */ }
+  }, [bookingOpen, statusOpen, accountOpen, serviceDetailId, selectedServices])
 
   useEffect(() => () => {
     cancelFilePickerGuard()
@@ -623,10 +691,8 @@ function App() {
     }
   }
 
-  const uploadCustomerAvatar = async (event: ChangeEvent<HTMLInputElement>) => {
+  const uploadCustomerAvatar = async (file: File) => {
     releaseFilePickerGuard()
-    const file = event.currentTarget.files?.[0]
-    event.currentTarget.value = ''
     if (!file || !customerId) return
     const extensions: Record<string, string> = {
       'image/jpeg': 'jpg',
@@ -861,7 +927,10 @@ function App() {
     <div className={`app ${darkMode ? 'theme-dark' : 'theme-light'}`}>
       <header className="header">
         <a className="brand" href="#" aria-label="NEW RAJAWALI MOTOR beranda">
-          <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+          <span className="brand-lockup brand-lockup-light">
+            <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span>
+            <small className="brand-tagline">AUTOMOTIVE CARE</small>
+          </span>
         </a>
         <nav className={menuOpen ? 'nav nav-open' : 'nav'} aria-label="Navigasi utama">
           <button onClick={() => scrollTo('beranda')}>Beranda</button>
@@ -933,30 +1002,15 @@ function App() {
           <span><Clock3 size={18} /> Pelayanan tepat waktu</span>
         </section>
 
-        <section className="section" id="tentang">
-          <div className="about-grid">
-            <div className="about-image">
-              <img
-                src="https://images.unsplash.com/photo-1487754180451-c456f719a1fc?auto=format&fit=crop&w=1200&q=85"
-                alt="Mekanik NEW RAJAWALI MOTOR sedang memperbaiki kendaraan"
-              />
-              <div className="experience-card"><strong>Profesional</strong><span>Setiap pekerjaan</span></div>
-            </div>
-            <div className="about-copy">
-              <div className="section-label">Dibangun di atas kepercayaan</div>
-              <h2>Partner perawatan kendaraan yang <em>dapat dipercaya.</em></h2>
-              <p>
-                NEW RAJAWALI MOTOR hadir sebagai bengkel umum yang melayani kendaraan pribadi, niaga,
-                armada perusahaan, truk ringan dan berat, serta bus. Kami mengutamakan
-                pemeriksaan menyeluruh, komunikasi yang jelas, dan hasil kerja yang rapi.
-              </p>
-              <ul className="check-list">
-                <li><Check size={17} /> Mekanik berpengalaman dan handal</li>
-                <li><Check size={17} /> Pemeriksaan dan diagnosa menyeluruh</li>
-                <li><Check size={17} /> Fleksibel untuk kendaraan pribadi maupun armada</li>
-              </ul>
-              <button className="text-button" onClick={openBooking}>Mulai booking <ChevronRight size={17} /></button>
-            </div>
+        <section className="vehicle-banner">
+          <div className="vehicle-copy">
+            <div className="section-label light">Melayani berbagai kebutuhan</div>
+            <h2>Satu bengkel untuk berbagai <em>jenis kendaraan.</em></h2>
+          </div>
+          <div className="vehicle-types">
+            {['Mobil', 'Truk', 'Bus', 'Niaga', 'Armada'].map((type) => (
+              <div key={type}><strong>{type}</strong><span>Perawatan & perbaikan</span></div>
+            ))}
           </div>
         </section>
 
@@ -998,15 +1052,30 @@ function App() {
           </div>
         </section>
 
-        <section className="vehicle-banner">
-          <div className="vehicle-copy">
-            <div className="section-label light">Melayani berbagai kebutuhan</div>
-            <h2>Satu bengkel untuk berbagai <em>jenis kendaraan.</em></h2>
-          </div>
-          <div className="vehicle-types">
-            {['Mobil', 'Truk', 'Bus', 'Niaga', 'Armada'].map((type) => (
-              <div key={type}><strong>{type}</strong><span>Perawatan & perbaikan</span></div>
-            ))}
+        <section className="section" id="tentang">
+          <div className="about-grid">
+            <div className="about-image">
+              <img
+                src="https://images.unsplash.com/photo-1487754180451-c456f719a1fc?auto=format&fit=crop&w=1200&q=85"
+                alt="Mekanik NEW RAJAWALI MOTOR sedang memperbaiki kendaraan"
+              />
+              <div className="experience-card"><strong>Profesional</strong><span>Setiap pekerjaan</span></div>
+            </div>
+            <div className="about-copy">
+              <div className="section-label">Dibangun di atas kepercayaan</div>
+              <h2>Partner perawatan kendaraan yang <em>dapat dipercaya.</em></h2>
+              <p>
+                NEW RAJAWALI MOTOR hadir sebagai bengkel umum yang melayani kendaraan pribadi, niaga,
+                armada perusahaan, truk ringan dan berat, serta bus. Kami mengutamakan
+                pemeriksaan menyeluruh, komunikasi yang jelas, dan hasil kerja yang rapi.
+              </p>
+              <ul className="check-list">
+                <li><Check size={17} /> Mekanik berpengalaman dan handal</li>
+                <li><Check size={17} /> Pemeriksaan dan diagnosa menyeluruh</li>
+                <li><Check size={17} /> Fleksibel untuk kendaraan pribadi maupun armada</li>
+              </ul>
+              <button className="text-button" onClick={openBooking}>Mulai booking <ChevronRight size={17} /></button>
+            </div>
           </div>
         </section>
 
@@ -1015,8 +1084,21 @@ function App() {
             <div><div className="section-label">Pembayaran langsung</div><h2>Bayar melalui <em>rekening atau QRIS.</em></h2></div>
             <p className="section-intro">Admin NEW RAJAWALI MOTOR mengatur informasi pembayaran. Invoice resmi tersedia setelah pembayaran lunas.</p>
           </div>
-          {paymentSettingsError && <p className="payment-method-note" role="alert">{paymentSettingsError}</p>}
-          {!paymentSettingsError && paymentSettings.enabled_methods.length === 0 ? (
+          {paymentSettingsError && paymentMethodsRows.length === 0 && <p className="payment-method-note" role="alert">{paymentSettingsError}</p>}
+          {paymentMethodsRows.length > 0 ? (
+            <div className="payment-details-grid">
+              {paymentMethodsRows.map((row) => (
+                <article className="payment-method-card" key={row.id}>
+                  <span>{row.label}</span>
+                  {row.bank_name && <strong>{row.bank_name}</strong>}
+                  {row.account_number && <p className="payment-account-number">{row.account_number}</p>}
+                  {row.account_name && <small>Atas nama {row.account_name}</small>}
+                  {row.image_url && <img src={row.image_url} alt={row.label} loading="lazy" />}
+                  {row.instructions && <small>{row.instructions}</small>}
+                </article>
+              ))}
+            </div>
+          ) : !paymentSettingsError && paymentSettings.enabled_methods.length === 0 ? (
             <p className="payment-method-note">Admin belum memasukkan rekening atau QRIS. Silakan hubungi NEW RAJAWALI MOTOR untuk informasi pembayaran.</p>
           ) : (
             <div className="payment-details-grid">
@@ -1049,7 +1131,7 @@ function App() {
               )}
             </div>
           )}
-          {paymentSettings.instructions && (
+          {paymentMethodsRows.length === 0 && paymentSettings.instructions && (
             <p className="payment-method-note">{paymentSettings.instructions}</p>
           )}
           <div>
@@ -1142,7 +1224,6 @@ function App() {
         <a className="brand brand-footer" href="#"><span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo.png" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark.png" alt="" /></span></a>
         <p>Profesional dalam Perawatan, Terpercaya dalam Pelayanan.</p>
         <p>Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia · WhatsApp {customerServiceDisplayNumber}</p>
-        <p>Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia · WhatsApp {customerServiceDisplayNumber}</p>
         <span>© {currentYear} NEW RAJAWALI MOTOR</span>
       </footer>
 
@@ -1178,7 +1259,7 @@ function App() {
                 <div className="section-label">Layanan NEW RAJAWALI MOTOR</div>
                 <h1>{service.title}</h1>
                 <p>{service.longDescription}</p>
-                <span className="service-detail-art" aria-hidden="true"><ServiceIcon part={service.part} size={72} /></span>
+                <span className="service-detail-art" aria-hidden="true"><ServiceIcon part={service.part} size={54} /></span>
               </header>
               <div className="service-detail-grid">
                 <section>
@@ -1349,16 +1430,16 @@ function App() {
                       : customerAvatarUrl
                       ? <img src={customerAvatarUrl} alt="Avatar profil pelanggan" />
                       : <span aria-hidden="true">{customerName.trim().charAt(0).toUpperCase() || 'U'}</span>}
-                    <label className="profile-avatar-upload">
-                      {profileBusy ? 'Memproses...' : 'Ganti avatar'}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        onClick={startFilePicker}
-                        onChange={uploadCustomerAvatar}
-                        disabled={profileBusy}
-                      />
-                    </label>
+                    <FileUploadField
+                      label={profileBusy ? 'Memproses...' : 'Ganti avatar'}
+                      accept="image/jpeg,image/png,image/webp"
+                      busy={profileBusy}
+                      disabled={profileBusy}
+                      previewUrl={pendingCustomerAvatarUrl || undefined}
+                      onPickerStart={startFilePicker}
+                      onPickerEnd={releaseFilePickerGuard}
+                      onFileSelect={(file) => { void uploadCustomerAvatar(file) }}
+                    />
                     {(customerAvatarPath || pendingCustomerAvatarUrl) && (
                       <button type="button" className="profile-avatar-remove" onClick={() => { void removeCustomerAvatar() }} disabled={profileBusy}>
                         Hapus avatar

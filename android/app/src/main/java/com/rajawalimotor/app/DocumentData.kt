@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -35,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -43,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
@@ -113,6 +116,45 @@ internal fun safeDocumentFileName(name: String?): String {
         .trim('.')
         .take(180)
     return cleaned.ifBlank { "document" }
+}
+
+/**
+ * Local preview for a freshly picked upload file: images render at 120dp,
+ * other files (e.g. PDFs) show their name. Both offer "Hapus pilihan" so
+ * the user can clear the selection before submitting.
+ */
+@Composable
+internal fun PickedFilePreview(
+    uri: Uri,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val mimeType = remember(uri) { context.contentResolver.getType(uri) }
+    var fileName by remember(uri) { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(uri) {
+        fileName = documentDisplayName(context, uri)
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (mimeType?.startsWith("image/") == true) {
+            AsyncImage(
+                model = uri,
+                contentDescription = fileName ?: "Pratinjau file terpilih",
+                modifier = Modifier
+                    .size(120.dp)
+                    .clip(RoundedCornerShape(12.dp)),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+            )
+        }
+        Text(
+            fileName ?: uri.lastPathSegment?.substringAfterLast('/') ?: "File terpilih",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        TextButton(onClick = onClear) { Text("Hapus pilihan") }
+    }
 }
 
 internal fun documentMimeType(fileName: String): String {

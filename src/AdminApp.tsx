@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { ArrowRight, Bot, Boxes, CalendarDays, CircleGauge, MessageCircle, Moon, Plus, Printer, ReceiptText, RefreshCw, Sun, Trash2, Users, Wallet, WalletCards } from 'lucide-react'
 import PaymentFileActions from './PaymentFileActions'
@@ -14,7 +14,9 @@ import { supabase } from './lib/supabase'
 import { CUSTOMER_SERVICE_DISPLAY_NUMBER } from './lib/contact'
 import { bookingDisplayCode } from './lib/booking'
 import { calculatePaidForInvoice } from './lib/payment'
-import { emptyPaymentSettings, normalizeWhatsappNumber, type PaymentSettings } from './lib/payment-settings'
+import { emptyPaymentSettings, normalizeWhatsappNumber, paymentMethodColumns, type PaymentMethodRow, type PaymentSettings } from './lib/payment-settings'
+import { FileUploadField } from './ui/Field'
+import { uploadToBucket } from './lib/upload'
 import { readThemePreference, saveThemePreference } from './lib/theme'
 import { localizeUiNode, readLanguagePreference, saveLanguagePreference, translateUi } from './lib/language'
 
@@ -365,6 +367,39 @@ const getJakartaDateInput = () => {
 const isFinanceStaffRole = (role: string | null) =>
   ['super_admin', 'owner', 'manager', 'admin', 'cashier'].includes(role ?? '')
 
+// preview_operational_counts returns per-table categories; roll them up into
+// the DATA MANAGEMENT category totals shown in the UI.
+const dmPreviewCategoryMap: Record<string, string> = {
+  bookings: 'bookings',
+  invoices: 'invoices',
+  invoice_items: 'invoices',
+  invoice_payments: 'payments',
+  payment_transactions: 'payments',
+  payments: 'payments',
+  payment_proofs: 'payment_proofs',
+  billing_proposals: 'billing_proposals',
+  expenses: 'expenses',
+  inventory_movements: 'inventory_movements',
+  support_messages: 'support_chat',
+  support_conversations: 'support_chat',
+  support_chat: 'support_chat',
+  telegram_ops_commands: 'telegram_ops',
+  telegram_ops: 'telegram_ops',
+  history_archive_batches: 'archives',
+  history_archive_entries: 'archives',
+  archives: 'archives',
+}
+
+function mapDmPreviewCounts(rows: { category?: string; record_count?: number; count?: number }[]): Record<string, number> {
+  const counts: Record<string, number> = {}
+  for (const row of rows) {
+    if (!row.category) continue
+    const mapped = dmPreviewCategoryMap[row.category] ?? row.category
+    counts[mapped] = (counts[mapped] ?? 0) + Number(row.record_count ?? row.count ?? 0)
+  }
+  return counts
+}
+
 const formatReportDate = (date: string, locale = 'id-ID') =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString(locale, {
     timeZone: 'UTC',
@@ -583,11 +618,20 @@ function AdminApp() {
     maximumFractionDigits: 0,
   }).format(value)
   const filePickerActive = useRef(false)
+  const filePickerReleaseTimer = useRef<number | null>(null)
   const startAdminFilePicker = useCallback(() => {
+    if (filePickerReleaseTimer.current !== null) {
+      window.clearTimeout(filePickerReleaseTimer.current)
+      filePickerReleaseTimer.current = null
+    }
     filePickerActive.current = true
   }, [])
   const releaseAdminFilePicker = useCallback(() => {
-    filePickerActive.current = false
+    if (filePickerReleaseTimer.current !== null) window.clearTimeout(filePickerReleaseTimer.current)
+    filePickerReleaseTimer.current = window.setTimeout(() => {
+      filePickerActive.current = false
+      filePickerReleaseTimer.current = null
+    }, 2500)
   }, [])
   const [session, setSession] = useState<Session | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
@@ -628,6 +672,29 @@ function AdminApp() {
   const [paymentSettingsBusy, setPaymentSettingsBusy] = useState(false)
   const [customerServiceBusy, setCustomerServiceBusy] = useState(false)
   const [qrisUploadBusy, setQrisUploadBusy] = useState(false)
+  const [qrisUploadProgress, setQrisUploadProgress] = useState<number | null>(null)
+  const [paymentMethodsRows, setPaymentMethodsRows] = useState<PaymentMethodRow[]>([])
+  const [paymentMethodsBusy, setPaymentMethodsBusy] = useState(false)
+  const [paymentMethodsNotice, setPaymentMethodsNotice] = useState('')
+  const [paymentMethodsError, setPaymentMethodsError] = useState('')
+  const [newPaymentMethod, setNewPaymentMethod] = useState({ label: '', kind: 'custom', instructions: '', bank_name: '', account_number: '', account_name: '' })
+  const [newPaymentMethodFile, setNewPaymentMethodFile] = useState<File | null>(null)
+  const [newPaymentMethodPreview, setNewPaymentMethodPreview] = useState('')
+  const [paymentMethodImageBusyId, setPaymentMethodImageBusyId] = useState('')
+  const [paymentMethodImageProgress, setPaymentMethodImageProgress] = useState<number | null>(null)
+  const [dmCategories, setDmCategories] = useState<string[]>([])
+  const [dmDateFrom, setDmDateFrom] = useState('')
+  const [dmDateTo, setDmDateTo] = useState('')
+  const [dmStatus, setDmStatus] = useState('')
+  const [dmCounts, setDmCounts] = useState<Record<string, number>>({})
+  const [dmPreview, setDmPreview] = useState<Record<string, number> | null>(null)
+  const [dmUnderstood, setDmUnderstood] = useState(false)
+  const [dmConfirmText, setDmConfirmText] = useState('')
+  const [dmRestartSequences, setDmRestartSequences] = useState(false)
+  const [dmBusy, setDmBusy] = useState(false)
+  const [dmNotice, setDmNotice] = useState('')
+  const [dmError, setDmError] = useState('')
+  const [dmResult, setDmResult] = useState<{ deleted?: Record<string, number>; storage_deleted?: number } | null>(null)
   const [paymentSettingsNotice, setPaymentSettingsNotice] = useState('')
   const [paymentSettingsError, setPaymentSettingsError] = useState('')
   const [adminBookings, setAdminBookings] = useState<AdminBooking[]>([])
@@ -708,13 +775,13 @@ function AdminApp() {
 
   useEffect(() => {
     const handleWindowFocus = () => {
-      // Delay release like the customer apps: the picker return can still
-      // fire scroll/focus bursts that would reset the admin section.
-      if (filePickerActive.current) window.setTimeout(() => releaseAdminFilePicker(), 2500)
+      // Delayed release (2500ms inside releaseAdminFilePicker): the picker
+      // return can still fire scroll/focus bursts that reset the section.
+      if (filePickerActive.current) releaseAdminFilePicker()
     }
     const handleVisibility = () => {
       if (document.visibilityState === 'visible' && filePickerActive.current) {
-        window.setTimeout(() => releaseAdminFilePicker(), 2500)
+        releaseAdminFilePicker()
       }
     }
     window.addEventListener('focus', handleWindowFocus)
@@ -722,6 +789,7 @@ function AdminApp() {
     return () => {
       window.removeEventListener('focus', handleWindowFocus)
       document.removeEventListener('visibilitychange', handleVisibility)
+      if (filePickerReleaseTimer.current !== null) window.clearTimeout(filePickerReleaseTimer.current)
       filePickerActive.current = false
     }
   }, [releaseAdminFilePicker])
@@ -898,11 +966,21 @@ function AdminApp() {
       ])
 
       if (!active) return
+      let archivedKeys = new Set<string>()
+      if (isFinanceStaffRole(role.role)) {
+        try {
+          const { data: archivedData, error: archivedError } = await supabase.rpc('list_archived_history')
+          if (!archivedError && Array.isArray(archivedData)) {
+            archivedKeys = new Set((archivedData as { record_type: string; record_id: string }[]).map((row) => `${row.record_type}:${row.record_id}`))
+          }
+        } catch { /* ignore: archive filtering is best-effort */ }
+        if (!active) return
+      }
       if (bookingResult.error) {
         setAdminError(bookingResult.error.message)
         setAdminBookings([])
       } else {
-        setAdminBookings((bookingResult.data || []).map((booking) => ({
+        setAdminBookings((bookingResult.data || []).filter((booking) => !archivedKeys.has(`booking:${booking.id}`)).map((booking) => ({
           ...booking,
           time: String(booking.time).slice(0, 5),
         })))
@@ -918,19 +996,19 @@ function AdminApp() {
       if (paymentResult.error) {
         setAdminError(paymentResult.error.message)
         setInvoicePayments([])
-      } else setInvoicePayments(paymentResult.data || [])
+      } else setInvoicePayments((paymentResult.data || []).filter((payment) => !archivedKeys.has(`invoice_payment:${payment.id}`)))
       if (proofResult.error) {
         setAdminError(proofResult.error.message)
         setPaymentProofs([])
-      } else setPaymentProofs(proofResult.data || [])
+      } else setPaymentProofs((proofResult.data || []).filter((proof) => !archivedKeys.has(`payment_proof:${proof.id}`)))
       if (proposalResult.error) {
         setProposalError(proposalResult.error.message)
         setBillingProposals([])
-      } else setBillingProposals((proposalResult.data as BillingProposal[] | null) || [])
+      } else setBillingProposals(((proposalResult.data as BillingProposal[] | null) || []).filter((proposal) => !archivedKeys.has(`billing_proposal:${proposal.id}`)))
       if (expenseResult.error) {
         setAdminError(expenseResult.error.message)
         setExpenses([])
-      } else setExpenses(expenseResult.data || [])
+      } else setExpenses((expenseResult.data || []).filter((expense) => !archivedKeys.has(`expense:${expense.id}`)))
       if (inventoryResult.error) {
         setAdminError(inventoryResult.error.message)
         setInventoryItems([])
@@ -942,7 +1020,7 @@ function AdminApp() {
       if (movementResult.error) {
         setAdminError(movementResult.error.message)
         setInventoryMovements([])
-      } else setInventoryMovements(movementResult.data || [])
+      } else setInventoryMovements((movementResult.data || []).filter((movement) => !archivedKeys.has(`inventory_movement:${movement.id}`)))
       if (paymentSettingsResult.error) {
         setPaymentSettingsError(paymentSettingsResult.error.message)
       } else if (paymentSettingsResult.data) {
@@ -1266,10 +1344,8 @@ function AdminApp() {
     }
   }
 
-  const uploadAdminAvatar = async (event: ChangeEvent<HTMLInputElement>) => {
+  const uploadAdminAvatar = async (file: File) => {
     releaseAdminFilePicker()
-    const file = event.currentTarget.files?.[0]
-    event.currentTarget.value = ''
     if (!file || !session) return
     const extensions: Record<string, string> = {
       'image/jpeg': 'jpg',
@@ -2146,6 +2222,9 @@ function AdminApp() {
         setPaymentSettingsError(`Gambar QRIS gagal dihapus: ${error.message}`)
         return
       }
+      try {
+        await supabase.from('payment_methods').update({ image_url: '', is_active: false }).eq('kind', 'qris')
+      } catch { /* payment_methods may not be deployed yet */ }
       setPaymentSettings((current) => ({
         ...current,
         qris_image_url: '',
@@ -2157,10 +2236,8 @@ function AdminApp() {
     }
   }
 
-  const uploadPaymentQris = async (event: ChangeEvent<HTMLInputElement>) => {
+  const uploadPaymentQris = async (file: File) => {
     releaseAdminFilePicker()
-    const file = event.currentTarget.files?.[0]
-    event.currentTarget.value = ''
     if (!file) return
 
     const allowedTypes = new Set(['image/png', 'image/jpeg', 'image/webp'])
@@ -2174,6 +2251,7 @@ function AdminApp() {
     }
 
     setQrisUploadBusy(true)
+    setQrisUploadProgress(0)
     setPaymentSettingsError('')
     setPaymentSettingsNotice('')
     try {
@@ -2186,15 +2264,10 @@ function AdminApp() {
       const discardUploadedQris = async () => {
         await supabase.storage.from('payment-qris').remove([objectPath]).catch(() => undefined)
       }
-      const { error } = await supabase.storage
-        .from('payment-qris')
-        .upload(objectPath, file, {
-          cacheControl: '31536000',
-          contentType: file.type,
-          upsert: false,
-        })
-      if (error) {
-        setPaymentSettingsError(`Gambar QRIS gagal diunggah: ${error.message}`)
+      try {
+        await uploadToBucket('payment-qris', objectPath, file, file.type, setQrisUploadProgress)
+      } catch (uploadError) {
+        setPaymentSettingsError(`Gambar QRIS gagal diunggah: ${uploadError instanceof Error ? uploadError.message : 'Terjadi kesalahan.'}`)
         return
       }
 
@@ -2243,10 +2316,312 @@ function AdminApp() {
         enabled_methods: [...new Set([...current.enabled_methods, 'qris'])],
       }))
       setPaymentSettingsNotice('QRIS berhasil diunggah dan langsung dipublikasikan ke aplikasi customer.')
+      try {
+        await supabase.from('payment_methods').update({ image_url: data.publicUrl, is_active: true }).eq('kind', 'qris')
+      } catch { /* payment_methods may not be deployed yet */ }
     } catch (error) {
       setPaymentSettingsError(`Gambar QRIS gagal diproses: ${error instanceof Error ? error.message : 'Terjadi kesalahan.'}`)
     } finally {
       setQrisUploadBusy(false)
+      setQrisUploadProgress(null)
+    }
+  }
+
+  const paymentQrisObjectPath = (url: string | null): string | null => {
+    if (!url) return null
+    const marker = '/payment-qris/'
+    return url.includes(marker) ? url.split(marker).pop()?.split('?')[0] ?? null : null
+  }
+
+  const loadPaymentMethods = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from('payment_methods')
+        .select(paymentMethodColumns)
+        .order('sort_order', { ascending: true })
+      if (error) {
+        setPaymentMethodsError(`Metode pembayaran belum dapat dimuat: ${error.message}`)
+        return
+      }
+      setPaymentMethodsRows((data as PaymentMethodRow[]) || [])
+      setPaymentMethodsError('')
+    } catch (error) {
+      setPaymentMethodsError(error instanceof Error ? error.message : 'Metode pembayaran belum dapat dimuat.')
+    }
+  }, [])
+
+  useEffect(() => {
+    if (session && isFinanceStaffRole(staffRole)) void loadPaymentMethods()
+  }, [session, staffRole, loadPaymentMethods])
+
+  const updatePaymentMethodRowLocal = (id: string, patch: Partial<PaymentMethodRow>) => {
+    setPaymentMethodsRows((current) => current.map((row) => row.id === id ? { ...row, ...patch } : row))
+  }
+
+  const savePaymentMethodRow = async (row: PaymentMethodRow) => {
+    setPaymentMethodsBusy(true)
+    setPaymentMethodsError('')
+    setPaymentMethodsNotice('')
+    try {
+      const patch = {
+        label: row.label.trim(),
+        instructions: row.instructions?.trim() || '',
+        bank_name: row.bank_name?.trim() || '',
+        account_number: row.account_number?.trim() || '',
+        account_name: row.account_name?.trim() || '',
+        is_active: row.is_active,
+      }
+      if (!patch.label) throw new Error('Label metode pembayaran wajib diisi.')
+      const { error } = await supabase.from('payment_methods').update(patch).eq('id', row.id)
+      if (error) throw error
+      updatePaymentMethodRowLocal(row.id, patch)
+      setPaymentMethodsNotice('Metode pembayaran tersimpan.')
+      await loadPaymentMethods()
+    } catch (error) {
+      setPaymentMethodsError(error instanceof Error ? error.message : 'Metode pembayaran gagal disimpan.')
+    } finally {
+      setPaymentMethodsBusy(false)
+    }
+  }
+
+  const togglePaymentMethodActive = async (row: PaymentMethodRow, isActive: boolean) => {
+    updatePaymentMethodRowLocal(row.id, { is_active: isActive })
+    const { error } = await supabase.from('payment_methods').update({ is_active: isActive }).eq('id', row.id)
+    if (error) {
+      updatePaymentMethodRowLocal(row.id, { is_active: row.is_active })
+      setPaymentMethodsError(error.message)
+    }
+  }
+
+  const movePaymentMethod = async (row: PaymentMethodRow, direction: -1 | 1) => {
+    const sorted = [...paymentMethodsRows].sort((a, b) => Number(a.sort_order) - Number(b.sort_order))
+    const index = sorted.findIndex((item) => item.id === row.id)
+    const neighbor = sorted[index + direction]
+    if (!neighbor) return
+    setPaymentMethodsBusy(true)
+    setPaymentMethodsError('')
+    try {
+      const { error: firstError } = await supabase.from('payment_methods').update({ sort_order: neighbor.sort_order }).eq('id', row.id)
+      if (firstError) throw firstError
+      const { error: secondError } = await supabase.from('payment_methods').update({ sort_order: row.sort_order }).eq('id', neighbor.id)
+      if (secondError) throw secondError
+      await loadPaymentMethods()
+    } catch (error) {
+      setPaymentMethodsError(error instanceof Error ? error.message : 'Urutan metode gagal diubah.')
+    } finally {
+      setPaymentMethodsBusy(false)
+    }
+  }
+
+  const deletePaymentMethodImage = async (row: PaymentMethodRow) => {
+    if (!row.image_url) return
+    if (!window.confirm('Hapus gambar metode pembayaran ini?')) return
+    setPaymentMethodImageBusyId(row.id)
+    setPaymentMethodsError('')
+    try {
+      const objectPath = paymentQrisObjectPath(row.image_url)
+      const { error } = await supabase.from('payment_methods').update({ image_url: '' }).eq('id', row.id)
+      if (error) throw error
+      updatePaymentMethodRowLocal(row.id, { image_url: '' })
+      if (objectPath) void supabase.storage.from('payment-qris').remove([objectPath])
+      setPaymentMethodsNotice('Gambar metode pembayaran dihapus.')
+    } catch (error) {
+      setPaymentMethodsError(error instanceof Error ? error.message : 'Gambar metode gagal dihapus.')
+    } finally {
+      setPaymentMethodImageBusyId('')
+    }
+  }
+
+  const deletePaymentMethodRow = async (row: PaymentMethodRow) => {
+    if (row.is_system) {
+      if (!window.confirm(`Nonaktifkan metode sistem "${row.label}"? Untuk QRIS, gambar juga akan dihapus.`)) return
+      setPaymentMethodsBusy(true)
+      setPaymentMethodsError('')
+      try {
+        const patch: Partial<PaymentMethodRow> = { is_active: false }
+        if (row.kind === 'qris') patch.image_url = ''
+        const { error } = await supabase.from('payment_methods').update(patch).eq('id', row.id)
+        if (error) throw error
+        const objectPath = row.kind === 'qris' ? paymentQrisObjectPath(row.image_url) : null
+        if (objectPath) void supabase.storage.from('payment-qris').remove([objectPath])
+        updatePaymentMethodRowLocal(row.id, patch)
+        setPaymentMethodsNotice('Metode sistem dinonaktifkan.')
+      } catch (error) {
+        setPaymentMethodsError(error instanceof Error ? error.message : 'Metode gagal dinonaktifkan.')
+      } finally {
+        setPaymentMethodsBusy(false)
+      }
+      return
+    }
+    if (!window.confirm(`Hapus metode pembayaran "${row.label}" secara permanen?`)) return
+    setPaymentMethodsBusy(true)
+    setPaymentMethodsError('')
+    try {
+      const { error } = await supabase.from('payment_methods').delete().eq('id', row.id)
+      if (error) throw error
+      const objectPath = paymentQrisObjectPath(row.image_url)
+      if (objectPath) void supabase.storage.from('payment-qris').remove([objectPath])
+      setPaymentMethodsRows((current) => current.filter((item) => item.id !== row.id))
+      setPaymentMethodsNotice('Metode pembayaran dihapus.')
+    } catch (error) {
+      setPaymentMethodsError(error instanceof Error ? error.message : 'Metode pembayaran gagal dihapus.')
+    } finally {
+      setPaymentMethodsBusy(false)
+    }
+  }
+
+  const replacePaymentMethodImage = async (row: PaymentMethodRow, file: File) => {
+    releaseAdminFilePicker()
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setPaymentMethodsError('Gambar metode harus PNG, JPG, atau WebP maksimal 5 MB.')
+      return
+    }
+    setPaymentMethodImageBusyId(row.id)
+    setPaymentMethodImageProgress(0)
+    setPaymentMethodsError('')
+    setPaymentMethodsNotice('')
+    const extensionByType: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
+    const objectPath = `qris/${crypto.randomUUID()}.${extensionByType[file.type]}`
+    try {
+      await uploadToBucket('payment-qris', objectPath, file, file.type, setPaymentMethodImageProgress)
+      const { data } = supabase.storage.from('payment-qris').getPublicUrl(objectPath)
+      const { error } = await supabase.from('payment_methods').update({ image_url: data.publicUrl }).eq('id', row.id)
+      if (error) throw error
+      updatePaymentMethodRowLocal(row.id, { image_url: data.publicUrl })
+      setPaymentMethodsNotice('Gambar metode pembayaran diperbarui.')
+    } catch (error) {
+      void supabase.storage.from('payment-qris').remove([objectPath]).catch(() => undefined)
+      setPaymentMethodsError(error instanceof Error ? error.message : 'Gambar metode gagal diunggah.')
+    } finally {
+      setPaymentMethodImageBusyId('')
+      setPaymentMethodImageProgress(null)
+    }
+  }
+
+  const createPaymentMethod = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const label = newPaymentMethod.label.trim()
+    if (!label) {
+      setPaymentMethodsError('Label metode baru wajib diisi.')
+      return
+    }
+    if (!['custom', 'qris', 'bank_transfer'].includes(newPaymentMethod.kind)) {
+      setPaymentMethodsError('Kind metode baru harus custom, qris, atau bank_transfer.')
+      return
+    }
+    setPaymentMethodsBusy(true)
+    setPaymentMethodsError('')
+    setPaymentMethodsNotice('')
+    let uploadedPath: string | null = null
+    try {
+      let imageUrl: string | null = null
+      if (newPaymentMethodFile) {
+        if (!['image/png', 'image/jpeg', 'image/webp'].includes(newPaymentMethodFile.type) || newPaymentMethodFile.size > 5 * 1024 * 1024) {
+          throw new Error('Gambar metode harus PNG, JPG, atau WebP maksimal 5 MB.')
+        }
+        const extensionByType: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
+        uploadedPath = `qris/${crypto.randomUUID()}.${extensionByType[newPaymentMethodFile.type]}`
+        await uploadToBucket('payment-qris', uploadedPath, newPaymentMethodFile, newPaymentMethodFile.type)
+        imageUrl = supabase.storage.from('payment-qris').getPublicUrl(uploadedPath).data.publicUrl
+      }
+      const maxOrder = paymentMethodsRows.reduce((max, row) => Math.max(max, Number(row.sort_order) || 0), 0)
+      const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'metode'
+      const code = `${slug}-${crypto.randomUUID().slice(0, 8)}`
+      const { data, error } = await supabase.from('payment_methods').insert({
+        code,
+        label,
+        kind: newPaymentMethod.kind,
+        instructions: newPaymentMethod.instructions.trim() || '',
+        image_url: imageUrl ?? '',
+        bank_name: newPaymentMethod.bank_name.trim() || '',
+        account_number: newPaymentMethod.account_number.trim() || '',
+        account_name: newPaymentMethod.account_name.trim() || '',
+        is_active: true,
+        is_system: false,
+        sort_order: maxOrder + 1,
+      }).select(paymentMethodColumns).single()
+      if (error) throw error
+      setPaymentMethodsRows((current) => [...current, data as PaymentMethodRow].sort((a, b) => Number(a.sort_order) - Number(b.sort_order)))
+      setNewPaymentMethod({ label: '', kind: 'custom', instructions: '', bank_name: '', account_number: '', account_name: '' })
+      setNewPaymentMethodFile(null)
+      setNewPaymentMethodPreview('')
+      setPaymentMethodsNotice('Metode pembayaran baru ditambahkan.')
+    } catch (error) {
+      if (uploadedPath) void supabase.storage.from('payment-qris').remove([uploadedPath]).catch(() => undefined)
+      setPaymentMethodsError(error instanceof Error ? error.message : 'Metode pembayaran baru gagal disimpan.')
+    } finally {
+      setPaymentMethodsBusy(false)
+    }
+  }
+
+  const dmCategoryList = ['bookings', 'invoices', 'payments', 'payment_proofs', 'billing_proposals', 'expenses', 'inventory_movements', 'support_chat', 'telegram_ops', 'archives']
+
+  const previewDataManagement = async () => {
+    setDmBusy(true)
+    setDmError('')
+    setDmNotice('')
+    try {
+      const { data, error } = await supabase.rpc('preview_operational_counts', {
+        p_date_from: dmDateFrom || null,
+        p_date_to: dmDateTo || null,
+        p_status: dmStatus.trim() || null,
+      })
+      if (error) throw error
+      const counts = Array.isArray(data)
+        ? mapDmPreviewCounts(data as { category?: string; record_count?: number; count?: number }[])
+        : {}
+      setDmCounts(counts)
+      setDmPreview(counts)
+      setDmNotice('Pratinjau dampak diperbarui di bawah.')
+    } catch (error) {
+      setDmError(`Pratinjau belum tersedia: ${error instanceof Error ? error.message : 'RPC preview_operational_counts belum diterapkan.'}`)
+    } finally {
+      setDmBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    if (staffRole !== 'super_admin' && staffRole !== 'owner') return
+    let active = true
+    void (async () => {
+      try {
+        const { data, error } = await supabase.rpc('preview_operational_counts', { p_date_from: null, p_date_to: null, p_status: null })
+        if (!active || error || !Array.isArray(data)) return
+        setDmCounts(mapDmPreviewCounts(data as { category?: string; record_count?: number; count?: number }[]))
+      } catch { /* preview counts are best-effort on load */ }
+    })()
+    return () => { active = false }
+  }, [staffRole])
+
+  const executeDataManagement = async () => {
+    if (!dmUnderstood || dmConfirmText !== 'RESET' || dmCategories.length === 0 || dmBusy) return
+    setDmBusy(true)
+    setDmError('')
+    setDmNotice('')
+    setDmResult(null)
+    try {
+      const { data, error } = await supabase.functions.invoke('data-management', {
+        body: {
+          categories: dmCategories,
+          date_from: dmDateFrom || null,
+          date_to: dmDateTo || null,
+          status: dmStatus.trim() || null,
+          restart_sequences: dmRestartSequences,
+        },
+      })
+      if (error) throw error
+      const result = (data ?? {}) as { deleted?: Record<string, number>; storage_deleted?: number; error?: string }
+      if (result.error) throw new Error(result.error)
+      setDmResult({ deleted: result.deleted ?? {}, storage_deleted: Number(result.storage_deleted ?? 0) })
+      setDmNotice('Reset data selesai. Dashboard dimuat ulang dari database.')
+      setDmConfirmText('')
+      setDmUnderstood(false)
+      setAdminRefreshToken((current) => current + 1)
+      void loadPaymentMethods()
+    } catch (error) {
+      setDmError(`Reset belum dapat dijalankan: ${error instanceof Error ? error.message : 'Fungsi data-management belum diterapkan.'} Pastikan fungsi data-management sudah dideploy, lalu coba lagi.`)
+    } finally {
+      setDmBusy(false)
     }
   }
 
@@ -2657,6 +3032,11 @@ function AdminApp() {
                 <Bot size={18} /> AI Agent
               </button>
             )}
+            {(staffRole === 'super_admin' || staffRole === 'owner') && (
+              <button className={activeAdminSection === 'admin-data-management' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('admin-data-management'); document.getElementById('admin-data-management')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
+                <Trash2 size={18} /> Data Management
+              </button>
+            )}
           </nav>
           <a className="admin-back" href="/"><ArrowRight size={16} /> {t('Website')}</a>
         </aside>
@@ -2792,10 +3172,16 @@ function AdminApp() {
                   placeholder={language === 'en' ? 'Display name' : 'Nama tampilan'}
                   required
                 />
-                <label className="admin-avatar-upload">
-                  {adminProfileBusy ? (language === 'en' ? 'Uploading...' : 'Mengunggah...') : (language === 'en' ? 'Choose avatar' : 'Pilih avatar')}
-                  <input type="file" accept="image/jpeg,image/png,image/webp" onClick={startAdminFilePicker} onChange={uploadAdminAvatar} disabled={adminProfileBusy} />
-                </label>
+                <FileUploadField
+                  label={adminProfileBusy ? (language === 'en' ? 'Uploading...' : 'Mengunggah...') : (language === 'en' ? 'Choose avatar' : 'Pilih avatar')}
+                  accept="image/jpeg,image/png,image/webp"
+                  busy={adminProfileBusy}
+                  disabled={adminProfileBusy}
+                  previewUrl={pendingAdminAvatarUrl || undefined}
+                  onPickerStart={startAdminFilePicker}
+                  onPickerEnd={releaseAdminFilePicker}
+                  onFileSelect={(file) => { void uploadAdminAvatar(file) }}
+                />
                 {(adminAvatarPath || pendingAdminAvatarUrl) && (
                   <button type="button" className="secondary-button" onClick={() => { void removeAdminAvatar() }} disabled={adminProfileBusy}>
                     {language === 'en' ? 'Remove avatar' : 'Hapus avatar'}
@@ -3275,9 +3661,17 @@ function AdminApp() {
                       <input maxLength={160} value={paymentSettings.bank_account_name} onChange={(event) => setPaymentSettings((current) => ({ ...current, bank_account_name: event.target.value }))} placeholder="Nama sesuai rekening" />
                     </label>
                   </div>
-                  <label>Gambar QRIS (PNG, JPG, atau WebP · maksimal 5 MB)
-                    <input type="file" accept="image/png,image/jpeg,image/webp" onClick={startAdminFilePicker} onChange={(event) => { releaseAdminFilePicker(); void uploadPaymentQris(event) }} disabled={qrisUploadBusy || paymentSettingsBusy} />
-                  </label>
+                  <FileUploadField
+                    label="Gambar QRIS (PNG, JPG, atau WebP · maksimal 5 MB)"
+                    accept="image/png,image/jpeg,image/webp"
+                    busy={qrisUploadBusy}
+                    disabled={qrisUploadBusy || paymentSettingsBusy}
+                    progress={qrisUploadProgress}
+                    previewUrl={paymentSettings.qris_image_url || undefined}
+                    onPickerStart={startAdminFilePicker}
+                    onPickerEnd={releaseAdminFilePicker}
+                    onFileSelect={(file) => { void uploadPaymentQris(file) }}
+                  />
                   <p className="payment-method-note">QRIS akan tersimpan dan langsung tampil untuk customer setelah unggah berhasil.</p>
                   <label>Petunjuk pembayaran
                     <textarea maxLength={500} rows={3} value={paymentSettings.instructions} onChange={(event) => setPaymentSettings((current) => ({ ...current, instructions: event.target.value }))} placeholder="Contoh: Cantumkan nomor tagihan pada berita transfer." />
@@ -3300,6 +3694,182 @@ function AdminApp() {
                     {paymentSettingsBusy ? 'Menyimpan...' : 'Simpan pengaturan pembayaran'} <ArrowRight size={17} />
                   </button>
                 </form>
+              </section>
+            )}
+
+            {canManageInventory && (
+              <section className="admin-table-card payment-methods-admin" id="admin-payment-methods">
+                <div className="admin-table-heading"><h2>Metode pembayaran</h2><span>Tambah, ubah label, urutan, dan aktif/nonaktif</span></div>
+                <div className="admin-invoice-form">
+                  {paymentMethodsError && <p className="admin-error" role="alert">{paymentMethodsError}</p>}
+                  {paymentMethodsNotice && <p className="account-notice" role="status">{paymentMethodsNotice}</p>}
+                  {paymentMethodsRows.length === 0 && <p className="payment-method-note">Belum ada metode pembayaran. Tambahkan metode baru di bawah, atau metode sistem akan tampil setelah migrasi payment_methods diterapkan.</p>}
+                  {[...paymentMethodsRows].sort((a, b) => Number(a.sort_order) - Number(b.sort_order)).map((row, rowIndex, sortedRows) => (
+                    <article className="payment-method-row" key={row.id}>
+                      <div className="payment-method-row-head">
+                        <span className="payment-kind-badge">{row.kind}</span>
+                        {row.is_system && <span className="payment-kind-badge">Sistem</span>}
+                        <span className="payment-method-order-actions">
+                          <button type="button" className="secondary-button" disabled={paymentMethodsBusy || rowIndex === 0} onClick={() => { void movePaymentMethod(row, -1) }} aria-label={`Naikkan ${row.label}`}>↑</button>
+                          <button type="button" className="secondary-button" disabled={paymentMethodsBusy || rowIndex === sortedRows.length - 1} onClick={() => { void movePaymentMethod(row, 1) }} aria-label={`Turunkan ${row.label}`}>↓</button>
+                        </span>
+                      </div>
+                      <label>Label
+                        <input className="field-input" maxLength={80} value={row.label} onChange={(event) => updatePaymentMethodRowLocal(row.id, { label: event.target.value })} />
+                      </label>
+                      <label className="payment-method-active-toggle">
+                        <input type="checkbox" checked={row.is_active} onChange={(event) => { void togglePaymentMethodActive(row, event.target.checked) }} />
+                        Aktif untuk customer
+                      </label>
+                      <label>Petunjuk pembayaran
+                        <textarea className="field-input" maxLength={500} rows={3} value={row.instructions ?? ''} onChange={(event) => updatePaymentMethodRowLocal(row.id, { instructions: event.target.value })} placeholder="Contoh: Cantumkan nomor tagihan pada berita transfer." />
+                      </label>
+                      {(row.kind === 'bank_transfer' || row.kind === 'custom') && (
+                        <div className="admin-invoice-amounts">
+                          <label>Nama bank
+                            <input className="field-input" maxLength={100} value={row.bank_name ?? ''} onChange={(event) => updatePaymentMethodRowLocal(row.id, { bank_name: event.target.value })} placeholder="Contoh: BCA (opsional)" />
+                          </label>
+                          <label>Nomor rekening
+                            <input className="field-input" maxLength={80} value={row.account_number ?? ''} onChange={(event) => updatePaymentMethodRowLocal(row.id, { account_number: event.target.value })} placeholder="Opsional" />
+                          </label>
+                          <label>Atas nama
+                            <input className="field-input" maxLength={160} value={row.account_name ?? ''} onChange={(event) => updatePaymentMethodRowLocal(row.id, { account_name: event.target.value })} placeholder="Opsional" />
+                          </label>
+                        </div>
+                      )}
+                      {row.image_url && (
+                        <div className="payment-method-image-row">
+                          <img className="admin-payment-qris-preview" src={row.image_url} alt={`Gambar ${row.label}`} />
+                          <button type="button" className="secondary-button" disabled={paymentMethodImageBusyId === row.id || paymentMethodsBusy} onClick={() => { void deletePaymentMethodImage(row) }}>Hapus gambar</button>
+                        </div>
+                      )}
+                      <FileUploadField
+                        label="Ganti gambar metode (PNG/JPG/WebP, maks. 5 MB)"
+                        accept="image/png,image/jpeg,image/webp"
+                        busy={paymentMethodImageBusyId === row.id}
+                        disabled={paymentMethodImageBusyId === row.id || paymentMethodsBusy}
+                        progress={paymentMethodImageBusyId === row.id ? paymentMethodImageProgress : null}
+                        onPickerStart={startAdminFilePicker}
+                        onPickerEnd={releaseAdminFilePicker}
+                        onFileSelect={(file) => { void replacePaymentMethodImage(row, file) }}
+                      />
+                      <div className="payment-method-row-actions">
+                        <button type="button" className="primary-button" disabled={paymentMethodsBusy} onClick={() => { void savePaymentMethodRow(row) }}>Simpan</button>
+                        <button type="button" className="secondary-button" disabled={paymentMethodsBusy} onClick={() => { void deletePaymentMethodRow(row) }}>{row.is_system ? 'Nonaktifkan' : 'Hapus metode'}</button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+                <form className="admin-invoice-form add-payment-method-form" onSubmit={(event) => { void createPaymentMethod(event) }}>
+                  <h3>Tambah metode</h3>
+                  <label>Label
+                    <input className="field-input" maxLength={80} value={newPaymentMethod.label} onChange={(event) => setNewPaymentMethod((current) => ({ ...current, label: event.target.value }))} placeholder="Contoh: E-wallet OVO" required />
+                  </label>
+                  <label>Kind
+                    <select className="field-input" value={newPaymentMethod.kind} onChange={(event) => setNewPaymentMethod((current) => ({ ...current, kind: event.target.value }))}>
+                      <option value="custom">Custom</option>
+                      <option value="qris">QRIS</option>
+                      <option value="bank_transfer">Transfer bank</option>
+                    </select>
+                  </label>
+                  <label>Petunjuk pembayaran
+                    <textarea className="field-input" maxLength={500} rows={3} value={newPaymentMethod.instructions} onChange={(event) => setNewPaymentMethod((current) => ({ ...current, instructions: event.target.value }))} placeholder="Opsional" />
+                  </label>
+                  <div className="admin-invoice-amounts">
+                    <label>Nama bank (opsional)
+                      <input className="field-input" maxLength={100} value={newPaymentMethod.bank_name} onChange={(event) => setNewPaymentMethod((current) => ({ ...current, bank_name: event.target.value }))} />
+                    </label>
+                    <label>Nomor rekening (opsional)
+                      <input className="field-input" maxLength={80} value={newPaymentMethod.account_number} onChange={(event) => setNewPaymentMethod((current) => ({ ...current, account_number: event.target.value }))} />
+                    </label>
+                    <label>Atas nama (opsional)
+                      <input className="field-input" maxLength={160} value={newPaymentMethod.account_name} onChange={(event) => setNewPaymentMethod((current) => ({ ...current, account_name: event.target.value }))} />
+                    </label>
+                  </div>
+                  <FileUploadField
+                    label="Gambar metode (opsional, PNG/JPG/WebP maks. 5 MB)"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={paymentMethodsBusy}
+                    previewUrl={newPaymentMethodPreview || undefined}
+                    onPickerStart={startAdminFilePicker}
+                    onPickerEnd={releaseAdminFilePicker}
+                    onFileSelect={(file) => {
+                      if (newPaymentMethodPreview) URL.revokeObjectURL(newPaymentMethodPreview)
+                      setNewPaymentMethodFile(file)
+                      setNewPaymentMethodPreview(URL.createObjectURL(file))
+                    }}
+                  />
+                  <button className="primary-button" type="submit" disabled={paymentMethodsBusy}>
+                    {paymentMethodsBusy ? 'Menyimpan...' : 'Tambah metode'} <ArrowRight size={17} />
+                  </button>
+                </form>
+              </section>
+            )}
+
+            {(staffRole === 'super_admin' || staffRole === 'owner') && (
+              <section className="admin-table-card data-management" id="admin-data-management">
+                <div className="admin-table-heading"><h2>DATA MANAGEMENT / RESET DATA</h2><span>Khusus super admin / owner</span></div>
+                <div className="admin-invoice-form">
+                  <p className="payment-method-note">Pilih kategori, batasi dengan tanggal/status bila perlu, lalu pratinjau dampak sebelum menjalankan reset. Tindakan ini menghapus data operasional terpilih dan objek storage terkait, serta tercatat pada audit log server.</p>
+                  <div className="dm-category-list">
+                    {dmCategoryList.map((category) => (
+                      <label className="dm-category" key={category}>
+                        <input
+                          type="checkbox"
+                          checked={dmCategories.includes(category)}
+                          onChange={(event) => setDmCategories((current) => event.target.checked ? [...current, category] : current.filter((item) => item !== category))}
+                        />
+                        <span>{category} <small>({dmCounts[category] ?? '—'} data)</small></span>
+                      </label>
+                    ))}
+                  </div>
+                  <div className="admin-invoice-amounts">
+                    <label>Tanggal dari (opsional)
+                      <input className="field-input" type="date" value={dmDateFrom} onChange={(event) => setDmDateFrom(event.target.value)} />
+                    </label>
+                    <label>Tanggal sampai (opsional)
+                      <input className="field-input" type="date" value={dmDateTo} onChange={(event) => setDmDateTo(event.target.value)} />
+                    </label>
+                    <label>Status (opsional)
+                      <input className="field-input" value={dmStatus} onChange={(event) => setDmStatus(event.target.value)} placeholder="Contoh: Selesai" />
+                    </label>
+                  </div>
+                  <label className="dm-category">
+                    <input type="checkbox" checked={dmRestartSequences} onChange={(event) => setDmRestartSequences(event.target.checked)} />
+                    <span>Restart sequences</span>
+                  </label>
+                  <button type="button" className="secondary-button" disabled={dmBusy} onClick={() => { void previewDataManagement() }}>
+                    {dmBusy ? 'Memuat pratinjau...' : 'Pratinjau dampak'}
+                  </button>
+                  {dmPreview && (
+                    <div className="dm-preview" role="status">
+                      <strong>Pratinjau dampak</strong>
+                      <ul>
+                        {Object.entries(dmPreview).map(([category, count]) => <li key={category}>{category}: {count} data</li>)}
+                      </ul>
+                      <p>Peringatan: kategori dan filter di atas menentukan data yang akan dihapus permanen. Pastikan pratinjau sudah sesuai sebelum melanjutkan.</p>
+                    </div>
+                  )}
+                  {dmError && <p className="admin-error" role="alert">{dmError}</p>}
+                  {dmNotice && <p className="account-notice" role="status">{dmNotice}</p>}
+                  {dmResult && (
+                    <div className="dm-preview" role="status">
+                      <strong>Hasil reset</strong>
+                      <ul>{Object.entries(dmResult.deleted ?? {}).map(([category, count]) => <li key={category}>{category}: {count} dihapus</li>)}</ul>
+                      <p>Storage terhapus: {dmResult.storage_deleted ?? 0} objek</p>
+                    </div>
+                  )}
+                  <label className="dm-category">
+                    <input type="checkbox" checked={dmUnderstood} onChange={(event) => setDmUnderstood(event.target.checked)} />
+                    <span>Saya mengerti</span>
+                  </label>
+                  <label>Ketik RESET untuk konfirmasi
+                    <input className="field-input" value={dmConfirmText} onChange={(event) => setDmConfirmText(event.target.value)} placeholder="RESET" autoComplete="off" />
+                  </label>
+                  <button type="button" className="dm-execute-button" disabled={dmBusy || !dmUnderstood || dmConfirmText !== 'RESET' || dmCategories.length === 0} onClick={() => { void executeDataManagement() }}>
+                    {dmBusy ? 'Memproses reset...' : 'Jalankan reset data'}
+                  </button>
+                </div>
               </section>
             )}
 
@@ -3344,9 +3914,16 @@ function AdminApp() {
                       </select>
                     </label>
                   </div>
-                  <label>Lampiran gambar atau PDF (opsional)
-                    <input name="proposalAttachment" type="file" accept="image/jpeg,image/png,application/pdf" onClick={startAdminFilePicker} onChange={releaseAdminFilePicker} />
-                  </label>
+                  <FileUploadField
+                    label="Lampiran gambar atau PDF (opsional)"
+                    name="proposalAttachment"
+                    keepValue
+                    accept="image/jpeg,image/png,application/pdf"
+                    disabled={proposalFormBusy}
+                    onPickerStart={startAdminFilePicker}
+                    onPickerEnd={releaseAdminFilePicker}
+                    onFileSelect={() => releaseAdminFilePicker()}
+                  />
                   <button type="submit" disabled={proposalFormBusy || adminBookings.every((booking) => !booking.customer_id)}>
                     {proposalFormBusy ? 'Mengirim penawaran...' : 'Kirim penawaran ke customer'}
                   </button>
@@ -3657,15 +4234,16 @@ function AdminApp() {
                     </label>
                     <label>Referensi<input name="paymentReference" maxLength={160} placeholder="Nomor transaksi / catatan" /></label>
                     <label>Catatan pembayaran<input name="paymentNotes" maxLength={500} placeholder="Opsional" /></label>
-                    <label>Bukti transaksi untuk pelanggan (opsional, maks. 5 MB; JPG/PNG/PDF)
-                      <input
-                        name="paymentReceipt"
-                        type="file"
-                        accept="image/jpeg,image/png,application/pdf"
-                        onClick={startAdminFilePicker}
-                        onChange={releaseAdminFilePicker}
-                      />
-                    </label>
+                    <FileUploadField
+                      label="Bukti transaksi untuk pelanggan (opsional, maks. 5 MB; JPG/PNG/PDF)"
+                      name="paymentReceipt"
+                      keepValue
+                      accept="image/jpeg,image/png,application/pdf"
+                      disabled={paymentBusy}
+                      onPickerStart={startAdminFilePicker}
+                      onPickerEnd={releaseAdminFilePicker}
+                      onFileSelect={() => releaseAdminFilePicker()}
+                    />
                   </div>
                   <button className="primary-button" type="submit" disabled={paymentBusy || !adminInvoices.some((invoice) => Number(invoice.amount) > paidForInvoice(invoice))}>
                     {paymentBusy ? 'Menyimpan pembayaran...' : 'Simpan pembayaran'}
@@ -3832,15 +4410,16 @@ function AdminApp() {
                       </select>
                     </label>
                     <label>Catatan<input name="expenseNotes" maxLength={500} placeholder="Opsional" /></label>
-                    <label>Bukti pengeluaran (opsional, maks. 5 MB; JPG/PNG/PDF)
-                      <input
-                        name="expenseAttachment"
-                        type="file"
-                        accept="image/jpeg,image/png,application/pdf"
-                        onClick={startAdminFilePicker}
-                        onChange={releaseAdminFilePicker}
-                      />
-                    </label>
+                    <FileUploadField
+                      label="Bukti pengeluaran (opsional, maks. 5 MB; JPG/PNG/PDF)"
+                      name="expenseAttachment"
+                      keepValue
+                      accept="image/jpeg,image/png,application/pdf"
+                      disabled={expenseBusy}
+                      onPickerStart={startAdminFilePicker}
+                      onPickerEnd={releaseAdminFilePicker}
+                      onFileSelect={() => releaseAdminFilePicker()}
+                    />
                   </div>
                   <button className="primary-button" type="submit" disabled={expenseBusy}>
                     {expenseBusy ? 'Menyimpan pengeluaran...' : 'Catat pengeluaran'}

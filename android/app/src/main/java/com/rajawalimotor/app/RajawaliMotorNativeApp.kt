@@ -82,6 +82,8 @@ import androidx.compose.material.icons.filled.TireRepair
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.FormatPaint
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -100,7 +102,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import com.rajawalimotor.app.designsystem.RajawaliTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
@@ -170,8 +172,9 @@ import com.rajawalimotor.app.designsystem.Muted
 import com.rajawalimotor.app.designsystem.Page
 import com.rajawalimotor.app.designsystem.PaleRed
 import com.rajawalimotor.app.designsystem.Panel
+import com.rajawalimotor.app.designsystem.BrandOrange
 import com.rajawalimotor.app.designsystem.PanelSoft
-import com.rajawalimotor.app.designsystem.RajawaliLogo
+import com.rajawalimotor.app.designsystem.RajawaliFloatingHeader
 import com.rajawalimotor.app.designsystem.SuccessSurface
 import com.rajawalimotor.app.designsystem.SuccessTint
 import com.rajawalimotor.app.designsystem.WarningTint
@@ -641,6 +644,7 @@ fun RajawaliMotorNativeApp(activity: Activity) {
     var archivedHistory by remember { mutableStateOf<Set<String>>(emptySet()) }
     var billingProposals by remember { mutableStateOf<List<BillingProposalRecord>>(emptyList()) }
     var paymentSettings by remember { mutableStateOf(PaymentSettingsRecord()) }
+    var paymentMethods by remember { mutableStateOf<List<PaymentMethodRecord>>(emptyList()) }
     var paymentSettingsError by remember { mutableStateOf("") }
     var accountError by remember { mutableStateOf("") }
     var accountNotice by remember { mutableStateOf("") }
@@ -683,6 +687,14 @@ fun RajawaliMotorNativeApp(activity: Activity) {
             CustomerData.paymentSettings() ?: PaymentSettingsRecord()
         }
         if (loadedPaymentSettings != null) paymentSettings = loadedPaymentSettings
+        paymentMethods = try {
+            AdminData.fetchPaymentMethods(activeOnly = true)
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: Exception) {
+            Log.w("RajawaliMotorCustomer", "Payment methods table unavailable; falling back to legacy settings.", failure)
+            emptyList()
+        }
         if (customerId == null) {
             bookings = emptyList()
             invoices = emptyList()
@@ -849,37 +861,49 @@ fun RajawaliMotorNativeApp(activity: Activity) {
             containerColor = Page,
             contentWindowInsets = WindowInsets.navigationBars,
             bottomBar = {
-                if (!useNavigationRail && !imeVisible) NavigationBar(containerColor = Panel) {
-                    CustomerTab.entries.forEach { destination ->
-                        val iconScale by animateFloatAsState(
-                            targetValue = if (RajawaliMotionEnabled && tab == destination) 1.12f else 1f,
-                            animationSpec = if (RajawaliMotionEnabled) {
-                                spring(dampingRatio = .72f, stiffness = 520f)
-                            } else {
-                                snap()
-                            },
-                            label = "navigation-icon-${destination.name}"
-                        )
-                        NavigationBarItem(
-                            selected = tab == destination,
-                            onClick = { navigate(destination) },
-                            icon = {
-                                Icon(
-                                    destination.icon(),
-                                    contentDescription = null,
-                                    modifier = Modifier.graphicsLayer {
-                                        scaleX = iconScale
-                                        scaleY = iconScale
-                                    }
-                                )
-                            },
-                            label = { Text(localizedUiText(destination.title)) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = BrandRed,
-                                selectedTextColor = BrandRed,
-                                indicatorColor = PaleRed
-                            )
-                        )
+                if (!useNavigationRail && !imeVisible) {
+                    Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = BrandOrange,
+                            shadowElevation = 8.dp
+                        ) {
+                            NavigationBar(containerColor = Color.Transparent) {
+                                CustomerTab.entries.forEach { destination ->
+                                    val iconScale by animateFloatAsState(
+                                        targetValue = if (RajawaliMotionEnabled && tab == destination) 1.12f else 1f,
+                                        animationSpec = if (RajawaliMotionEnabled) {
+                                            spring(dampingRatio = .72f, stiffness = 520f)
+                                        } else {
+                                            snap()
+                                        },
+                                        label = "navigation-icon-${destination.name}"
+                                    )
+                                    NavigationBarItem(
+                                        selected = tab == destination,
+                                        onClick = { navigate(destination) },
+                                        icon = {
+                                            Icon(
+                                                destination.icon(),
+                                                contentDescription = null,
+                                                modifier = Modifier.graphicsLayer {
+                                                    scaleX = iconScale
+                                                    scaleY = iconScale
+                                                }
+                                            )
+                                        },
+                                        label = { Text(localizedUiText(destination.title)) },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = Color.White,
+                                            selectedTextColor = Color.White,
+                                            indicatorColor = Color.White.copy(alpha = .22f),
+                                            unselectedIconColor = Color.White.copy(alpha = .65f),
+                                            unselectedTextColor = Color.White.copy(alpha = .65f)
+                                        )
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -898,7 +922,9 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                             onAccountClick = { navigate(CustomerTab.ACCOUNT) },
                             onRefresh = { dataRefreshToken += 1 },
                             refreshing = dataLoading,
-                            avatarUrl = customerAvatarUrl
+                            avatarUrl = customerAvatarUrl,
+                            accountName = customerProfile?.fullName?.takeIf { it.isNotBlank() }
+                                ?: email.substringBefore("@")
                         )
                     }
                     Box(
@@ -930,6 +956,7 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                                 onProfileClick = { navigate(CustomerTab.ACCOUNT) },
                                 latestBooking = bookings.firstOrNull(),
                                 paymentSettings = paymentSettings,
+                                paymentMethods = paymentMethods,
                                 paymentSettingsError = paymentSettingsError,
                                 payingInvoiceId = payingInvoiceId,
                                 onBook = {
@@ -1084,6 +1111,7 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                         archivedHistory = archivedHistory,
                         billingProposals = billingProposals,
                         paymentSettings = paymentSettings,
+                        paymentMethods = paymentMethods,
                         paymentSettingsError = paymentSettingsError,
                         payingInvoiceId = payingInvoiceId,
                         submittingProposalId = submittingProposalId,
@@ -1465,58 +1493,23 @@ private fun AppHeader(
     onAccountClick: () -> Unit,
     onRefresh: () -> Unit,
     refreshing: Boolean,
-    avatarUrl: String = ""
+    avatarUrl: String = "",
+    accountName: String = ""
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(PanelSoft)
-            .padding(horizontal = 20.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column {
-            RajawaliLogo(
-                modifier = Modifier
-                    .width(148.dp)
-                    .height(50.dp)
-            )
-            Text(
-                "AUTOMOTIVE CARE",
-                color = BlueSecondary,
-                fontSize = 8.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 2.4.sp
-            )
-        }
-        Spacer(Modifier.weight(1f))
-        IconButton(onClick = onRefresh, enabled = !refreshing) {
-            if (refreshing) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            } else {
-                Icon(Icons.Filled.Refresh, contentDescription = localizedUiText("Segarkan data"), tint = BrandRed)
-            }
-        }
-        TextButton(onClick = onAccountClick) {
-            if (avatarUrl.isNotBlank()) {
-                AsyncImage(
-                    model = avatarUrl,
-                    contentDescription = localizedUiText("Profil"),
-                    modifier = Modifier.size(32.dp).clip(CircleShape),
-                    contentScale = ContentScale.Crop
-                )
-                Spacer(Modifier.width(6.dp))
-            } else {
-                Icon(Icons.Filled.Person, contentDescription = null, tint = BrandRed)
-                Spacer(Modifier.width(4.dp))
-            }
-            Text("Akun", color = BrandRed)
-        }
-    }
+    RajawaliFloatingHeader(
+        tagline = "AUTOMOTIVE CARE",
+        accountText = accountName.ifBlank { "Akun" },
+        onRefresh = onRefresh,
+        refreshing = refreshing,
+        avatarUrl = avatarUrl,
+        avatarInitial = accountName.ifBlank { null },
+        onAvatarClick = onAccountClick
+    )
 }
 
 @Composable
 private fun ServiceDetailSection(title: String, items: List<String>, bulletTint: Color = BrandRed) {
-    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text(
             title,
             color = BrandRed,
@@ -1549,8 +1542,8 @@ private fun ServiceDetailScreen(
     LazyColumn(
         state = detailListState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 26.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1561,7 +1554,7 @@ private fun ServiceDetailScreen(
                     Text("DETAIL LAYANAN", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text(
                         service.title,
-                        style = MaterialTheme.typography.headlineSmall.copy(fontSize = 23.sp, fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.headlineSmall.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
                         color = Ink
                     )
                 }
@@ -1574,14 +1567,14 @@ private fun ServiceDetailScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    Modifier.padding(17.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // Same looping illustration as the home card, larger here.
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(112.dp)
+                            .height(72.dp)
                     ) {
                         ServiceCardVisual(
                             serviceId = service.id,
@@ -1661,6 +1654,7 @@ private fun HomeScreen(
     onProfileClick: () -> Unit,
     latestBooking: BookingRecord?,
     paymentSettings: PaymentSettingsRecord,
+    paymentMethods: List<PaymentMethodRecord> = emptyList(),
     paymentSettingsError: String,
     payingInvoiceId: String,
     onBook: () -> Unit,
@@ -1668,6 +1662,7 @@ private fun HomeScreen(
     onHistory: () -> Unit,
     onContact: () -> Unit
 ) {
+    val context = LocalContext.current
     LazyColumn(
         state = homeListState,
         modifier = Modifier.fillMaxSize(),
@@ -1730,19 +1725,19 @@ private fun HomeScreen(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(330.dp)
+                            .height(205.dp)
                             .background(Brush.linearGradient(listOf(Color(0xFF000000), Color(0xFF141414), Color(0xFF1C1C1C))))
                     ) {
                         CarHeroIllustration(
                             Modifier
                                 .align(Alignment.TopCenter)
                                 .fillMaxWidth()
-                                .height(200.dp)
+                                .height(115.dp)
                         )
                         Row(
                             Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(top = 15.dp, end = 15.dp)
+                                .padding(top = 12.dp, end = 12.dp)
                                 .clip(RoundedCornerShape(50))
                                 .background(Color(0xCC141414))
                                 .padding(horizontal = 10.dp, vertical = 7.dp),
@@ -1755,15 +1750,15 @@ private fun HomeScreen(
                         Column(
                             Modifier
                                 .align(Alignment.BottomStart)
-                                .padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Text("BENGKEL KEBUMEN", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                             Text(
                                 "Rawat kendaraan.\nJalan lebih tenang.",
                                 style = MaterialTheme.typography.headlineSmall.copy(
-                                    fontSize = 25.sp,
-                                    lineHeight = 29.sp,
+                                    fontSize = 22.sp,
+                                    lineHeight = 26.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 ),
                                 color = Color.White
@@ -1786,7 +1781,7 @@ private fun HomeScreen(
         item {
             SectionHeading("Layanan populer", "PILIH KEBUTUHAN")
         }
-        itemsIndexed(serviceOptions.chunked(2)) { index, row ->
+        itemsIndexed(serviceOptions.chunked(3)) { index, row ->
             AnimatedVisibility(
                 visible = true,
                 enter = if (RajawaliMotionEnabled) {
@@ -1796,7 +1791,7 @@ private fun HomeScreen(
                     EnterTransition.None
                 }
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     row.forEach { service ->
                         val interactionSource = remember(service.title) { MutableInteractionSource() }
                         val pressed by interactionSource.collectIsPressedAsState()
@@ -1834,8 +1829,8 @@ private fun HomeScreen(
                             colors = CardDefaults.cardColors(containerColor = Panel)
                         ) {
                             Column(
-                                Modifier.padding(15.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 // Animated illustration drawn directly on the
                                 // card surface (no stage background); falls back
@@ -1844,7 +1839,7 @@ private fun HomeScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(56.dp)
+                                        .height(40.dp)
                                         .graphicsLayer {
                                             scaleX = iconScale
                                             scaleY = iconScale
@@ -1856,12 +1851,26 @@ private fun HomeScreen(
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
-                                Text(service.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(service.note, fontSize = 12.sp, color = Muted)
+                                Text(
+                                    service.title,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    lineHeight = 15.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    service.note,
+                                    fontSize = 10.sp,
+                                    lineHeight = 13.sp,
+                                    color = Muted,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -1912,7 +1921,91 @@ private fun HomeScreen(
                 }
             }
         }
-        item { PaymentMethodsCard(paymentSettings, paymentSettingsError) }
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Filled.Info, contentDescription = null, tint = BrandRed)
+                        Text("Tentang NEW RAJAWALI MOTOR", fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        "NEW RAJAWALI MOTOR adalah bengkel mobil di Kebumen. Bengkel ini beralamat di Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia dan melayani kebutuhan servis kendaraan pelanggan.",
+                        color = Muted,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp
+                    )
+                }
+            }
+        }
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Filled.LocationOn, contentDescription = null, tint = BrandRed)
+                        Text("Lokasi bengkel", fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        "Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia",
+                        color = Muted,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp
+                    )
+                    OutlinedButton(onClick = { openMaps(context) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Buka Google Maps")
+                    }
+                }
+            }
+        }
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, tint = BrandRed)
+                        Text("Butuh bantuan? Chat WhatsApp CS", fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        "Tanya tentang layanan atau jadwal servis langsung lewat WhatsApp customer service.",
+                        color = Muted,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            openWhatsApp(
+                                context,
+                                "Halo NEW RAJAWALI MOTOR, saya ingin bertanya tentang layanan servis.",
+                                paymentSettings.customerServiceWhatsapp
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Chat WhatsApp CS")
+                    }
+                }
+            }
+        }
+        item { PaymentMethodsCard(paymentSettings, paymentSettingsError, paymentMethods) }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionHeading("Booking servis", "UPDATE TERBARU", Modifier.weight(1f))
@@ -2301,7 +2394,7 @@ private fun BookingScreen(
                 Text("Ceritakan kendaraanmu.", fontWeight = FontWeight.Bold, fontSize = 19.sp)
                 Text("Supaya kami bisa menyiapkan teknisi yang tepat.", color = Muted)
                 VehicleTypePicker(value = draft.vehicleType, onChange = { onDraftChange(draft.copy(vehicleType = it)) })
-                OutlinedTextField(
+                RajawaliTextField(
                     value = draft.brand,
                     onValueChange = { onDraftChange(draft.copy(brand = it)) },
                     label = { Text("Merek") },
@@ -2309,7 +2402,7 @@ private fun BookingScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                RajawaliTextField(
                     value = draft.model,
                     onValueChange = { onDraftChange(draft.copy(model = it)) },
                     label = { Text("Model") },
@@ -2317,7 +2410,7 @@ private fun BookingScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                RajawaliTextField(
                     value = draft.plate,
                     onValueChange = { onDraftChange(draft.copy(plate = it)) },
                     label = { Text("Nomor polisi") },
@@ -2326,7 +2419,7 @@ private fun BookingScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                RajawaliTextField(
                     value = draft.year.orEmpty(),
                     onValueChange = { onDraftChange(draft.copy(year = it.filter(Char::isDigit).take(4).ifBlank { null })) },
                     label = { Text("Tahun (opsional)") },
@@ -2345,7 +2438,7 @@ private fun BookingScreen(
                     color = Muted,
                     style = MaterialTheme.typography.bodySmall
                 )
-                OutlinedTextField(
+                RajawaliTextField(
                     value = draft.name,
                     onValueChange = { onDraftChange(draft.copy(name = it)) },
                     label = { Text("Nama lengkap") },
@@ -2353,7 +2446,7 @@ private fun BookingScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                RajawaliTextField(
                     value = draft.phone,
                     onValueChange = { onDraftChange(draft.copy(phone = it)) },
                     label = { Text("Nomor WhatsApp") },
@@ -2405,7 +2498,7 @@ private fun BookingScreen(
                         }
                     }
                 }
-                OutlinedTextField(
+                RajawaliTextField(
                     value = draft.complaint,
                     onValueChange = { onDraftChange(draft.copy(complaint = it)) },
                     label = { Text("Keluhan kendaraan") },
@@ -2686,7 +2779,7 @@ private fun ChatScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedTextField(
+            RajawaliTextField(
                 value = input,
                 onValueChange = onInputChange,
                 modifier = Modifier.weight(1f),
@@ -2720,14 +2813,13 @@ private fun ChatBubble(text: String, fromCustomer: Boolean, fromFaq: Boolean = f
                 bottomStart = if (fromCustomer) 16.dp else 4.dp,
                 bottomEnd = if (fromCustomer) 4.dp else 16.dp
             ),
-            color = if (fromCustomer) BlueAccent else PanelSoft,
-            border = if (fromCustomer) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            color = if (fromCustomer) BrandRed else BlueAccent
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (fromFaq && !fromCustomer) {
-                    Text("FAQ NEW RAJAWALI MOTOR", color = BlueSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("FAQ NEW RAJAWALI MOTOR", color = Color.White.copy(alpha = .85f), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(text, color = if (fromCustomer) Color.White else Ink, fontSize = 14.sp)
+                Text(text, color = Color.White, fontSize = 14.sp)
             }
         }
     }
@@ -2775,7 +2867,7 @@ private fun HistoryScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Cari booking kamu", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Text("Gunakan kode booking atau lengkapi nomor telepon dan plat kendaraan.", color = Muted, fontSize = 13.sp)
-                    OutlinedTextField(
+                    RajawaliTextField(
                         value = code,
                         onValueChange = onCodeChange,
                         label = { Text("Kode booking (opsional)") },
@@ -2785,7 +2877,7 @@ private fun HistoryScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    RajawaliTextField(
                         value = phone,
                         onValueChange = onPhoneChange,
                         label = { Text("Nomor telepon saat booking") },
@@ -2793,7 +2885,7 @@ private fun HistoryScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    RajawaliTextField(
                         value = plate,
                         onValueChange = onPlateChange,
                         label = { Text("Plat kendaraan") },
@@ -2835,7 +2927,7 @@ private fun HistoryScreen(
         if (signedIn && bookings.isNotEmpty()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    RajawaliTextField(
                         value = historyQuery,
                         onValueChange = { historyQuery = it },
                         label = { Text("Cari booking") },
@@ -2932,6 +3024,7 @@ private fun AccountScreen(
     archivedHistory: Set<String>,
     billingProposals: List<BillingProposalRecord>,
     paymentSettings: PaymentSettingsRecord,
+    paymentMethods: List<PaymentMethodRecord> = emptyList(),
     paymentSettingsError: String,
     payingInvoiceId: String,
     submittingProposalId: String,
@@ -2988,7 +3081,9 @@ private fun AccountScreen(
     LaunchedEffect(profile?.avatarPath) {
         if (pendingAvatarUri != null) pendingAvatarUri = null
     }
+    val accountListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     LazyColumn(
+        state = accountListState,
         modifier = Modifier.fillMaxSize().imePadding(),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -3057,7 +3152,7 @@ private fun AccountScreen(
                         color = Muted,
                         fontSize = 13.sp
                     )
-                    OutlinedTextField(
+                    RajawaliTextField(
                         value = newPassword,
                         onValueChange = { newPassword = it.take(128) },
                         label = { Text("Password baru") },
@@ -3067,7 +3162,7 @@ private fun AccountScreen(
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    RajawaliTextField(
                         value = confirmNewPassword,
                         onValueChange = { confirmNewPassword = it.take(128) },
                         label = { Text("Konfirmasi password baru") },
@@ -3126,7 +3221,7 @@ private fun AccountScreen(
                         }
                         Text("MASUK SEBAGAI", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Text(profile?.fullName?.takeIf(String::isNotBlank) ?: signedInEmail, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                        OutlinedTextField(
+                        RajawaliTextField(
                             value = profile?.fullName.orEmpty(),
                             onValueChange = { onProfileChange(it.take(120), profile?.phone.orEmpty()) },
                             label = { Text("Nama lengkap") },
@@ -3134,7 +3229,7 @@ private fun AccountScreen(
                             enabled = !profileBusy,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        OutlinedTextField(
+                        RajawaliTextField(
                             value = profile?.phone.orEmpty(),
                             onValueChange = { onProfileChange(profile?.fullName.orEmpty(), it.take(30)) },
                             label = { Text("Nomor telepon") },
@@ -3208,7 +3303,7 @@ private fun AccountScreen(
             item {
                 SectionHeading("Tagihan & invoice", "PEMBAYARAN")
             }
-            item { PaymentMethodsCard(paymentSettings, paymentSettingsError) }
+            item { PaymentMethodsCard(paymentSettings, paymentSettingsError, paymentMethods) }
             item { SectionHeading("Penawaran tagihan", "MENUNGGU PERSETUJUAN") }
             if (visibleBillingProposals.isEmpty()) {
                 item {
@@ -3248,6 +3343,7 @@ private fun AccountScreen(
                         paymentProofs = paymentProofs.filter { it.invoiceId == invoice.id },
                         archivedHistory = archivedHistory,
                         paymentSettings = paymentSettings,
+                        availableMethods = paymentMethods,
                         busy = payingInvoiceId == invoice.id,
                         onPay = onPay,
                         onSubmitProof = onSubmitProof
@@ -3266,7 +3362,7 @@ private fun AccountScreen(
                             else "Masuk untuk melihat riwayat booking servis kamu.",
                             color = Muted
                         )
-                        OutlinedTextField(
+                        RajawaliTextField(
                             value = email,
                             onValueChange = onEmailChange,
                             label = { Text("Email") },
@@ -3276,7 +3372,7 @@ private fun AccountScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (!resetPasswordMode) {
-                            OutlinedTextField(
+                            RajawaliTextField(
                                 value = password,
                                 onValueChange = onPasswordChange,
                                 label = { Text("Password") },
@@ -3365,7 +3461,43 @@ private fun AccountScreen(
 }
 
 @Composable
-private fun PaymentMethodsCard(settings: PaymentSettingsRecord, error: String) {
+private fun PaymentMethodRows(methods: List<PaymentMethodRecord>) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        methods.forEach { method ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(method.label, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                if (!method.instructions.isNullOrBlank()) {
+                    Text(method.instructions, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+                if (!method.bankName.isNullOrBlank() || !method.accountNumber.isNullOrBlank()) {
+                    if (!method.bankName.isNullOrBlank()) {
+                        Text(method.bankName, color = Ink, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (!method.accountNumber.isNullOrBlank()) {
+                        Text(method.accountNumber, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (!method.accountName.isNullOrBlank()) {
+                        Text("Atas nama ${method.accountName}", color = Muted, fontSize = 12.sp)
+                    }
+                }
+                if (!method.imageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = method.imageUrl,
+                        contentDescription = localizedUiText("Gambar ${method.label}"),
+                        modifier = Modifier.width(240.dp).clip(RoundedCornerShape(10.dp))
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaymentMethodsCard(
+    settings: PaymentSettingsRecord,
+    error: String,
+    methods: List<PaymentMethodRecord> = emptyList()
+) {
     val published = settings.enabledMethods.toSet()
     val context = LocalContext.current
     Card(
@@ -3384,6 +3516,14 @@ private fun PaymentMethodsCard(settings: PaymentSettingsRecord, error: String) {
             }
             if (error.isNotBlank()) {
                 Text(error, color = DeepRed, fontSize = 12.sp)
+            } else if (methods.isNotEmpty()) {
+                PaymentMethodRows(methods)
+                Text(
+                    "Pembayaran diverifikasi admin. Invoice resmi tersedia setelah tagihan lunas.",
+                    color = Muted,
+                    fontSize = 11.sp,
+                    lineHeight = 17.sp
+                )
             } else {
                 if ("bank_transfer" in published && settings.bankAccountNumber.isNotBlank()) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -3616,10 +3756,13 @@ private fun BillingProposalCard(
                             ) {
                                 Text(if (selectedProofUri == null) "Pilih file bukti JPG/PNG/PDF (maks. 5 MB)" else "File bukti dipilih")
                             }
+                            selectedProofUri?.let { uri ->
+                                PickedFilePreview(uri = uri, onClear = { selectedProofUri = null })
+                            }
                             if (attachmentError.isNotBlank()) {
                                 Text(attachmentError, color = DeepRed, fontSize = 12.sp)
                             }
-                            OutlinedTextField(
+                            RajawaliTextField(
                                 value = customerNote,
                                 onValueChange = { customerNote = it.take(500) },
                                 label = { Text("Catatan pembayaran (opsional)") },
@@ -3658,6 +3801,7 @@ private fun InvoiceCard(
     paymentProofs: List<PaymentProofRecord>,
     archivedHistory: Set<String>,
     paymentSettings: PaymentSettingsRecord,
+    availableMethods: List<PaymentMethodRecord> = emptyList(),
     busy: Boolean,
     onPay: (InvoiceRecord, Double, String) -> Unit,
     onSubmitProof: (InvoiceRecord, Double, String, Uri, String, String) -> Unit
@@ -3675,10 +3819,19 @@ private fun InvoiceCard(
             selectedProofUri = uri
         }
     }
-    val paymentMethods = buildList {
-        if ("bank_transfer" in paymentSettings.enabledMethods) add("bank_transfer" to "Transfer bank")
-        if ("qris" in paymentSettings.enabledMethods) add("qris" to "QRIS")
-        if ("midtrans" in paymentSettings.enabledMethods) add("midtrans" to "Midtrans (online)")
+    val paymentMethods = if (availableMethods.isNotEmpty()) {
+        // Data-driven rows: only the kinds the legacy payment flow already
+        // supports can be selected; every row is still displayed below.
+        availableMethods
+            .filter { it.kind in setOf("bank_transfer", "qris", "midtrans") }
+            .distinctBy(PaymentMethodRecord::kind)
+            .map { it.kind to it.label }
+    } else {
+        buildList {
+            if ("bank_transfer" in paymentSettings.enabledMethods) add("bank_transfer" to "Transfer bank")
+            if ("qris" in paymentSettings.enabledMethods) add("qris" to "QRIS")
+            if ("midtrans" in paymentSettings.enabledMethods) add("midtrans" to "Midtrans (online)")
+        }
     }
     val visiblePayments = invoicePayments.filterNot { "invoice_payment:${it.id}" in archivedHistory }
     val visibleProofs = paymentProofs.filterNot { "payment_proof:${it.id}" in archivedHistory }
@@ -3804,6 +3957,12 @@ private fun InvoiceCard(
                 )
             }
             if (remainder > 0 && !manualPaymentPending && paymentMethods.isNotEmpty()) {
+                if (availableMethods.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Metode pembayaran tersedia", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        PaymentMethodRows(availableMethods)
+                    }
+                }
                 Box {
                     OutlinedButton(
                         onClick = { methodMenuExpanded = true },
@@ -3848,7 +4007,7 @@ private fun InvoiceCard(
                             onDismiss = { showTransactionDatePicker = false }
                         )
                     }
-                    OutlinedTextField(
+                    RajawaliTextField(
                         value = customerNote,
                         onValueChange = { customerNote = it.take(500) },
                         label = { Text("Catatan transaksi (opsional)") },
@@ -3863,6 +4022,9 @@ private fun InvoiceCard(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(if (selectedProofUri == null) "Pilih file bukti JPG/PNG/PDF (maks. 5 MB)" else "File bukti dipilih")
+                    }
+                    selectedProofUri?.let { uri ->
+                        PickedFilePreview(uri = uri, onClear = { selectedProofUri = null })
                     }
                     if (proofSelectionError.isNotBlank()) {
                         Text(proofSelectionError, color = DeepRed, fontSize = 12.sp)
