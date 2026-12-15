@@ -68,8 +68,8 @@ fun printInvoicePdf(
             .totals { margin: 20px 0 0 auto; width: 60%; }
             .totals div { display: flex; justify-content: space-between; padding: 5px 0; }
             .grand { border-top: 2px solid #17202a; font-weight: bold; font-size: 17px; }
-            .brandrow { display: flex; align-items: center; gap: 16px; }
-            .logo { height: 54px; width: auto; }
+            .brandrow { display: flex; align-items: center; gap: 14px; }
+            .logo { height: 34px; width: auto; flex: none; }
             .payments div { padding: 3px 0; border-bottom: 1px solid #eef1f4; }
           </style>
         </head>
@@ -211,6 +211,8 @@ fun printFinancialReportPdf(
         <html lang="id">
         <head><meta charset="utf-8"><style>
           body { font-family: sans-serif; color: #17202a; padding: 28px; }
+          .brandrow { display: flex; align-items: center; gap: 14px; }
+          .logo { height: 34px; width: auto; flex: none; }
           h1 { margin: 0; color: #C40023; font-size: 24px; }
           h2 { margin: 24px 0 8px; font-size: 16px; }
           .subtle { color: #59636e; font-size: 12px; }

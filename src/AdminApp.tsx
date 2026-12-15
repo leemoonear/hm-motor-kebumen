@@ -11,6 +11,7 @@ import {
   paymentUploadContentType,
 } from './lib/payment-files'
 import { supabase } from './lib/supabase'
+import { buildFinancialXlsx, type FinancialCell } from './lib/financial-xlsx'
 import { CUSTOMER_SERVICE_DISPLAY_NUMBER } from './lib/contact'
 import { bookingDisplayCode } from './lib/booking'
 import { calculatePaidForInvoice } from './lib/payment'
@@ -1178,24 +1179,31 @@ function AdminApp() {
     setDailyReportRefresh((current) => current + 1)
   }
 
-  const exportFinancialCsv = () => {
-    const esc = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`
-    const lines = ['Jenis,Tanggal,Nomor,Invoice,Kategori,Metode,Status,Nominal,Catatan']
+  const exportFinancialExcel = () => {
+    const headers = ['Jenis', 'Tanggal', 'Nomor', 'Invoice', 'Kategori', 'Metode', 'Status', 'Nominal', 'Catatan']
+    const rows: FinancialCell[][] = []
     const inRange = (iso: string) => {
       const date = iso.slice(0, 10)
       return date >= dailyReportRange.start && date <= dailyReportRange.end
     }
     invoicePayments
       .filter((payment) => payment.status === 'paid' && inRange(payment.paid_at || payment.created_at))
-      .forEach((payment) => lines.push(['Pemasukan', payment.paid_at || payment.created_at, payment.transaction_number || '', adminInvoices.find((i) => i.id === payment.invoice_id)?.invoice_number || '', '', payment.payment_method, payment.status, payment.amount, payment.notes || payment.reference || ''].map(esc).join(',')))
+      .forEach((payment) => rows.push(['Pemasukan', payment.paid_at || payment.created_at, payment.transaction_number || '', adminInvoices.find((i) => i.id === payment.invoice_id)?.invoice_number || '', '', payment.payment_method, payment.status, payment.amount, payment.notes || payment.reference || '']))
     expenses
       .filter((expense) => expense.status !== 'voided' && inRange(expense.incurred_at))
-      .forEach((expense) => lines.push(['Pengeluaran', expense.incurred_at, expense.transaction_number || '', '', expense.category, expense.payment_method, expense.payment_status || 'paid', expense.amount, expense.notes || expense.description].map(esc).join(',')))
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' })
+      .forEach((expense) => rows.push(['Pengeluaran', expense.incurred_at, expense.transaction_number || '', '', expense.category, expense.payment_method, expense.payment_status || 'paid', expense.amount, expense.notes || expense.description]))
+    const bytes = buildFinancialXlsx(
+      headers,
+      rows,
+      7,
+      `${dailyReportRange.start} s/d ${dailyReportRange.end}`,
+      new Date().toISOString().slice(0, 10)
+    )
+    const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `laporan-keuangan-${dailyReportRange.start}-${dailyReportRange.end}.csv`
+    link.download = `laporan-keuangan-${dailyReportRange.start}-${dailyReportRange.end}.xlsx`
     link.click()
     URL.revokeObjectURL(url)
   }
@@ -3110,7 +3118,7 @@ function AdminApp() {
                     {([['today', 'Hari ini'], ['yesterday', 'Kemarin'], ['week', 'Minggu ini'], ['month', 'Bulan ini'], ['prevMonth', 'Bulan lalu'], ['year', 'Tahun ini']] as const).map(([kind, label]) => (
                       <button key={kind} type="button" className="secondary-button" onClick={() => applyReportPreset(kind)}>{label}</button>
                     ))}
-                    <button type="button" className="secondary-button" onClick={exportFinancialCsv} disabled={dailyReportLoading}>Ekspor CSV</button>
+                    <button type="button" className="secondary-button" onClick={exportFinancialExcel} disabled={dailyReportLoading}>Ekspor Excel</button>
                   </div>
                   {financialDashboardError && <p className="daily-report-error" role="alert">{financialDashboardError}</p>}
                   {financialDashboard && (

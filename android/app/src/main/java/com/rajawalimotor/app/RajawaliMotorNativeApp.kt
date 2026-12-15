@@ -730,6 +730,7 @@ fun RajawaliMotorNativeApp(activity: Activity) {
         )
     }
     var serviceDetailId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showPrivacy by rememberSaveable { mutableStateOf(false) }
     // Hoisted here (never leaves the composition) so the home scroll position
     // survives opening a service detail and switching tabs. Keeping it inside
     // HomeScreen lost the position on return, because rememberSaveable only
@@ -1028,7 +1029,9 @@ fun RajawaliMotorNativeApp(activity: Activity) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
         val useNavigationRail = maxWidth >= 600.dp
         val imeVisible = WindowInsets.isImeVisible
-        Scaffold(
+        if (showPrivacy) {
+            PrivacyPolicyScreen(onBack = { showPrivacy = false })
+        } else Scaffold(
             containerColor = Page,
             contentWindowInsets = WindowInsets.navigationBars,
             bottomBar = {
@@ -1537,6 +1540,7 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                                 }
                             }
                         },
+                        onOpenPrivacy = { showPrivacy = true },
                         onSignOut = {
                             accountBusy = true
                             accountError = ""
@@ -1949,18 +1953,18 @@ private fun HomeScreen(
     LazyColumn(
         state = homeListState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             Column {
                 Text("BENGKEL ANDALAN ANDA", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                 Text(
                     if (name.isBlank()) "Selamat datang" else "Halo, $name",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 19.sp, fontWeight = FontWeight.ExtraBold),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 16.sp, fontWeight = FontWeight.ExtraBold),
                     color = Ink
                 )
-                Text("Siap buat kendaraanmu kembali prima?", color = Muted, fontSize = 12.sp)
+                Text("Siap buat kendaraanmu kembali prima?", color = Muted, fontSize = 11.sp)
             }
         }
         item {
@@ -1986,15 +1990,13 @@ private fun HomeScreen(
                         Box(
                             Modifier
                                 .fillMaxWidth()
-                                .height(132.dp)
+                                .height(100.dp)
                         ) {
                             CarHeroIllustration(
                                 Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .padding(end = 6.dp)
-                                    .offset(x = 10.dp)
+                                    .align(Alignment.Center)
                                     .fillMaxHeight()
-                                    .fillMaxWidth(.88f)
+                                    .fillMaxWidth(.66f)
                             )
                             Row(
                                 Modifier
@@ -2011,20 +2013,19 @@ private fun HomeScreen(
                             }
                         }
                         Column(
-                            Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("BENGKEL KEBUMEN", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                             Text(
-                                "Rawat kendaraan.\nJalan lebih tenang.",
-                                style = MaterialTheme.typography.headlineSmall.copy(
-                                    fontSize = 20.sp,
-                                    lineHeight = 24.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                ),
-                                color = Color.White
+                                "Rawat kendaraan, jalan lebih tenang.",
+                                fontSize = 11.5.sp,
+                                lineHeight = 15.sp,
+                                color = Color(0xFFD7D7DB),
+                                textAlign = TextAlign.Center
                             )
-                            Text("Pilih layanan dan jadwal servis favoritmu.", color = Color(0xFFFFFFFF), fontSize = 12.sp)
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(9.dp))
                             Button(
                                 onClick = onBook,
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
@@ -3311,6 +3312,7 @@ private fun AccountScreen(
     onPasswordUpdate: (String) -> Unit,
     onGoogle: () -> Unit,
     onSignOut: () -> Unit,
+    onOpenPrivacy: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
     onHistory: () -> Unit,
     onPay: (InvoiceRecord, Double, String) -> Unit,
@@ -3525,7 +3527,7 @@ private fun AccountScreen(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
-                                onClick = { uploadLauncher.launch("cust_avatar", arrayOf("image/jpeg", "image/png", "image/webp")) },
+                                onClick = { uploadLauncher.launch("cust_avatar", arrayOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif")) },
                                 enabled = !profileBusy && profile != null,
                                 modifier = Modifier.weight(1f)
                             ) {
@@ -3536,7 +3538,7 @@ private fun AccountScreen(
                                 enabled = !profileBusy && profile != null,
                                 modifier = Modifier.weight(1f),
                                 onDenied = {
-                                    uploadLauncher.launch("cust_avatar", arrayOf("image/jpeg", "image/png", "image/webp"))
+                                    uploadLauncher.launch("cust_avatar", arrayOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"))
                                 }
                             )
                         }
@@ -3585,6 +3587,9 @@ private fun AccountScreen(
                             Text("Lihat riwayat booking")
                             Spacer(Modifier.width(6.dp))
                             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                        }
+                        TextButton(onClick = onOpenPrivacy, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                            Text("Kebijakan Privasi", color = Muted, fontSize = 12.sp)
                         }
                         TextButton(onClick = onSignOut, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = BrandRed)
@@ -3723,6 +3728,12 @@ private fun AccountScreen(
                                 Spacer(Modifier.width(8.dp))
                                 Text("Lanjutkan dengan Google")
                             }
+                        }
+                        TextButton(
+                            onClick = onOpenPrivacy,
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        ) {
+                            Text("Kebijakan Privasi", color = Muted, fontSize = 12.sp)
                         }
                         if (!modeSignup) {
                             TextButton(

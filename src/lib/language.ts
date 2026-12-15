@@ -22,6 +22,7 @@ const translations: Record<string, string> = {
   'Halo,': 'Hello,',
   'BENGKEL ANDALAN ANDA': 'YOUR TRUSTED WORKSHOP',
   'Siap buat kendaraanmu kembali prima?': 'Ready to get your vehicle running like new?',
+  'Rawat kendaraan, jalan lebih tenang.': 'Care for your vehicle, drive with peace of mind.',
   'BOOKING ONLINE': 'ONLINE BOOKING',
   'Servis kendaraan': 'Vehicle service',
   'tanpa ribet.': 'without the hassle.',

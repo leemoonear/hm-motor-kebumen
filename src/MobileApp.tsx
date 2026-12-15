@@ -1643,7 +1643,9 @@ function MobileApp() {
                   <motion.div className="mobile-hero-card" initial={{ opacity: 0, scale: .97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: .38 }}>
                     <div className="hero-glow hero-glow-one" />
                     <div className="hero-glow hero-glow-two" />
-                    <div className="hero-car-stage">
+                    <div className="hero-card-content">
+                      <div className="hero-card-label"><Sparkles size={14} /> {t('BOOKING ONLINE')}</div>
+                      <div className="hero-car-stage">
                       <motion.div
                         className="hero-car-art"
                         aria-label="Ilustrasi mobil NEW RAJAWALI MOTOR"
@@ -1699,10 +1701,7 @@ function MobileApp() {
                         </svg>
                       </motion.div>
                     </div>
-                    <div className="hero-card-content">
-                      <div className="hero-card-label"><Sparkles size={14} /> {t('BOOKING ONLINE')}</div>
-                      <h2>{t('Servis kendaraan')}<br />{t('tanpa ribet.')}</h2>
-                      <p>{t('Pilih jadwal yang cocok, kami siapkan teknisinya.')}</p>
+                    <p className="hero-tagline">{t('Rawat kendaraan, jalan lebih tenang.')}</p>
                       <button className="mobile-primary-button" onClick={() => changeScreen('booking')}>
                         {t('Booking servis')} <ArrowRight size={17} />
                       </button>

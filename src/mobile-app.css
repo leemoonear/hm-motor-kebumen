@@ -88,21 +88,25 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .notification-button i { position: absolute; width: 7px; height: 7px; top: 8px; right: 9px; border-radius: 100%; background: var(--mobile-accent); box-shadow: 0 0 0 3px #15161a; }
 .mobile-screen { padding: 8px 20px 34px; min-height: calc(100vh - 156px); }
 .app-startup { background: var(--mobile-bg); }
-.mobile-greeting { display: flex; align-items: center; justify-content: space-between; margin: 5px 1px 21px; }
+.mobile-greeting { display: flex; align-items: center; justify-content: space-between; margin: 2px 1px 10px; }
 .mobile-eyebrow { color: var(--mobile-accent); font-size: 9px; font-weight: 800; letter-spacing: 1.65px; }
-.mobile-greeting h1, .mobile-page-heading h1 { margin: 5px 0 4px; font: 800 24px/1.2 Manrope,sans-serif; letter-spacing: -.9px; }
+.mobile-greeting h1 { margin: 3px 0 2px; font: 800 19px/1.15 Manrope,sans-serif; letter-spacing: -.6px; }
+.mobile-page-heading h1 { margin: 5px 0 4px; font: 800 24px/1.2 Manrope,sans-serif; letter-spacing: -.9px; }
 .mobile-greeting h1 span { color: var(--mobile-accent); font-size: 17px; }
-.mobile-greeting p { margin: 0; color: var(--mobile-muted); font-size: 12px; }
+.mobile-greeting p { margin: 0; color: var(--mobile-muted); font-size: 11px; }
 .avatar-button { border-radius: 50%; width: 43px; height: 43px; background: linear-gradient(145deg,#262830,#18191e); color: var(--mobile-accent); }
 .avatar-button img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 
 .mobile-hero-card {
-  min-height: 230px; position: relative; isolation: isolate; overflow: hidden; border: 1px solid rgba(255,255,255,.08);
-  border-radius: 21px; background: linear-gradient(116deg,#292a30 0%,#1d1e23 52%,#291d1b 100%);
-  box-shadow: 0 18px 50px rgba(0,0,0,.2); margin-bottom: 27px;
+  position: relative; isolation: isolate; overflow: hidden; border: 1px solid rgba(255,255,255,.08);
+  border-radius: 18px; background: linear-gradient(116deg,#292a30 0%,#1d1e23 52%,#291d1b 100%);
+  box-shadow: 0 12px 34px rgba(0,0,0,.18); margin-bottom: 18px;
 }
 .mobile-hero-card::before { position: absolute; content: ''; inset: 0; z-index: -1; opacity: .38; background: linear-gradient(120deg,transparent 30%,rgba(22,119,255,.13),transparent 80%); }
-.hero-card-content { position: relative; z-index: 2; padding: 21px 20px; }
+.hero-card-content { position: relative; z-index: 2; padding: 13px 16px 15px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.hero-car-stage { display: flex; justify-content: center; width: 100%; padding-top: 4px; }
+.hero-tagline { margin: 8px 0 12px; font-size: 11.5px; line-height: 1.35; color: #d7d7db; text-align: center; white-space: nowrap; }
+@media (max-width: 340px) { .hero-tagline { white-space: normal; font-size: 10px; } }
 .hero-card-label { display: inline-flex; align-items: center; gap: 6px; color: var(--mobile-accent); font-size: 9px; font-weight: 800; letter-spacing: 1.3px; }
 .hero-card-content h2 { margin: 13px 0 8px; font: 800 29px/1.09 Manrope,sans-serif; letter-spacing: -1.3px; }
 .hero-card-content h2 em { color: var(--mobile-accent); font-style: normal; }
@@ -123,10 +127,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .mobile-google-button:disabled { opacity: .6; cursor: wait; }
 .mobile-google-button b { color: #f2f1ef; font: 800 17px Manrope,sans-serif; }
 .full-width { width: 100%; }
-.hero-car-art { position: absolute; right: -30px; bottom: 4px; z-index: 1; width: 328px; height: 182px; display: grid; place-items: center; filter: drop-shadow(0 10px 24px rgba(22,119,255,.3)); }
+.hero-car-art { position: relative; z-index: 1; width: 236px; height: auto; display: grid; place-items: center; filter: drop-shadow(0 10px 24px rgba(22,119,255,.3)); }
 .hero-car-art svg { width: 100%; height: auto; overflow: visible; }
 @media (max-width: 380px) {
-  .hero-car-art { right: -44px; width: 262px; opacity: .8; }
+  .hero-car-art { width: 208px; opacity: .85; }
 }
 
 @media (max-width: 350px) {
@@ -453,7 +457,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (max-width: 370px) {
   .mobile-screen { padding-inline: 15px; }
   .mobile-topbar { padding-inline: 17px; }
-  .hero-car-art { right: -55px; opacity: .75; }
+  .hero-car-art { width: 196px; opacity: .85; }
   .hero-card-content { padding-inline: 17px; }
   .hero-card-content h2 { font-size: 26px; }
   .status-search-card form { grid-template-columns: 1fr; }

@@ -158,6 +158,7 @@ fun RajawaliMotorAdminApp() {
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var authBusy by remember { mutableStateOf(false) }
+    var showPrivacy by rememberSaveable { mutableStateOf(false) }
     var authError by remember { mutableStateOf("") }
     var role by remember { mutableStateOf<String?>(null) }
     var roleLoading by remember { mutableStateOf(false) }
@@ -331,7 +332,9 @@ fun RajawaliMotorAdminApp() {
 
     RajawaliMotorTheme(isDarkTheme, language) {
         PushPermissionAndRegistrationEffect(signedIn = userId != null)
-        Scaffold(
+        if (showPrivacy) {
+            PrivacyPolicyScreen(onBack = { showPrivacy = false })
+        } else Scaffold(
             containerColor = Page,
             contentWindowInsets = WindowInsets.navigationBars
         ) { insets ->
@@ -369,6 +372,7 @@ fun RajawaliMotorAdminApp() {
                             }
                         }
                     },
+                    onOpenPrivacy = { showPrivacy = true },
                     onGoogle = {
                         val activity = context as? Activity
                         if (activity == null) {
@@ -423,6 +427,7 @@ fun RajawaliMotorAdminApp() {
                     avatarUrl = staffAvatarUrl,
                     profileBusy = staffProfileBusy,
                     profileNotice = staffProfileNotice,
+                    onOpenPrivacy = { showPrivacy = true },
                     bookings = bookings,
                     invoices = invoices,
                     invoiceItems = invoiceItems,
@@ -519,7 +524,7 @@ fun RajawaliMotorAdminApp() {
                         if (current != null && !staffProfileBusy) {
                             staffProfileBusy = true
                             dataError = ""
-                            staffProfileNotice = ""
+                            staffProfileNotice = "Mengunggah foto profil..."
                             scope.launch {
                                 var uploadedPath: String? = null
                                 var profileSaved = false
@@ -1030,6 +1035,7 @@ private fun AdminLoginScreen(
     onPasswordChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onGoogle: () -> Unit,
+    onOpenPrivacy: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Box(modifier.fillMaxSize().imePadding()) {
@@ -1094,6 +1100,9 @@ private fun AdminLoginScreen(
                 ) {
                     Text("Lanjutkan dengan Google")
                 }
+                TextButton(onClick = onOpenPrivacy, enabled = !busy) {
+                    Text("Kebijakan Privasi", fontSize = 12.sp)
+                }
             }
         }
     }
@@ -1113,6 +1122,7 @@ private fun AdminDashboard(
     avatarUrl: String,
     profileBusy: Boolean,
     profileNotice: String,
+    onOpenPrivacy: () -> Unit = {},
     bookings: List<BookingRecord>,
     invoices: List<InvoiceRecord>,
     invoiceItems: List<InvoiceItemRecord>,
@@ -1363,21 +1373,27 @@ private fun AdminDashboard(
         reportEndDate = range.second.toString()
     }
 
-    fun buildFinancialCsv(): String {
-        fun esc(value: Any?): String = "\"" + value.toString().replace("\"", "\"\"") + "\""
-        val lines = mutableListOf("Jenis,Tanggal,Nomor,Invoice,Kategori,Metode,Status,Nominal,Catatan")
+    fun buildFinancialXlsx(): ByteArray {
+        val headers = listOf("Jenis", "Tanggal", "Nomor", "Invoice", "Kategori", "Metode", "Status", "Nominal", "Catatan")
+        val rows = mutableListOf<List<Any?>>()
         invoicePayments
             .filter { it.status == "paid" && ((it.paidAt ?: it.createdAt).take(10) in reportStartDate..reportEndDate) }
             .forEach { payment ->
                 val invoice = invoices.firstOrNull { it.id == payment.invoiceId }
-                lines += listOf("Pemasukan", payment.paidAt ?: payment.createdAt, payment.transactionNumber ?: "", invoice?.invoiceNumber ?: "", "", payment.paymentMethod, payment.status, payment.amount, payment.notes ?: payment.reference ?: "").joinToString(",") { esc(it) }
+                rows += listOf<Any?>("Pemasukan", payment.paidAt ?: payment.createdAt, payment.transactionNumber ?: "", invoice?.invoiceNumber ?: "", "", payment.paymentMethod, payment.status, payment.amount, payment.notes ?: payment.reference ?: "")
             }
         expenses
             .filter { it.status != "voided" && it.incurredAt.take(10) in reportStartDate..reportEndDate }
             .forEach { expense ->
-                lines += listOf("Pengeluaran", expense.incurredAt, expense.transactionNumber ?: "", "", expense.category, expense.paymentMethod, expense.paymentStatus ?: "paid", expense.amount, expense.notes ?: expense.description).joinToString(",") { esc(it) }
+                rows += listOf<Any?>("Pengeluaran", expense.incurredAt, expense.transactionNumber ?: "", "", expense.category, expense.paymentMethod, expense.paymentStatus ?: "paid", expense.amount, expense.notes ?: expense.description)
             }
-        return lines.joinToString("\n")
+        return FinancialExcel.build(
+            headers = headers,
+            rows = rows,
+            amountColumnIndex = 7,
+            periodLabel = "$reportStartDate s/d $reportEndDate",
+            createdLabel = java.time.LocalDate.now().toString()
+        )
     }
 
     LaunchedEffect(canReadFinance, reportStartDate, reportEndDate) {
@@ -1649,7 +1665,7 @@ private fun AdminDashboard(
                                         dashboard = financialDashboard,
                                         dashboardError = financialDashboardError,
                                         onPreset = { applyReportPreset(it) },
-                                        onExportCsv = { buildFinancialCsv() },
+                                        onExportExcel = { buildFinancialXlsx() },
                                         onPrint = {
                                             printFinancialReportPdf(
                                                 context = context,
@@ -1987,12 +2003,14 @@ private fun AdminDashboard(
             AdminProfileDialog(
                 profile = profile,
                 avatarUrl = avatarUrl,
+                pendingAvatarUri = adminAvatarUriString?.let { Uri.parse(it) },
                 busy = profileBusy,
                 notice = profileNotice,
                 language = language,
                 onLanguageChange = onLanguageChange,
                 onNameChange = onProfileChange,
-                onChooseAvatar = { uploadLauncher.launch("admin_avatar", arrayOf("image/jpeg", "image/png", "image/webp")) },
+                onChooseAvatar = { uploadLauncher.launch("admin_avatar", arrayOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif")) },
+                onOpenPrivacy = onOpenPrivacy,
                 onDeleteAccount = { scope.launch { onDeleteAccount() } },
                 accountDeletionBusy = accountDeletionBusy,
                 onSave = onSaveProfile,
@@ -3597,6 +3615,7 @@ private fun AdminPaymentMethodAddSection(
 private fun AdminProfileDialog(
     profile: ProfileRecord?,
     avatarUrl: String,
+    pendingAvatarUri: Uri? = null,
     busy: Boolean,
     notice: String,
     language: AppLanguage,
@@ -3604,6 +3623,7 @@ private fun AdminProfileDialog(
     onNameChange: (String) -> Unit,
     onChooseAvatar: () -> Unit,
     onDeleteAccount: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
     accountDeletionBusy: Boolean = false,
     onSave: () -> Unit,
     onToggleTheme: () -> Unit,
@@ -3624,7 +3644,14 @@ private fun AdminProfileDialog(
                         Modifier.size(52.dp).clip(CircleShape).background(PaleRed),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (avatarUrl.isNotBlank()) {
+                        if (pendingAvatarUri != null) {
+                            AsyncImage(
+                                model = pendingAvatarUri,
+                                contentDescription = localizedUiText("Pratinjau foto profil baru"),
+                                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else if (avatarUrl.isNotBlank()) {
                             AsyncImage(
                                 model = avatarUrl,
                                 contentDescription = localizedUiText("Avatar staf"),
@@ -3657,6 +3684,13 @@ private fun AdminProfileDialog(
                 AppLanguagePicker(language, onLanguageChange)
                 OutlinedButton(onClick = onToggleTheme, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                     Text(if (darkTheme) "Mode terang" else "Mode gelap")
+                }
+                OutlinedButton(
+                    onClick = onOpenPrivacy,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Kebijakan Privasi")
                 }
                 OutlinedButton(
                     onClick = { showDeleteConfirm = true },
@@ -3704,21 +3738,22 @@ private fun AdminDailyFinancialReport(
     dashboard: FinancialDashboardRecord? = null,
     dashboardError: String = "",
     onPreset: (String) -> Unit = {},
-    onExportCsv: () -> String = { "" }
+    onExportExcel: () -> ByteArray = { ByteArray(0) }
 ) {
     val reportContext = LocalContext.current
     val reportScope = rememberCoroutineScope()
-    var pendingCsv by rememberSaveable { mutableStateOf<String?>(null) }
-    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) {
-            val csv = pendingCsv
+    var pendingExport by rememberSaveable { mutableStateOf(false) }
+    val excelLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    ) { uri ->
+        if (uri != null && pendingExport) {
             reportScope.launch {
                 runCatching {
-                    reportContext.contentResolver.openOutputStream(uri)?.use { it.write(csv.orEmpty().toByteArray()) }
+                    reportContext.contentResolver.openOutputStream(uri)?.use { it.write(onExportExcel()) }
                 }
             }
-            pendingCsv = null
         }
+        pendingExport = false
     }
     val incomeTotal = rows.sumOf(DailyFinancialSummaryRecord::incomeTotal)
     val expenseTotal = rows.sumOf(DailyFinancialSummaryRecord::expenseTotal)
@@ -3749,12 +3784,12 @@ private fun AdminDailyFinancialReport(
                 }
                 OutlinedButton(
                     onClick = {
-                        pendingCsv = onExportCsv()
-                        csvLauncher.launch("laporan-keuangan.csv")
+                        pendingExport = true
+                        excelLauncher.launch("laporan-keuangan.xlsx")
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Ekspor CSV")
+                    Text("Ekspor Excel")
                 }
             }
             if (error.isNotBlank()) {
