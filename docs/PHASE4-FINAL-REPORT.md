@@ -29,10 +29,18 @@ Deploy Pages production: `wrangler pages deploy dist --project-name rajawali-mot
 ## 8. Hasil pengujian WebApp
 `npm run build` ✅ (tsc+vite), `npm run lint` ✅ tanpa error (4 warning gaya existing). Ketiga entry production terverifikasi 200.
 
+## 9a. Verifikasi runtime tambahan (2026-12-15, pasca-deploy)
+- `preview_operational_counts` dijalankan dengan simulasi JWT super_admin (transaksi `ROLLBACK`): mengembalikan hitungan benar untuk 14 tabel dan menolak pemanggil tak berizin.
+- `reset_operational_data(['telegram_ops'])` dijalankan penuh di dalam transaksi rollback: hasil `{deleted:{telegram_ops_commands:0}, storage_paths:{...[]}, audit_id}` benar; terverifikasi tidak ada audit log tertinggal (rollback bersih).
+- RPC `delete_support_message` + `restore_support_message` dijalankan sebagai finance staff dalam transaksi rollback: soft-delete dan restore keduanya sukses tanpa error.
+- Edge Function `data-management` tanpa auth: **401 `{"error":"Unauthorized"}`** sesuai rancangan.
+- PostgREST anon ke `payment_methods`: **200 `[]`** (seed nonaktif, RLS benar).
+- Tidak tersedia browser headless/emulator/device di host ini, sehingga QA visual & upload process-death tetap perlu perangkat fisik (lihat §9).
+
 ## 9. Masalah yang masih tersisa (perlu QA manual pemilik)
 - Verifikasi visual di perangkat: keterbacaan logo di atas orange, grid 3 kolom di layar <360dp, animasi ganti oli baru.
-- Uji upload process-death di perangkat fisik (bunuh proses saat picker terbuka) — perbaikan Android berbasis saveable/bawaan pager, web berbasis guard+restore; belum teruji device-level.
-- Aplikasi tidak punya emulator/device test otomatis; reset data belum pernah dijalankan end-to-end (hanya preview yang terproteksi grant) — **uji pertama pada data uji/staging**, bukan production berisi data asli.
+- Uji upload process-death di perangkat fisik (bunuh proses saat picker terbuka) — perbaikan Android berbasis saveable/bawaan pager, web berbasis guard+restore; belum teruji device-level (host ini tidak punya emulator/browser/device).
+- Aplikasi tidak punya emulator/device test otomatis; RPC preview/reset/chat sudah teruji end-to-end di production dalam transaksi rollback (§9a), tetapi **eksekusi reset nyata pertama tetap harus pada data uji/staging**, bukan production berisi data asli.
 - Metode custom tampil di display customer tetapi belum bisa dipilih di alur invoice/proof lama yang hanya menerima `bank_transfer/qris/midtrans` (validasi RPC existing) — perlu perluasan RPC bila ingin dipakai penuh.
 - `payment_methods` ter-seed nonaktif: admin perlu mengaktifkan/mengatur metode dari panel baru; selama kosong, customer memakai pengaturan singleton lama seperti sebelumnya.
 - Pesan chat terhapus-lembut masih terbaca via API bila klien tidak memfilter — semua klien resmi sudah memfilter; policy SELECT tidak diubah agar Undo tetap bekerja.
