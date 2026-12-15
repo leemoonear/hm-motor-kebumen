@@ -1,5 +1,6 @@
 package com.rajawalimotor.app
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -365,6 +366,28 @@ fun RajawaliMotorAdminApp() {
                                 authError = error.toCustomerError()
                             } finally {
                                 authBusy = false
+                            }
+                        }
+                    },
+                    onGoogle = {
+                        val activity = context as? Activity
+                        if (activity == null) {
+                            authError = "Login Google tidak tersedia di perangkat ini."
+                        } else {
+                            authBusy = true
+                            authError = ""
+                            scope.launch {
+                                try {
+                                    GoogleSignIn.signIn(activity)
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (error: Exception) {
+                                    Log.e("RajawaliMotorAdmin", "Admin Google sign-in failed.", error)
+                                    authError = (error as? IllegalStateException)?.message
+                                        ?: "Login Google gagal. Periksa koneksi dan konfigurasi OAuth Android."
+                                } finally {
+                                    authBusy = false
+                                }
                             }
                         }
                     },
@@ -1006,6 +1029,7 @@ private fun AdminLoginScreen(
     onEmailChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onSubmit: () -> Unit,
+    onGoogle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(modifier.fillMaxSize().imePadding()) {
@@ -1062,6 +1086,13 @@ private fun AdminLoginScreen(
                     if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                     else Text("Masuk ke admin")
                     }
+                }
+                OutlinedButton(
+                    onClick = onGoogle,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Lanjutkan dengan Google")
                 }
             }
         }

@@ -213,3 +213,17 @@ Checkpoint: commit lokal Phase 3 (tidak di-push, tidak di-deploy).
 | 8. Play readiness | Label NEW RAJAWALI MOTOR, ikon monochrome, targetSdk 36 (sudah), AAB release kedua flavor berhasil di-build (19 MB) dengan signing lokal | `bundleCustomerRelease`+`bundleAdminRelease` sukses di foreground | PARTIAL — listing/Data Safety/Play App Signing/closed-testing **NOT VERIFIED** |
 
 Phase 4 (uji perangkat: picker, kamera, push dengan Firebase nyata, lifecycle, permission ditolak) dan Phase 5 (unggah Play) **belum dimulai** dan tidak dimulai tanpa perangkat + persetujuan pemilik. Deployment produksi dan `db push` migration `20261215150000` menunggu persetujuan terpisah setelah backup data DB lengkap dibuat pemilik.
+
+---
+
+## Lampiran — Penyelesaian deployment & perbaikan Google Sign-In (15 Desember 2026, lanjutan atas instruksi pemilik "lanjut sampai selesai")
+
+Dilaksanakan seluruhnya di foreground dan terverifikasi:
+
+- **Backup pra-deploy**: seluruh tabel `public`+`private` diekspor via Management API ke `/home/tiny/backups/rajawali-phase3-predeploy-20261215/` (20 baris; tabel AI 0 baris) + daftar objek storage (6 objek).
+- **Git**: commit Phase 3 `5e42124` dan perbaikan Google di-push ke `origin/main` beserta tag `backup-phase1-20261215` & `phase3-implementation-20261215`.
+- **Database production**: migration `20261215150000` diterapkan (`supabase db push --remote --yes`). Terverifikasi: `device_tokens` & `account_deletion_requests` ada; `telegram_ops_commands`, `private.ai_agent_settings`, 5 wrapper `*_as_telegram_admin`, dan Vault `rajawali_*` = 0.
+- **Edge Functions production**: ter-deploy `account-deletion`, `push-send` (no-verify-jwt), `staff-management` (tanpa invite), `data-management`; **terhapus** `ai-chat`, `ai-agent-config`, `telegram-ops`. Probe live: ai-chat/telegram-ops = 404, account-deletion tanpa auth = 401, push-send = 503 `push_not_configured`, invite = 401.
+- **Web production (Cloudflare Pages, branch master)**: ter-deploy; `/`, `/app`, `/admin`, `/privacy` = 200 (judul benar), APK unduhan terlayani. Versi Android dinaikkan ke **2.3 (code 8)**; APK release + AAB kedua flavor di-build ulang dan APK ter-deploy ke `/download/`.
+- **Google Sign-In diperbaiki**: login Google Android diganti dari browser-PKCE/deep-link yang rapuh menjadi **Credential Manager ID-token** (customer + tombol baru di admin), scheme dibuat per-flavor (`BuildConfig.OAUTH_SCHEME`), gate deep-link customer-only dibuka, manifest deep-link admin ditambahkan, dan allowlist Supabase Auth production ditambahi `com.rajawalimotor.admin://auth/callback`. Server Supabase terverifikasi benar (provider aktif, client ID = `.env.local`).
+- **Sisa wajib pemilik (tidak dapat dikerjakan agent)**: (1) registrasi Android OAuth client di Google Cloud Console sesuai `docs/GOOGLE-SIGNIN-SETUP.md` (SHA-1 debug & release sudah dihitung); tanpa itu Credential Manager menolak dengan developer error. (2) Firebase project + `google-services.json` per flavor + Supabase secrets sesuai `docs/FIREBASE-SETUP.md` agar push berfungsi. (3) Uji HP fisik (glow, kamera, picker process-death, login Google, push) — host agent aarch64 tanpa emulator & tanpa akun Google. (4) Play Console: enroll Play App Signing (tambahkan SHA-1 Play ke Google Cloud), isi listing/Data Safety, siapkan AAB (sudah ter-build di `android/app/build/outputs/bundle/`). Webhook Telegram tidak dapat dicabut via API karena token bot telah terhapus oleh migration; fungsi penerimanya sudah di-undeploy sehingga tidak ada proses yang berjalan.

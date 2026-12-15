@@ -11,6 +11,7 @@ additional_redirect_urls = [
   "https://rajawali-motor-app.pages.dev/app.html",
   "https://rajawali-motor-app.pages.dev/admin.html",
   "com.rajawalimotor.app://auth/callback",
+  "com.rajawalimotor.admin://auth/callback",
 ]
 
 [functions.payment-create]

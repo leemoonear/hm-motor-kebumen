@@ -16,7 +16,7 @@ object SupabaseBackend {
         ) {
             install(Auth) {
                 flowType = FlowType.PKCE
-                scheme = "com.rajawalimotor.app"
+                scheme = BuildConfig.OAUTH_SCHEME
                 host = "auth"
             }
             install(Postgrest)

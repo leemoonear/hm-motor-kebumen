@@ -1530,7 +1530,8 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                                     throw error
                                 } catch (error: Exception) {
                                     Log.e("RajawaliMotorAuth", "Native Google sign-in failed.", error)
-                                    accountError = "Login Google gagal. Periksa koneksi, akun Google, dan konfigurasi OAuth Android."
+                                    accountError = (error as? IllegalStateException)?.message
+                                        ?: "Login Google gagal. Periksa koneksi, akun Google, dan konfigurasi OAuth Android."
                                 } finally {
                                     accountBusy = false
                                 }

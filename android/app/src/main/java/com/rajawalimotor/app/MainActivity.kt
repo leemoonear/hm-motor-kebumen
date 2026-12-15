@@ -145,10 +145,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleAuthLink(intent: Intent) {
         val uri = intent.data ?: return
-        if (BuildConfig.APP_KIND != "customer" ||
-            uri.scheme != BuildConfig.OAUTH_SCHEME ||
-            uri.host != "auth"
-        ) return
+        if (uri.scheme != BuildConfig.OAUTH_SCHEME || uri.host != "auth") return
 
         val error = uri.getQueryParameter("error_description")
             ?: uri.getQueryParameter("error")
