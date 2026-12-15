@@ -614,36 +614,14 @@ internal fun RajawaliLogo(modifier: Modifier = Modifier, forceLightVariant: Bool
     // its own drawWithContent + BlendMode.SrcIn, and animates in the draw
     // phase only (no recomposition).
     Box(modifier) {
-        // Soft blue glow: a blue-tinted copy of the same artwork behind the
-        // main image. Blurring the silhouette means the glow only halo-es
-        // around opaque logo pixels; transparent PNG areas stay clean.
-        // API 31+ uses a real blur at a softened alpha (0.35, previously
-        // 0.55). API 24-30 has no RenderEffect blur, so it falls back to a
-        // static tinted copy at a much lower alpha (0.18) instead of
-        // showing nothing at all.
-        val haloBlurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        Image(
-            painter = painter,
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = 1.1f
-                    scaleY = 1.1f
-                    transformOrigin = TransformOrigin(0.5f, 0.5f)
-                }
-                .then(if (haloBlurSupported) Modifier.blur(10.dp) else Modifier)
-                .alpha(if (haloBlurSupported) 0.35f else 0.18f),
-            contentScale = ContentScale.Fit,
-            colorFilter = ColorFilter.tint(Color(0xFF5B9DFF), BlendMode.SrcIn)
-        )
+        // Logo glow removed entirely per owner request (2026-12-15):
+        // no halo copy behind the artwork. The shine sweep below remains
+        // confined to the logo alpha via drawWithContent + SrcIn.
         // Shine confined to the logo alpha: drawWithContent draws the main
         // image first, then paints the moving band with BlendMode.SrcIn,
         // which keeps source pixels only where the destination (the logo
         // itself, drawn in this inner layer) already has alpha. The band
-        // therefore never sweeps across transparent PNG areas. The glow
-        // copy above lives outside this layer, so the shine does not paint
-        // over the halo either.
+        // therefore never sweeps across transparent PNG areas.
         Box(
             Modifier
                 .fillMaxSize()
@@ -782,34 +760,8 @@ internal fun RajawaliFloatingHeader(
                     listOf(RajawaliPremiumDark, RajawaliPremiumDarkAlt)
                 )
             )
-            // Translucent ambient glow layered BEHIND the header content
-            // (drawBehind runs before children are drawn, and the solid
-            // gradient above it stays the base). Clipped to the header's
-            // rounded shape by the .clip(shape) above; alpha is kept low
-            // (0.08-0.16, blue tones) so it reads as a soft wash over the
-            // dark surface and never paints over the logo or text.
-            .drawBehind {
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            Color(0xFF5B9DFF).copy(alpha = 0.10f),
-                            Color.Transparent,
-                            Color(0xFF1677FF).copy(alpha = 0.06f)
-                        )
-                    )
-                )
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF5B9DFF).copy(alpha = 0.16f),
-                            Color(0xFF1677FF).copy(alpha = 0.08f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.16f, size.height * 0.5f),
-                        radius = size.width * 0.55f
-                    )
-                )
-            }
+            // Header glow removed entirely per owner request (2026-12-15):
+            // flat dark gradient surface, no ambient glow layer.
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

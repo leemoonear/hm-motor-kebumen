@@ -123,10 +123,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .mobile-google-button:disabled { opacity: .6; cursor: wait; }
 .mobile-google-button b { color: #f2f1ef; font: 800 17px Manrope,sans-serif; }
 .full-width { width: 100%; }
-.hero-car-art { position: absolute; right: -26px; bottom: 5px; z-index: 1; width: 270px; height: 150px; display: grid; place-items: center; filter: drop-shadow(0 10px 24px rgba(22,119,255,.3)); }
+.hero-car-art { position: absolute; right: -30px; bottom: 4px; z-index: 1; width: 328px; height: 182px; display: grid; place-items: center; filter: drop-shadow(0 10px 24px rgba(22,119,255,.3)); }
 .hero-car-art svg { width: 100%; height: auto; overflow: visible; }
 @media (max-width: 380px) {
-  .hero-car-art { right: -40px; width: 235px; opacity: .8; }
+  .hero-car-art { right: -44px; width: 262px; opacity: .8; }
 }
 
 @media (max-width: 350px) {
@@ -1502,26 +1502,10 @@ img, svg, video { max-width: 100%; }
 .mobile-app .mobile-topbar .mobile-brand-mark::after,
 .mobile-app.theme-light .mobile-topbar .mobile-brand-mark::after { display: none; }
 .mobile-app .mobile-topbar .mobile-brand-mark img {
-  filter: drop-shadow(0 0 6px rgba(96,165,250,.38)) drop-shadow(0 0 18px rgba(22,119,255,.18));
+  filter: none;
 }
 
-/* Ambient glow behind the topbar content (not over the logo): translucent
-   blue gradients clipped to the topbar's own rounded shape via the
-   ::before border-radius. No overflow:hidden added here — the wide
-   layout toggles overflow for its collapse animation and the glow must
-   not interfere with it. */
-.mobile-app .mobile-topbar { isolation: isolate; }
-.mobile-app .mobile-topbar::before {
-  content: "";
-  position: absolute; inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: -1;
-  background:
-    radial-gradient(360px 110px at 16% 0%, rgba(22,119,255,.20), transparent 65%),
-    radial-gradient(300px 100px at 84% 20%, rgba(96,165,250,.12), transparent 70%),
-    linear-gradient(90deg, rgba(22,119,255,.10), transparent 35%, transparent 65%, rgba(22,119,255,.08));
-}
+/* Topbar glow removed entirely per owner request (2026-12-15). */
 @media screen and (min-width: 1000px) {
   .mobile-app .mobile-topbar { overflow: visible; }
   .mobile-app .mobile-topbar.topbar-hidden { overflow: hidden; }

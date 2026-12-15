@@ -383,7 +383,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .hero { min-height: min(760px, calc(100vh - 76px)); background: #111111; overflow: hidden; }
 .hero::after { content: ''; pointer-events: none; position: absolute; z-index: 1; inset: 0; background: radial-gradient(ellipse at 75% 47%,rgba(22,119,255,.17),transparent 27%),linear-gradient(90deg,rgba(17,17,17,.98) 0%,rgba(17,17,17,.86) 44%,rgba(17,17,17,.18) 100%); }
 .hero::before { content: ''; pointer-events: none; position: absolute; z-index: 2; inset: 0; opacity: .14; background-image: radial-gradient(rgba(255,255,255,.55) .7px,transparent .7px); background-size: 30px 30px; mask-image: linear-gradient(90deg,transparent 30%,#000 100%); }
-.hero-image { background-position: center 54%; transform: scale(1.02); animation: hero-drift 18s ease-in-out infinite alternate; }
+.hero-image { background-position: center 54%; transform: scale(1.09); animation: hero-drift 18s ease-in-out infinite alternate; }
 .hero-overlay { background: linear-gradient(0deg,rgba(17,17,17,.72),transparent 36%); z-index: 1; }
 .hero-content { max-width: 780px; width: 64%; margin-left: max(5.5%, calc((100% - 1480px)/2)); padding-bottom: 65px; animation: hero-rise .9s .08s both; }
 .eyebrow { color: var(--red); font-size: 11px; letter-spacing: 2.4px; }
@@ -567,7 +567,7 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
 .theme-light .service-option.selected { color: #1C1C1C !important; background: rgba(22,119,255,.08); }
 .theme-light .nav { background: #fbfaf7; }
 @keyframes hero-rise { from { opacity: 0; transform: translateY(18px) } to { opacity: 1; transform: translateY(0) } }
-@keyframes hero-drift { from { transform: scale(1.02) translateX(0) } to { transform: scale(1.07) translateX(-8px) } }
+@keyframes hero-drift { from { transform: scale(1.09) translateX(0) } to { transform: scale(1.17) translateX(-8px) } }
 @keyframes wa-pulse { 0%,100% { box-shadow: 0 12px 38px rgba(37,211,102,.27) } 50% { box-shadow: 0 12px 38px rgba(37,211,102,.27),0 0 0 9px rgba(37,211,102,.09) } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: translateY(0) } }
 @media (max-width: 980px) {
@@ -2061,29 +2061,11 @@ img, svg, video { max-width: 100%; }
 .admin-shell .admin-brand .brand-mark::after { display: none; }
 .app .header .brand-mark img,
 .admin-shell .admin-brand .brand-mark img {
-  filter: drop-shadow(0 0 6px rgba(96,165,250,.38)) drop-shadow(0 0 18px rgba(22,119,255,.18));
+  filter: none;
 }
 
-/* Ambient glow behind floating header content (not over the logo):
-   translucent blue gradients clipped to the header's own rounded shape
-   via the ::before border-radius. No overflow:hidden on the headers —
-   the landing mobile nav is an absolutely-positioned dropdown inside
-   .app .header and must not be clipped. isolation + z-index:-1 keeps
-   the glow above the header background but below all header content. */
-.app .header,
-.admin-shell .admin-header { isolation: isolate; }
-.app .header::before,
-.admin-shell .admin-header::before {
-  content: "";
-  position: absolute; inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: -1;
-  background:
-    radial-gradient(420px 120px at 18% 0%, rgba(22,119,255,.20), transparent 65%),
-    radial-gradient(360px 110px at 82% 20%, rgba(96,165,250,.12), transparent 70%),
-    linear-gradient(90deg, rgba(22,119,255,.10), transparent 35%, transparent 65%, rgba(22,119,255,.08));
-}
+/* Header glow removed entirely per owner request (2026-12-15):
+   floating headers render flat with no ambient glow layer. */
 
 /* Tagline flush-aligned with the brand-text span (left edge -> right edge
    of the 33.1%..98.1% brand span), NOT centered. 15-char "AUTOMOTIVE CARE"
