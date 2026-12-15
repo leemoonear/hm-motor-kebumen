@@ -572,7 +572,7 @@ internal fun RajawaliMoneyText(
  * white-wordmark variant (same shapes, only black wordmark pixels recolored).
  */
 @Composable
-internal fun RajawaliLogo(modifier: Modifier = Modifier, forceLightVariant: Boolean = false) {
+internal fun RajawaliLogo(modifier: Modifier = Modifier, forceLightVariant: Boolean = false, animateShine: Boolean = true) {
     // rajawali_logo_dark is the white-wordmark (light-text) variant of the
     // same artwork; forceLightVariant selects it on dark surfaces such as
     // the dark premium header without touching the artwork itself.
@@ -581,7 +581,7 @@ internal fun RajawaliLogo(modifier: Modifier = Modifier, forceLightVariant: Bool
     // with the PNG bounds. The Box itself is unclipped so the halo can
     // bleed slightly past those bounds (see below).
     val isDarkSurface = forceLightVariant || MaterialTheme.colorScheme.background == Color.Black
-    val motionEnabled = RajawaliMotionEnabled
+    val motionEnabled = RajawaliMotionEnabled && animateShine
     val transition = if (motionEnabled) rememberInfiniteTransition(label = "rajawali-logo-shine") else null
     val sweepState = if (transition != null) {
         transition.animateFloat(
@@ -693,7 +693,8 @@ internal fun RajawaliLogoLockup(
         Box(Modifier.fillMaxWidth().aspectRatio(2172f / 724f)) {
             RajawaliLogo(
                 modifier = Modifier.fillMaxSize(),
-                forceLightVariant = true
+                forceLightVariant = true,
+                animateShine = false
             )
             Text(
                 text = tagline,
