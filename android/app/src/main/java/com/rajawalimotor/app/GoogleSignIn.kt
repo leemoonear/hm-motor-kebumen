@@ -1,6 +1,8 @@
 package com.rajawalimotor.app
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
@@ -13,22 +15,31 @@ import io.github.jan.supabase.auth.providers.builtin.IDToken
 import kotlinx.coroutines.CancellationException
 
 /**
- * Native Google sign-in via Android Credential Manager.
- *
- * The Google ID token is requested with the **Web** OAuth client ID
- * ([BuildConfig.GOOGLE_WEB_CLIENT_ID]) as the audience and exchanged with
- * Supabase directly. This replaces the previous browser/PKCE/deep-link
- * flow, whose return path (browser -> Supabase -> custom-scheme redirect
- * -> app) was fragile and left users stuck outside the app after consent.
- *
- * Prerequisite (Google Cloud Console owners): an Android OAuth client for
- * each package (`com.rajawalimotor.app`, `com.rajawalimotor.admin`) with
- * the SHA-1 of every signing certificate used (debug, upload/release,
- * Play App Signing). Without it Credential Manager fails with a developer
- * error; the failure is surfaced to the user instead of hanging.
+ * Google sign-in with two stages:
+ * 1. Native Credential Manager ID-token flow (preferred; needs an Android
+ *    OAuth client registered in Google Cloud for this package + signing
+ *    SHA-1 — see docs/GOOGLE-SIGNIN-SETUP.md).
+ * 2. Browser/PKCE OAuth fallback via [BuildConfig.OAUTH_SCHEME] deep link,
+ *    used automatically when the native flow is unavailable (e.g. Android
+ *    OAuth client not registered yet). The callback returns through
+ *    [MainActivity.handleAuthLink] -> handleDeeplinks.
  */
 object GoogleSignIn {
     suspend fun signIn(activity: Activity) {
+        try {
+            signInNative(activity)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: NoCredentialException) {
+            // No usable account was offered natively; the browser flow
+            // lets the user pick/sign in to a Google account there.
+            signInBrowser(activity)
+        } catch (_: Exception) {
+            signInBrowser(activity)
+        }
+    }
+
+    private suspend fun signInNative(activity: Activity) {
         val credentialManager = CredentialManager.create(activity)
         val googleIdOption = GetGoogleIdOption.Builder()
             .setFilterByAuthorizedAccounts(false)
@@ -41,13 +52,7 @@ object GoogleSignIn {
         val credential = try {
             credentialManager.getCredential(activity, request).credential
         } catch (error: GetCredentialCancellationException) {
-            // User dismissed the account chooser: treat as coroutine
-            // cancellation so callers stay silent instead of showing errors.
             throw CancellationException("Google sign-in cancelled by user.")
-        } catch (error: NoCredentialException) {
-            throw IllegalStateException(
-                "Belum ada akun Google yang dipilih di perangkat ini. Tambahkan akun Google atau masuk dengan email."
-            )
         }
 
         if (credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
@@ -58,5 +63,16 @@ object GoogleSignIn {
         } else {
             throw IllegalStateException("Kredensial Google tidak terduga. Silakan coba lagi.")
         }
+    }
+
+    private fun signInBrowser(activity: Activity) {
+        val url = SupabaseBackend.client.auth.getOAuthUrl(
+            Google,
+            "${BuildConfig.OAUTH_SCHEME}://auth/callback",
+            ""
+        ) {
+            automaticallyOpenUrl = false
+        }
+        activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
 }

@@ -1,0 +1,68 @@
+{
+  "project_info": {
+    "project_number": "704007583425",
+    "project_id": "feisty-current-515506-b9",
+    "storage_bucket": "feisty-current-515506-b9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:704007583425:android:d3b243729d5e644c020640",
+        "android_client_info": {
+          "package_name": "com.rajawalimotor.admin"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "704007583425-a5lqs3jbdbegfufirsej1vj2d3tdt8nl.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA3WRwy7aCN6tWy6T5OBziVCr1359IlUbQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "704007583425-a5lqs3jbdbegfufirsej1vj2d3tdt8nl.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:704007583425:android:2395ac139f71f535020640",
+        "android_client_info": {
+          "package_name": "com.rajawalimotor.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "704007583425-a5lqs3jbdbegfufirsej1vj2d3tdt8nl.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA3WRwy7aCN6tWy6T5OBziVCr1359IlUbQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "704007583425-a5lqs3jbdbegfufirsej1vj2d3tdt8nl.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

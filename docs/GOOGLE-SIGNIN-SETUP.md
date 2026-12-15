@@ -1,22 +1,33 @@
 # Google Sign-In Android — Registrasi OAuth Client (Wajib Sekali oleh Pemilik)
 
-Login Google aplikasi Android kini memakai **Credential Manager + ID token** (`GoogleSignIn.kt`):
-aplikasi meminta ID token dengan audience = Web Client ID (`GOOGLE_WEB_CLIENT_ID` di `.env.local`,
-sama dengan yang dipakai Supabase), lalu menukarnya ke Supabase. Google hanya menerbitkan token
-bila ada **Android OAuth client** yang cocok dengan *package name* + *SHA-1 signing certificate*.
+STATUS (15 Des 2026, update): Firebase sudah aktif di GCP project lama
+`feisty-current-515506-b9` (nomor 704007583425, project yang sama dengan Web Client ID),
+kedua aplikasi Android sudah terdaftar di Firebase project tersebut, dan
+`google-services.json` sudah dipasang di `android/app/src/customer/` dan `src/admin/`.
 
-Tanpa registrasi ini, tombol "Lanjutkan dengan Google" gagal (developer error). Server Supabase
-sudah benar (provider Google aktif, client ID cocok, allowlist berisi kedua scheme) — yang kurang
-hanyalah registrasi sisi Google Cloud di bawah.
+Login Google aplikasi Android memakai **Credential Manager + ID token** (`GoogleSignIn.kt`)
+dengan **fallback browser OAuth otomatis**: bila jalur native belum bisa (Android OAuth client
+belum terdaftar), aplikasi otomatis memakai alur browser yang sudah terverifikasi berfungsi
+di sisi Supabase. Jadi login Google **sudah bisa dipakai sekarang**; registrasi di bawah hanya
+mengaktifkan jalur native di dalam aplikasi (tanpa membuka browser).
 
-## Langkah (Google Cloud Console, project 704007583425)
+Google hanya menerbitkan ID token native bila ada **Android OAuth client** yang cocok dengan
+*package name* + *SHA-1 signing certificate* di project yang sama dengan Web Client ID.
+Android OAuth client tidak dapat dibuat lewat public REST API — cara resminya lewat
+Firebase Console (menambahkan fingerprint akan membuatkannya otomatis), langkahnya di bawah.
 
-1. Buka https://console.cloud.google.com/apis/credentials — pilih project yang sama dengan
-   Web Client ID (`704007583425-...`).
-2. **+ Create Credentials → OAuth client ID → Application type: Android.**
-3. Isi **Package name** dan **SHA-1 certificate fingerprint** sesuai tabel (satu client per baris):
-4. Ulangi hingga 4 client terdaftar (2 package × 2 sertifikat), lalu setelah Play App Signing
-   aktif, tambahkan 2 client lagi dengan SHA-1 Play.
+## Langkah (Firebase Console — menambahkan fingerprint membuat OAuth client otomatis)
+
+1. Buka https://console.firebase.google.com/project/feisty-current-515506-b9/settings/general
+2. Di **Your apps**, buka **NEW RAJAWALI MOTOR** (`com.rajawalimotor.app`) → **Add fingerprint**.
+3. Tempel SHA-1 debug dari tabel, simpan. Ulangi untuk SHA-1 release pada aplikasi yang sama.
+4. Ulangi untuk **NEW RAJAWALI MOTOR Admin** (`com.rajawalimotor.admin`) — debug + release.
+5. Setelah Play App Signing aktif, tambahkan juga SHA-1 Play (Play Console → App integrity)
+   untuk kedua aplikasi dengan cara yang sama.
+
+Alternatif setara: Google Cloud Console project `feisty-current-515506-b9` →
+APIs & Services → Credentials → **+ Create Credentials → OAuth client ID → Android**,
+isi Package name + SHA-1 sesuai tabel (satu client per baris).
 
 | Package | Jenis sertifikat | SHA-1 |
 |---|---|---|
@@ -26,8 +37,8 @@ hanyalah registrasi sisi Google Cloud di bawah.
 | `com.rajawalimotor.admin` | Upload/release | `AC:CB:38:D2:CA:97:3B:AC:3E:48:6C:08:0E:A7:9F:E1:FC:E8:F8:E1` |
 | kedua package | Play App Signing (setelah enroll di Play Console → App integrity) | ambil dari Play Console, buat client per package |
 
-5. Tidak ada perubahan di Supabase yang diperlukan untuk alur ID token (audience = Web Client ID
-   yang sudah terkonfigurasi). Jangan mengganti Web Client ID di `.env.local` dengan Android Client ID.
+Tidak ada perubahan di Supabase yang diperlukan untuk alur ID token (audience = Web Client ID
+yang sudah terkonfigurasi). Jangan mengganti Web Client ID di `.env.local` dengan Android Client ID.
 
 Verifikasi fingerprint kapan pun:
 `keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey`
