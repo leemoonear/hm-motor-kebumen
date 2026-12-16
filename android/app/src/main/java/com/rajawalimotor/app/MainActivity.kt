@@ -38,6 +38,13 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.setBackgroundDrawableResource(R.color.window_background)
         Log.i("RajawaliLifecycle", "MainActivity.onCreate recreated=${savedInstanceState != null}")
+        PickerDiagnostics.describeInterruptedPick(this)?.let { message ->
+            Log.w("RajawaliLifecycle", message)
+            // Admin flavor never displays warnings (owner instruction).
+            if (BuildConfig.APP_KIND != "admin") {
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
+        }
         // Only on a real launch. After recreation (e.g. returning from the
         // system file picker) the original launch intent is still attached;
         // replaying it re-navigates to the home/first tab and re-runs the
@@ -57,10 +64,15 @@ class MainActivity : ComponentActivity() {
         // UploadSelections' SharedPreferences; the persistable permission
         // is taken centrally so the uri stays readable after restore.
         val uploadSelections = UploadSelections(applicationContext)
+        // A fresh launch has no restored ActivityResultRegistry state, so a
+        // pending key left by a killed task can never get its result. Drop
+        // it, otherwise every later picker launch is ignored as "in flight".
+        if (savedInstanceState == null) uploadSelections.setPendingKey(null)
         val uploadLauncherHolder = UploadPickerLauncherHolder()
         val uploadLauncher = registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
         ) { result ->
+            PickerDiagnostics.onPickerResult(applicationContext)
             val key = uploadSelections.pendingKey()
             try {
                 if (result.resultCode == Activity.RESULT_OK && key != null) {
@@ -115,6 +127,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
             try {
+                PickerDiagnostics.onPickerLaunched(applicationContext)
                 uploadLauncher.launch(intent)
             } catch (error: ActivityNotFoundException) {
                 Log.e("UploadPicker", "No document picker activity available.", error)
