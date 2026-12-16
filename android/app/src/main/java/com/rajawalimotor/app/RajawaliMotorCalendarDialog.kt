@@ -99,7 +99,9 @@ internal fun RajawaliMotorCalendarDialog(
         Card(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).widthIn(max = 380.dp),
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            // Dialog card: adaptive surface color only, no edge color.
+            border = null
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),

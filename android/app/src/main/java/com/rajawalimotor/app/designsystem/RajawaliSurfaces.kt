@@ -1,7 +1,6 @@
 package com.rajawalimotor.app.designsystem
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.CardColors
 import androidx.compose.material3.CardDefaults
@@ -17,9 +16,10 @@ import androidx.compose.ui.window.DialogProperties
 /**
  * App-wide card and dialog surfaces. Files import these instead of the
  * Material 3 versions, so every card and dialog gets the same treatment:
- * an adaptive surface color (light/dark), a thin adaptive outline and a
- * soft elevation. A card is therefore always visibly a card and never
- * blends into the page behind it. Pass `border = null` to opt out.
+ * an adaptive surface color (light/dark) and a soft elevation. Cards also
+ * get a thin adaptive outline so they read as cards against the page
+ * (pass `border = null` to opt out); dialogs intentionally have NO edge
+ * color at all - only their adaptive surface color.
  */
 @Composable
 internal fun Card(
@@ -52,13 +52,13 @@ internal fun AlertDialog(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     properties: DialogProperties = DialogProperties()
 ) {
+    // Dialog surfaces are purely adaptive in color (surfaceContainerHigh
+    // follows light/dark theme) with NO extra edge/border color drawn
+    // around the dialog card.
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = confirmButton,
-        modifier = modifier.border(
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            shape
-        ),
+        modifier = modifier,
         dismissButton = dismissButton,
         title = title,
         text = text,
