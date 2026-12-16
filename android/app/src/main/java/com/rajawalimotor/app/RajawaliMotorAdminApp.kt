@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -121,7 +120,6 @@ import com.rajawalimotor.app.designsystem.BrandRed
 import com.rajawalimotor.app.designsystem.DangerTint
 import com.rajawalimotor.app.designsystem.DeepRed
 import com.rajawalimotor.app.designsystem.RajawaliEmptyState
-import com.rajawalimotor.app.designsystem.RajawaliErrorState
 import com.rajawalimotor.app.designsystem.RajawaliLoadingState
 import com.rajawalimotor.app.designsystem.RajawaliMotorTheme
 import com.rajawalimotor.app.designsystem.RajawaliStatusBadge
@@ -137,6 +135,14 @@ import com.rajawalimotor.app.designsystem.RajawaliFloatingHeader
 import com.rajawalimotor.app.designsystem.SuccessTint
 import com.rajawalimotor.app.designsystem.RajawaliLogo
 
+// Admin flavor policy (owner instruction): no warning, error, or failure
+// message is ever displayed in this app — from any source, for any reason.
+// Catch blocks log only; error state variables may still be set for flow
+// logic but their text is never rendered, pure confirmation dialogs were
+// replaced with immediate execution, and shared components gate their
+// error UI/toasts/dialogs on APP_KIND != "admin". Success/progress notices
+// and the two reason-input form dialogs (cancel invoice, void expense)
+// are not warnings and remain.
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 fun RajawaliMotorAdminApp() {
@@ -546,7 +552,7 @@ fun RajawaliMotorAdminApp() {
                                     throw error
                                 } catch (error: Exception) {
                                     Log.e("RajawaliMotorAdmin", "Could not save staff profile.", error)
-                                    staffProfileNotice = error.toCustomerError()
+                                    staffProfileNotice = ""
                                 } finally {
                                     staffProfileBusy = false
                                 }
@@ -578,7 +584,7 @@ fun RajawaliMotorAdminApp() {
                                         throw error
                                     } catch (error: Exception) {
                                         Log.e("RajawaliMotorAdmin", "Avatar saved but its preview URL could not be loaded.", error)
-                                        staffProfileNotice = "Avatar tersimpan, tetapi pratinjau belum dapat dimuat."
+                                        staffProfileNotice = ""
                                         ""
                                     }
                                     if (staffAvatarUrl.isNotBlank()) {
@@ -606,7 +612,7 @@ fun RajawaliMotorAdminApp() {
                                         }
                                     }
                                     Log.e("RajawaliMotorAdmin", "Could not update staff avatar.", error)
-                                    staffProfileNotice = error.toCustomerError()
+                                    staffProfileNotice = ""
                                     uploadSelections.clear("admin_avatar")
                                 } finally {
                                     staffProfileBusy = false
@@ -1117,7 +1123,6 @@ private fun AdminLoginScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (error.isNotBlank()) Text(error, color = DangerTint, fontSize = 13.sp)
                 Button(
                     onClick = onSubmit,
                     enabled = !busy && email.isNotBlank() && password.isNotBlank(),
@@ -1555,13 +1560,6 @@ private fun AdminDashboard(
                 }
             }
         }
-        if (dataError.isNotBlank() && dataErrorTab == selectedTab && selectedTab != "staf") {
-            RajawaliErrorState(
-                message = dataError,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-
         HorizontalPager(
             state = dashboardPager,
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -1944,7 +1942,7 @@ private fun AdminDashboard(
                                         archiveNotice = if (onArchiveHistory()) {
                                             "Riwayat selesai berhasil diarsipkan. Data tetap tersimpan dan dapat dipulihkan."
                                         } else {
-                                            "Arsip gagal diproses. Periksa pesan error di atas."
+                                            ""
                                         }
                                     } finally {
                                         archiveBusy = false
@@ -1959,7 +1957,7 @@ private fun AdminDashboard(
                                         archiveNotice = if (onRestoreArchivedHistory()) {
                                             "Arsip berhasil dipulihkan."
                                         } else {
-                                            "Pemulihan gagal diproses. Periksa pesan error di atas."
+                                            ""
                                         }
                                     } finally {
                                         archiveBusy = false
@@ -2233,7 +2231,6 @@ private fun AdminBillingProposalForm(
                     Text("Hapus lampiran")
                 }
             }
-            if (validationError.isNotBlank()) Text(validationError, color = DeepRed, fontSize = 12.sp)
             Button(
                 onClick = {
                     val parsedQuantity = quantity.toDoubleOrNull()
@@ -2296,7 +2293,6 @@ private fun AdminBillingProposalCard(
 ) {
     val context = LocalContext.current
     var reviewerNote by remember(proposal.id) { mutableStateOf("") }
-    var confirmPaymentDecision by remember(proposal.id) { mutableStateOf<String?>(null) }
     val statusText = when (proposal.status) {
         "sent" -> "Menunggu konfirmasi customer"
         "accepted" -> "Disetujui customer"
@@ -2387,12 +2383,12 @@ private fun AdminBillingProposalCard(
                 Text("Konfirmasi status pembayaran", color = Muted, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
-                        onClick = { confirmPaymentDecision = "paid" },
+                        onClick = { onSetPaymentStatus("paid") },
                         enabled = !reviewing && proposal.adminPaymentStatus != "paid",
                         modifier = Modifier.weight(1f)
                     ) { Text("Sudah dibayar") }
                     OutlinedButton(
-                        onClick = { confirmPaymentDecision = "unpaid" },
+                        onClick = { onSetPaymentStatus("unpaid") },
                         enabled = !reviewing && proposal.adminPaymentStatus != "unpaid",
                         modifier = Modifier.weight(1f)
                     ) { Text("Belum dibayar") }
@@ -2451,33 +2447,6 @@ private fun AdminBillingProposalCard(
             }
         }
     }
-    confirmPaymentDecision?.let { decision ->
-        AlertDialog(
-            onDismissRequest = { confirmPaymentDecision = null },
-            title = { Text(if (decision == "paid") "Konfirmasi pembayaran lunas?" else "Konfirmasi belum dibayar?") },
-            text = {
-                Text(
-                    if (decision == "paid") {
-                        "Pembayaran ${formatRupiah(proposal.amount)} akan dicatat lunas saat invoice diterbitkan."
-                    } else {
-                        "Invoice akan diterbitkan tanpa pembayaran tercatat."
-                    }
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmPaymentDecision = null
-                        onSetPaymentStatus(decision)
-                    }
-                ) { Text("Konfirmasi") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmPaymentDecision = null }) { Text("Batal") }
-            },
-            containerColor = Panel
-        )
-    }
 }
 
 @Composable
@@ -2524,8 +2493,6 @@ private fun AdminHistoryArchiveCard(
     onArchive: () -> Unit,
     onRestore: () -> Unit
 ) {
-    var confirmArchive by remember { mutableStateOf(false) }
-    var confirmRestore by remember { mutableStateOf(false) }
 
     Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
         Column(
@@ -2540,7 +2507,7 @@ private fun AdminHistoryArchiveCard(
             )
             Text("$archivedCount data sedang diarsipkan", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Button(
-                onClick = { confirmArchive = true },
+                onClick = { onArchive() },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -2548,62 +2515,16 @@ private fun AdminHistoryArchiveCard(
                 else Text("Arsipkan riwayat selesai")
             }
             OutlinedButton(
-                onClick = { confirmRestore = true },
+                onClick = { onRestore() },
                 enabled = !busy && archivedCount > 0,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Pulihkan semua arsip")
             }
             if (notice.isNotBlank()) Text(notice, color = Muted, fontSize = 12.sp)
-            if (error.isNotBlank()) Text(error, color = DangerTint, fontSize = 12.sp)
         }
     }
 
-    if (confirmArchive) {
-        AlertDialog(
-            onDismissRequest = { if (!busy) confirmArchive = false },
-            title = { Text("Arsipkan riwayat selesai?") },
-            text = {
-                Text(
-                    "Booking selesai/dibatalkan, pembayaran final, bukti yang sudah ditinjau, penawaran ditolak/dibatalkan, pengeluaran, dan mutasi stok akan disembunyikan. Data tetap tersimpan dan dapat dipulihkan."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmArchive = false
-                        onArchive()
-                    },
-                    enabled = !busy
-                ) { Text("Arsipkan") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmArchive = false }, enabled = !busy) { Text("Batal") }
-            },
-            containerColor = Panel
-        )
-    }
-
-    if (confirmRestore) {
-        AlertDialog(
-            onDismissRequest = { if (!busy) confirmRestore = false },
-            title = { Text("Pulihkan semua arsip?") },
-            text = { Text("Semua riwayat yang diarsipkan akan muncul kembali di daftar aplikasi.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmRestore = false
-                        onRestore()
-                    },
-                    enabled = !busy
-                ) { Text("Pulihkan") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmRestore = false }, enabled = !busy) { Text("Batal") }
-            },
-            containerColor = Panel
-        )
-    }
 }
 
 @Composable
@@ -2628,7 +2549,6 @@ private fun AdminDataManagementCard(role: String) {
     var status by rememberSaveable { mutableStateOf("") }
     var restartSequences by rememberSaveable { mutableStateOf(false) }
     var confirmText by rememberSaveable { mutableStateOf("") }
-    var showConfirm by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var previewText by remember { mutableStateOf("") }
     var resultText by rememberSaveable { mutableStateOf("") }
@@ -2746,65 +2666,41 @@ private fun AdminDataManagementCard(role: String) {
                 modifier = Modifier.fillMaxWidth()
             )
             Button(
-                onClick = { showConfirm = true },
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        errorText = ""
+                        resultText = ""
+                        try {
+                            resultText = AdminData.runDataManagement(
+                                categories = selected.toList(),
+                                dateFrom = dateFrom,
+                                dateTo = dateTo,
+                                status = status,
+                                restartSequences = restartSequences
+                            )
+                            confirmText = ""
+                            val rows = AdminData.previewOperationalCounts(dateFrom, dateTo, status)
+                            counts = rows.associate { it.category to it.recordCount }
+                        } catch (failure: CancellationException) {
+                            throw failure
+                        } catch (failure: Exception) {
+                            Log.e("RajawaliMotorAdmin", "Data management reset failed.", failure)
+                            errorText = ""
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
                 enabled = !busy && selected.isNotEmpty() && confirmText == "RESET",
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Jalankan reset")
             }
             if (resultText.isNotBlank()) Text(resultText, color = SuccessTint, fontSize = 12.sp)
-            if (errorText.isNotBlank()) Text(errorText, color = DangerTint, fontSize = 12.sp)
         }
     }
 
-    if (showConfirm) {
-        AlertDialog(
-            onDismissRequest = { if (!busy) showConfirm = false },
-            title = { Text("Reset data terpilih?") },
-            text = {
-                Text(
-                    "Kategori berikut akan dihapus permanen di server: ${selected.joinToString(", ")}." +
-                        " Tindakan ini tidak dapat dibatalkan."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showConfirm = false
-                        scope.launch {
-                            busy = true
-                            errorText = ""
-                            resultText = ""
-                            try {
-                                resultText = AdminData.runDataManagement(
-                                    categories = selected.toList(),
-                                    dateFrom = dateFrom,
-                                    dateTo = dateTo,
-                                    status = status,
-                                    restartSequences = restartSequences
-                                )
-                                confirmText = ""
-                                val rows = AdminData.previewOperationalCounts(dateFrom, dateTo, status)
-                                counts = rows.associate { it.category to it.recordCount }
-                            } catch (failure: CancellationException) {
-                                throw failure
-                            } catch (failure: Exception) {
-                                Log.e("RajawaliMotorAdmin", "Data management reset failed.", failure)
-                                errorText = failure.toCustomerError()
-                            } finally {
-                                busy = false
-                            }
-                        }
-                    },
-                    enabled = !busy
-                ) { Text("Ya, jalankan reset") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirm = false }, enabled = !busy) { Text("Batal") }
-            },
-            containerColor = Panel
-        )
-    }
 }
 
 @Composable
@@ -2843,7 +2739,7 @@ private fun AdminPaymentSettingsForm(
                 uploadSelections.clear("qris_legacy")
                 notice = "Gambar QRIS terunggah. Tekan Simpan untuk menampilkannya ke customer."
             } else {
-                notice = "Unggah gagal. Periksa pesan error lalu coba lagi."
+                notice = ""
             }
         }
     }
@@ -2871,7 +2767,7 @@ private fun AdminPaymentSettingsForm(
                 onClick = {
                     val normalizedNumber = normalizeWhatsappNumber(customerServiceWhatsapp)
                     if (normalizedNumber == null) {
-                        notice = "Masukkan nomor seperti 0812 3456 7890 atau +62 812 3456 7890."
+                        notice = ""
                     } else {
                         scope.launch {
                             notice = "Menyimpan nomor CS..."
@@ -2879,7 +2775,7 @@ private fun AdminPaymentSettingsForm(
                                 customerServiceWhatsapp = normalizedNumber
                                 "Nomor CS tersimpan dan sudah dipakai tombol WhatsApp customer."
                             } else {
-                                "Nomor CS gagal disimpan. Periksa pesan error di bagian atas."
+                                ""
                             }
                         }
                     }
@@ -3003,13 +2899,13 @@ private fun AdminPaymentSettingsForm(
                     val normalizedNumber = normalizeWhatsappNumber(customerServiceWhatsapp)
                     when {
                         bankFields.any { it.isNotEmpty() } && bankFields.any { it.isEmpty() } ->
-                            notice = "Isi nama bank, nomor rekening, dan nama pemilik secara lengkap."
+                            notice = ""
                         "bank_transfer" in enabledMethods && bankFields.any { it.isEmpty() } ->
-                            notice = "Lengkapi rekening sebelum mempublikasikan transfer bank."
+                            notice = ""
                         "qris" in enabledMethods && qrisUrl.isEmpty() ->
-                            notice = "Unggah gambar QRIS sebelum mempublikasikan metode QRIS."
+                            notice = ""
                         qrisUrl.isNotEmpty() && !qrisUrl.startsWith("https://", ignoreCase = true) ->
-                            notice = "Tautan QRIS harus menggunakan HTTPS."
+                            notice = ""
                         normalizedNumber == null ->
                             notice = "Masukkan nomor CS seperti 0812 3456 7890 atau +62 812 3456 7890."
                         else -> scope.launch {
@@ -3159,7 +3055,6 @@ private fun AdminPaymentMethodsCard() {
     var busy by remember { mutableStateOf(false) }
     var notice by rememberSaveable { mutableStateOf("") }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
-    var pendingDelete by rememberSaveable { mutableStateOf<String?>(null) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var imageTargetId by rememberSaveable { mutableStateOf<String?>(null) }
     var addImageUrl by rememberSaveable { mutableStateOf<String?>(null) }
@@ -3178,7 +3073,7 @@ private fun AdminPaymentMethodsCard() {
             throw failure
         } catch (failure: Exception) {
             Log.e("RajawaliMotorAdmin", "Could not load payment methods.", failure)
-            notice = failure.toCustomerError()
+            notice = ""
         } finally {
             loading = false
         }
@@ -3217,7 +3112,7 @@ private fun AdminPaymentMethodsCard() {
                 throw failure
             } catch (failure: Exception) {
                 Log.e("RajawaliMotorAdmin", "Could not upload payment method image.", failure)
-                notice = failure.toCustomerError()
+                notice = ""
             } finally {
                 busy = false
             }
@@ -3246,7 +3141,7 @@ private fun AdminPaymentMethodsCard() {
                 throw failure
             } catch (failure: Exception) {
                 Log.e("RajawaliMotorAdmin", "Could not reorder payment methods.", failure)
-                notice = failure.toCustomerError()
+                notice = ""
             } finally {
                 busy = false
             }
@@ -3301,7 +3196,7 @@ private fun AdminPaymentMethodsCard() {
                                         throw failure
                                     } catch (failure: Exception) {
                                         Log.e("RajawaliMotorAdmin", "Could not toggle payment method.", failure)
-                                        notice = failure.toCustomerError()
+                                        notice = ""
                                     } finally {
                                         busy = false
                                     }
@@ -3336,13 +3231,34 @@ private fun AdminPaymentMethodsCard() {
                                             throw failure
                                         } catch (failure: Exception) {
                                             Log.e("RajawaliMotorAdmin", "Could not deactivate payment method.", failure)
-                                            notice = failure.toCustomerError()
+                                            notice = ""
                                         } finally {
                                             busy = false
                                         }
                                     }
                                 } else {
-                                    pendingDelete = method.id
+                                    scope.launch {
+                                        busy = true
+                                        try {
+                                            AdminData.deletePaymentMethod(method.id)
+                                            method.imageUrl?.let { url ->
+                                                try {
+                                                    AdminData.deletePaymentQrisImage(url)
+                                                } catch (_: Exception) {
+                                                    // Best effort cleanup only.
+                                                }
+                                            }
+                                            reload()
+                                            notice = "Metode pembayaran dihapus."
+                                        } catch (failure: CancellationException) {
+                                            throw failure
+                                        } catch (failure: Exception) {
+                                            Log.e("RajawaliMotorAdmin", "Could not delete payment method.", failure)
+                                            notice = ""
+                                        } finally {
+                                            busy = false
+                                        }
+                                    }
                                 }
                             },
                             enabled = !busy
@@ -3380,7 +3296,7 @@ private fun AdminPaymentMethodsCard() {
                                         throw failure
                                     } catch (failure: Exception) {
                                         Log.e("RajawaliMotorAdmin", "Could not remove payment method image.", failure)
-                                        notice = failure.toCustomerError()
+                                        notice = ""
                                     } finally {
                                         busy = false
                                     }
@@ -3398,7 +3314,7 @@ private fun AdminPaymentMethodsCard() {
                                         throw failure
                                     } catch (failure: Exception) {
                                         Log.e("RajawaliMotorAdmin", "Could not save payment method.", failure)
-                                        notice = failure.toCustomerError()
+                                        notice = ""
                                     } finally {
                                         busy = false
                                     }
@@ -3481,7 +3397,7 @@ private fun AdminPaymentMethodsCard() {
                                 throw failure
                             } catch (failure: Exception) {
                                 Log.e("RajawaliMotorAdmin", "Could not add payment method.", failure)
-                                notice = failure.toCustomerError()
+                                notice = ""
                             } finally {
                                 busy = false
                             }
@@ -3492,48 +3408,6 @@ private fun AdminPaymentMethodsCard() {
         }
     }
 
-    pendingDelete?.let { methodId ->
-        val method = methods.firstOrNull { it.id == methodId }
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text("Hapus metode ini?") },
-            text = { Text("${method?.label.orEmpty()} akan dihapus permanen dari daftar metode pembayaran.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingDelete = null
-                        scope.launch {
-                            busy = true
-                            try {
-                                AdminData.deletePaymentMethod(methodId)
-                                method?.imageUrl?.let { url ->
-                                    try {
-                                        AdminData.deletePaymentQrisImage(url)
-                                    } catch (_: Exception) {
-                                        // Best effort cleanup only.
-                                    }
-                                }
-                                reload()
-                                notice = "Metode pembayaran dihapus."
-                            } catch (failure: CancellationException) {
-                                throw failure
-                            } catch (failure: Exception) {
-                                Log.e("RajawaliMotorAdmin", "Could not delete payment method.", failure)
-                                notice = failure.toCustomerError()
-                            } finally {
-                                busy = false
-                            }
-                        }
-                    },
-                    enabled = !busy
-                ) { Text("Hapus") }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }, enabled = !busy) { Text("Batal") }
-            },
-            containerColor = Panel
-        )
-    }
 }
 
 private fun paymentMethodKindLabel(kind: String): String = when (kind) {
@@ -3826,9 +3700,7 @@ private fun AdminDailyFinancialReport(
                     Text("Ekspor Excel")
                 }
             }
-            if (error.isNotBlank()) {
-                Text(error, color = DangerTint, fontSize = 12.sp)
-            } else if (loading) {
+            if (loading) {
                 Text("Memuat laporan keuangan...", color = Muted, fontSize = 12.sp)
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -3838,9 +3710,6 @@ private fun AdminDailyFinancialReport(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     AdminReportTotal("Arus kas bersih", formatRupiah(incomeTotal - expenseTotal), Modifier.weight(1f))
                     AdminReportTotal("Transaksi", transactionCount.toString(), Modifier.weight(1f))
-                }
-                if (dashboardError.isNotBlank()) {
-                    Text(dashboardError, color = DangerTint, fontSize = 12.sp)
                 }
                 dashboard?.let { dash ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -4191,7 +4060,6 @@ private fun AdminInvoiceForm(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            if (validationError.isNotBlank()) Text(validationError, color = DangerTint, fontSize = 12.sp)
             Button(
                 onClick = {
                     val alreadyReceived = receivedAmount.toDoubleOrNull()
@@ -4513,7 +4381,6 @@ private fun AdminPaymentForm(
                     PickedFilePreview(uri = uri, onClear = { uploadSelections.clear("admin_receipt") })
                 }
                 Text("Format JPG, PNG, atau PDF; maksimal 5 MB.", color = Muted, fontSize = 11.sp)
-                if (validationError.isNotBlank()) Text(validationError, color = DangerTint, fontSize = 12.sp)
                 Button(
                     onClick = {
                         val received = amount.toLongOrNull()
@@ -4565,8 +4432,6 @@ private fun AdminPaymentCard(
     onConfirm: () -> Unit
 ) {
     val context = LocalContext.current
-    var confirmVoid by remember(payment.id) { mutableStateOf(false) }
-    var confirmPayment by remember(payment.id) { mutableStateOf(false) }
     Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
         Row(
             Modifier.fillMaxWidth().padding(15.dp),
@@ -4578,12 +4443,12 @@ private fun AdminPaymentCard(
                 Text("${payment.paymentMethod} · ${payment.status}", color = Muted, fontSize = 11.sp)
                 if (!payment.reference.isNullOrBlank()) Text(payment.reference, color = Muted, fontSize = 11.sp)
                 if (canConfirm) {
-                    TextButton(onClick = { confirmPayment = true }, enabled = !busy) {
+                    TextButton(onClick = { onConfirm() }, enabled = !busy) {
                         Text(if (busy) "Memproses..." else "Konfirmasi pembayaran", color = SuccessTint, fontSize = 11.sp)
                     }
                 }
                 if (canVoid) {
-                    TextButton(onClick = { confirmVoid = true }, enabled = !busy) {
+                    TextButton(onClick = { onVoid() }, enabled = !busy) {
                         Text(if (busy) "Memproses..." else "Hapus dari riwayat", color = DangerTint, fontSize = 11.sp)
                     }
                 }
@@ -4600,50 +4465,6 @@ private fun AdminPaymentCard(
             }
             Text(formatRupiah(payment.amount), fontWeight = FontWeight.Bold, color = BrandRed, fontSize = 13.sp)
         }
-    }
-    if (confirmVoid) {
-        AlertDialog(
-            onDismissRequest = { confirmVoid = false },
-            title = { Text("Hapus transaksi dari riwayat?") },
-            text = {
-                Text("Transaksi manual ini akan ditandai dibatalkan dan tidak lagi dihitung pada invoice. Jejaknya tetap disimpan untuk audit.")
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmVoid = false
-                        onVoid()
-                    },
-                    enabled = !busy
-                ) { Text("Ya, hapus") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmVoid = false }) { Text("Batal") }
-            },
-            containerColor = Panel
-        )
-    }
-    if (confirmPayment) {
-        AlertDialog(
-            onDismissRequest = { confirmPayment = false },
-            title = { Text("Konfirmasi pembayaran manual?") },
-            text = {
-                Text("Pastikan dana untuk ${formatRupiah(payment.amount)} sudah benar-benar diterima sebelum menandai pembayaran ini lunas.")
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmPayment = false
-                        onConfirm()
-                    },
-                    enabled = !busy
-                ) { Text("Dana sudah diterima") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmPayment = false }) { Text("Batal") }
-            },
-            containerColor = Panel
-        )
     }
 }
 
@@ -4725,7 +4546,6 @@ private fun AdminExpenseForm(
             attachmentUri?.let { uri ->
                 PickedFilePreview(uri = uri, onClear = { uploadSelections.clear("admin_expense_attachment") })
             }
-            if (validationError.isNotBlank()) Text(validationError, color = DangerTint, fontSize = 12.sp)
             Button(
                 onClick = {
                     val parsedAmount = amount.toLongOrNull()
@@ -4933,7 +4753,6 @@ private fun AdminInventoryForms(
                     supplierId,
                     listOf("" to "Belum ditentukan") + suppliers.map { it.id to it.name }
                 ) { supplierId = it }
-                if (validationError.isNotBlank()) Text(validationError, color = DangerTint, fontSize = 12.sp)
                 Button(
                     onClick = {
                         val minimum = reorderPoint.toDoubleOrNull()
@@ -4991,7 +4810,6 @@ private fun AdminInventoryForms(
                     )
                     RajawaliTextField(reason, { reason = it.take(300) }, label = { Text("Alasan") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     RajawaliTextField(reference, { reference = it.take(160) }, label = { Text("Referensi (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    if (validationError.isNotBlank()) Text(validationError, color = DangerTint, fontSize = 12.sp)
                     Button(
                         onClick = {
                             val parsed = quantity.toDoubleOrNull()
@@ -5112,14 +4930,9 @@ private fun AdminEmptyCard(message: String) {
 }
 
 @Composable
-private fun AccessMessage(message: String) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Panel)
-    ) {
-        Text(message, color = Muted, modifier = Modifier.padding(18.dp), fontSize = 13.sp)
-    }
+// Admin flavor: access restriction explanations are never displayed.
+@Suppress("UNUSED_PARAMETER")
+private fun AccessMessage(_message: String) {
 }
 
 @Composable
@@ -5316,7 +5129,7 @@ private fun BookingQueueEmptyState(
                 Text("Memuat booking dan data operasional...")
             }
         }
-        totalCount == 0 && !loading && dataError.isBlank() -> RajawaliEmptyState(
+        totalCount == 0 && !loading -> RajawaliEmptyState(
             title = "Belum ada booking",
             detail = "Booking pelanggan baru akan muncul di sini.",
             modifier = Modifier.fillMaxWidth()
@@ -5469,8 +5282,6 @@ private fun AccessPanel(
         ) {
             Icon(Icons.Filled.Tune, contentDescription = null, tint = BrandRed, modifier = Modifier.size(28.dp))
         }
-        Text("Akses admin dibatasi", fontSize = 21.sp, fontWeight = FontWeight.Bold)
-        Text(message, color = Muted, modifier = Modifier.padding(vertical = 10.dp))
         OutlinedButton(onClick = onSignOut) { Text("Keluar") }
     }
 }

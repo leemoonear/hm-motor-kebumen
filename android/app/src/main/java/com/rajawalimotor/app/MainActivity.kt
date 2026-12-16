@@ -197,18 +197,20 @@ class MainActivity : ComponentActivity() {
         val error = uri.getQueryParameter("error_description")
             ?: uri.getQueryParameter("error")
         if (!error.isNullOrBlank()) {
-            Toast.makeText(
-                this,
-                "Login Google tidak berhasil. Silakan coba lagi.",
-                Toast.LENGTH_LONG
-            ).show()
+            if (BuildConfig.APP_KIND != "admin") {
+                Toast.makeText(
+                    this,
+                    "Login Google tidak berhasil. Silakan coba lagi.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
             return
         }
         try {
             SupabaseBackend.client.handleDeeplinks(intent)
         } catch (error: RuntimeException) {
             Log.e("RajawaliMotorAuth", "OAuth callback could not be processed.", error)
-            Toast.makeText(this, "Login Google gagal diverifikasi. Silakan coba lagi.", Toast.LENGTH_LONG).show()
+            if (BuildConfig.APP_KIND != "admin") Toast.makeText(this, "Login Google gagal diverifikasi. Silakan coba lagi.", Toast.LENGTH_LONG).show()
         }
     }
 }

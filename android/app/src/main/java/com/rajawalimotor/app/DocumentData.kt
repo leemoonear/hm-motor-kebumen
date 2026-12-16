@@ -279,7 +279,7 @@ internal fun StoredFileActions(
             Text(if (downloading) "Menyimpan..." else "Simpan", maxLines = 1)
         }
     }
-    if (error.isNotBlank()) {
+    if (error.isNotBlank() && BuildConfig.APP_KIND != "admin") {
         Text(error, modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.error)
     }
     previewUrl?.let { url ->

@@ -360,6 +360,8 @@ internal fun PushPermissionAndRegistrationEffect(signedIn: Boolean) {
 
     LaunchedEffect(signedIn) {
         if (!signedIn) return@LaunchedEffect
+        // Admin flavor: never show permission/warning prompts.
+        if (BuildConfig.APP_KIND == "admin") return@LaunchedEffect
         if (Build.VERSION.SDK_INT >= 33) {
             val granted = ContextCompat.checkSelfPermission(
                 context,

@@ -30,7 +30,7 @@ fun printInvoicePdf(
 ) {
     val printManager = context.getSystemService(PrintManager::class.java)
     if (printManager == null) {
-        Toast.makeText(context, "Layanan cetak tidak tersedia di perangkat ini.", Toast.LENGTH_LONG).show()
+        if (BuildConfig.APP_KIND != "admin") Toast.makeText(context, "Layanan cetak tidak tersedia di perangkat ini.", Toast.LENGTH_LONG).show()
         return
     }
     val itemRows = items.joinToString("") { item ->
@@ -125,7 +125,7 @@ fun printInvoicePdf(
                 printManager.print(invoice.invoiceNumber, adapter, attributes)
             } catch (error: Exception) {
                 Log.e("RajawaliMotor", "Could not start invoice print job.", error)
-                Toast.makeText(context, "Invoice gagal dibuka untuk dicetak.", Toast.LENGTH_LONG).show()
+                if (BuildConfig.APP_KIND != "admin") Toast.makeText(context, "Invoice gagal dibuka untuk dicetak.", Toast.LENGTH_LONG).show()
                 view.destroy()
             }
         }
@@ -203,7 +203,7 @@ fun printFinancialReportPdf(
     }
     val printManager = context.getSystemService(PrintManager::class.java)
     if (printManager == null) {
-        Toast.makeText(context, "Layanan cetak tidak tersedia di perangkat ini.", Toast.LENGTH_LONG).show()
+        if (BuildConfig.APP_KIND != "admin") Toast.makeText(context, "Layanan cetak tidak tersedia di perangkat ini.", Toast.LENGTH_LONG).show()
         return
     }
     val html = """
@@ -262,7 +262,7 @@ fun printFinancialReportPdf(
                 printManager.print("Laporan Keuangan", adapter, attributes)
             } catch (error: Exception) {
                 Log.e("RajawaliMotorFinance", "Could not start financial report print job.", error)
-                Toast.makeText(context, "Laporan keuangan gagal dibuka untuk dicetak.", Toast.LENGTH_LONG).show()
+                if (BuildConfig.APP_KIND != "admin") Toast.makeText(context, "Laporan keuangan gagal dibuka untuk dicetak.", Toast.LENGTH_LONG).show()
                 view.destroy()
             }
         }

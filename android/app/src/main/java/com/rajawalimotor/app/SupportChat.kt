@@ -427,7 +427,7 @@ internal fun AdminSupportInbox(
                     Text("Kotak masuk bantuan", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            if (error.isNotBlank()) Text(error, color = DeepRed, fontSize = 12.sp)
+            if (error.isNotBlank() && BuildConfig.APP_KIND != "admin") Text(error, color = DeepRed, fontSize = 12.sp)
             if (loading && conversations.isEmpty()) {
                 Column(
                     Modifier.weight(1f).fillMaxWidth(),
@@ -558,7 +558,7 @@ internal fun AdminSupportInbox(
                     onDismiss = { pendingDelete = null }
                 )
             }
-            if (error.isNotBlank()) Text(error, color = DeepRed, fontSize = 12.sp)
+            if (error.isNotBlank() && BuildConfig.APP_KIND != "admin") Text(error, color = DeepRed, fontSize = 12.sp)
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
