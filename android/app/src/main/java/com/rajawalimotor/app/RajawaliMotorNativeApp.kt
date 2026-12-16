@@ -124,6 +124,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -170,6 +171,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import com.rajawalimotor.app.designsystem.BlueAccent
 import com.rajawalimotor.app.designsystem.BlueSecondary
+import com.rajawalimotor.app.designsystem.BrandHighlight
 import com.rajawalimotor.app.designsystem.BrandRed
 import com.rajawalimotor.app.designsystem.DangerTint
 import com.rajawalimotor.app.designsystem.DeepRed
@@ -1790,6 +1792,15 @@ private fun ServiceDetailScreen(
     // (rotationY -14deg -> 0, alpha 0 -> 1) and swings back out on close.
     // Reduced motion (RajawaliMotionEnabled == false) skips both.
     val motionEnabled = RajawaliMotionEnabled
+    // Same animated workshop backdrop phase as the home hero billboard, so
+    // the header card below shares the hero's background (static frame when
+    // motion is disabled, mirroring HeroAdBanner).
+    val backdropPhase = rememberInfiniteTransition(label = "service-detail-backdrop").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(4000, easing = LinearEasing), RepeatMode.Restart),
+        label = "service-detail-backdrop-phase"
+    )
     val density = LocalDensity.current.density
     val openRotation = remember(service.id) { Animatable(if (motionEnabled) -14f else 0f) }
     val openAlpha = remember(service.id) { Animatable(if (motionEnabled) 0f else 1f) }
@@ -1861,11 +1872,17 @@ private fun ServiceDetailScreen(
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Panel),
+                // Transparent container: the workshop backdrop drawn behind the
+                // content below is the same background as the hero billboard.
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    Modifier.padding(12.dp),
+                    Modifier
+                        .drawBehind {
+                            drawWorkshopBackdrop(if (motionEnabled) backdropPhase.value else .25f)
+                        }
+                        .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // Same looping illustration as the home card, larger here.
@@ -1880,8 +1897,10 @@ private fun ServiceDetailScreen(
                             modifier = Modifier.fillMaxSize()
                         )
                     }
-                    Text(service.note, color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
-                    Text(service.longDescription, color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
+                    // Light-on-dark text: the backdrop behind this card is the
+                    // hero's dark workshop scene in both themes.
+                    Text(service.note, color = BrandHighlight, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
+                    Text(service.longDescription, color = Color(0xFFD5DAE4), fontSize = 13.sp, lineHeight = 19.sp)
                 }
             }
         }
