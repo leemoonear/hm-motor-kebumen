@@ -164,7 +164,7 @@ const bookingDateChoices = Array.from({ length: 14 }, (_, offset) => {
 const currentYear = new Date().getFullYear()
 
 type PublicOverlay = 'booking' | 'status' | 'account' | 'service'
-type LandingPage = 'beranda' | 'layanan' | 'tentang' | 'faq' | 'kontak'
+type LandingPage = 'beranda' | 'layanan' | 'tentang' | 'pembayaran' | 'galeri' | 'faq' | 'kontak'
 
 function getPublicOverlayFromHistory(): PublicOverlay | null {
   const overlay: unknown = window.history.state?.rajawaliOverlay
@@ -203,7 +203,7 @@ function App() {
   const headerRaf = useRef<number | null>(null)
   const [landingPage, setLandingPage] = useState<LandingPage>(() => {
     const hash = window.location.hash.replace('#', '')
-    return hash === 'layanan' || hash === 'tentang' || hash === 'faq' || hash === 'kontak' ? hash : 'beranda'
+    return hash === 'layanan' || hash === 'tentang' || hash === 'pembayaran' || hash === 'galeri' || hash === 'faq' || hash === 'kontak' ? hash : 'beranda'
   })
   const initialOverlay = getPublicOverlayFromHistory()
   const storedOverlay = getStoredLandingOverlay()
@@ -257,19 +257,28 @@ function App() {
   // Hide the fixed floating header on scroll down (beyond 160px), show on
   // scroll up or near the top. Never hide while the mobile menu is open.
   useEffect(() => {
+    let pendingDelta = 0
     const onScroll = () => {
       if (headerRaf.current !== null) return
       headerRaf.current = window.requestAnimationFrame(() => {
         headerRaf.current = null
         const y = window.scrollY
-        const delta = y - headerLastScrollY.current
+        // Accumulate per-frame movement: a slow drag moves only a few px per
+        // frame, so a per-frame threshold would never trigger hide/show.
+        pendingDelta += y - headerLastScrollY.current
         headerLastScrollY.current = y
         if (menuOpen || y < 140) {
+          pendingDelta = 0
           setHeaderHidden(false)
           return
         }
-        if (y > 160 && delta > 6) setHeaderHidden(true)
-        else if (delta < -6) setHeaderHidden(false)
+        if (pendingDelta > 24) {
+          pendingDelta = 0
+          setHeaderHidden(true)
+        } else if (pendingDelta < -24) {
+          pendingDelta = 0
+          setHeaderHidden(false)
+        }
       })
     }
     window.addEventListener('scroll', onScroll, { passive: true })
@@ -1003,6 +1012,8 @@ function App() {
           <button className={landingPage === 'beranda' ? 'active' : undefined} aria-current={landingPage === 'beranda' ? 'page' : undefined} onClick={() => goPage('beranda')}>Beranda</button>
           <button className={landingPage === 'layanan' ? 'active' : undefined} aria-current={landingPage === 'layanan' ? 'page' : undefined} onClick={() => goPage('layanan')}>Layanan</button>
           <button className={landingPage === 'tentang' ? 'active' : undefined} aria-current={landingPage === 'tentang' ? 'page' : undefined} onClick={() => goPage('tentang')}>Tentang</button>
+          <button className={landingPage === 'pembayaran' ? 'active' : undefined} aria-current={landingPage === 'pembayaran' ? 'page' : undefined} onClick={() => goPage('pembayaran')}>Pembayaran</button>
+          <button className={landingPage === 'galeri' ? 'active' : undefined} aria-current={landingPage === 'galeri' ? 'page' : undefined} onClick={() => goPage('galeri')}>Galeri</button>
           <button className={landingPage === 'faq' ? 'active' : undefined} aria-current={landingPage === 'faq' ? 'page' : undefined} onClick={() => goPage('faq')}>FAQ</button>
           <button onClick={() => {
             window.history.pushState({ ...window.history.state, rajawaliOverlay: 'status' }, '')
@@ -1167,7 +1178,7 @@ function App() {
           </div>
         </section>
 
-        <section className="section payment-section" id="pembayaran" data-page="tentang">
+        <section className="section payment-section" id="pembayaran" data-page="pembayaran">
           <div className="section-heading">
             <div><div className="section-label">Pembayaran langsung</div><h2>Bayar melalui <em>rekening atau QRIS.</em></h2></div>
             <p className="section-intro">Admin NEW RAJAWALI MOTOR mengatur informasi pembayaran. Invoice resmi tersedia setelah pembayaran lunas.</p>
@@ -1229,7 +1240,7 @@ function App() {
           </div>
         </section>
 
-        <section className="section process-section" data-page="layanan">
+        <section className="section process-section" data-page="tentang">
           <div className="section-heading">
             <div><div className="section-label">Alur servis yang jelas</div><h2>Dari datang sampai <em>siap jalan.</em></h2></div>
             <p className="section-intro">Anda selalu tahu apa yang kami kerjakan dan mengapa.</p>
@@ -1248,7 +1259,7 @@ function App() {
           </div>
         </section>
 
-        <section className="section gallery-section" data-page="tentang">
+        <section className="section gallery-section" data-page="galeri">
           <div className="section-heading">
             <div><div className="section-label">Detail yang kami perhatikan</div><h2>Kerja rapi. <em>Hasil terasa.</em></h2></div>
             <span className="gallery-note"><ShieldCheck size={17} /> Pemeriksaan teliti, sebelum dan sesudah</span>

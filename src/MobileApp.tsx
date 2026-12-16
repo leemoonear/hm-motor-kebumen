@@ -452,15 +452,24 @@ function MobileApp() {
   // up or near the top. Listens to the window scroll (narrow layout, where
   // the page scrolls) and to the .mobile-screen scroll (wide rail layout,
   // where that element scrolls internally) via the onScroll prop below.
+  const topbarPendingDelta = useRef(0)
   const handleTopbarScroll = useCallback((pos: number) => {
     if (topbarRaf.current !== null) return
     topbarRaf.current = window.requestAnimationFrame(() => {
       topbarRaf.current = null
-      const delta = pos - topbarLastPos.current
+      // Accumulate per-frame movement so slow drags also hide/show the topbar.
+      topbarPendingDelta.current += pos - topbarLastPos.current
       topbarLastPos.current = pos
-      if (pos < 120) setTopbarHidden(false)
-      else if (delta > 5) setTopbarHidden(true)
-      else if (delta < -5) setTopbarHidden(false)
+      if (pos < 120) {
+        topbarPendingDelta.current = 0
+        setTopbarHidden(false)
+      } else if (topbarPendingDelta.current > 24) {
+        topbarPendingDelta.current = 0
+        setTopbarHidden(true)
+      } else if (topbarPendingDelta.current < -24) {
+        topbarPendingDelta.current = 0
+        setTopbarHidden(false)
+      }
     })
   }, [])
 
