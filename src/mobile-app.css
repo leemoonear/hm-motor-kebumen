@@ -1635,3 +1635,13 @@ img, svg, video { max-width: 100%; }
   background: transparent; color: inherit; font: 700 13px 'Manrope', sans-serif; cursor: pointer;
 }
 .mobile-home-tabs button.active { background: var(--mobile-accent); border-color: var(--mobile-accent); color: #fff; }
+
+/* Home screens: consistent top clearance below the topbar. */
+.mobile-screen { padding-top: 16px; }
+.mobile-greeting { margin-bottom: 14px; }
+/* Desktop app frame: content scrolls inside the frame instead of being
+   clipped by the fixed-height shell; the tab bar stays pinned. */
+@media (min-width: 700px) {
+  .mobile-app-content { height: min(900px, calc(100vh - 52px)); overflow-y: auto; overflow-x: hidden; }
+  .mobile-screen { min-height: 0; }
+}
