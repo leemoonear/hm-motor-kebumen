@@ -164,7 +164,6 @@ const bookingDateChoices = Array.from({ length: 14 }, (_, offset) => {
 const currentYear = new Date().getFullYear()
 
 type PublicOverlay = 'booking' | 'status' | 'account' | 'service'
-type LandingPage = 'beranda' | 'layanan' | 'tentang' | 'pembayaran' | 'galeri' | 'faq' | 'kontak'
 
 function getPublicOverlayFromHistory(): PublicOverlay | null {
   const overlay: unknown = window.history.state?.rajawaliOverlay
@@ -201,10 +200,6 @@ function App() {
   const [headerHidden, setHeaderHidden] = useState(false)
   const headerLastScrollY = useRef(0)
   const headerRaf = useRef<number | null>(null)
-  const [landingPage, setLandingPage] = useState<LandingPage>(() => {
-    const hash = window.location.hash.replace('#', '')
-    return hash === 'layanan' || hash === 'tentang' || hash === 'pembayaran' || hash === 'galeri' || hash === 'faq' || hash === 'kontak' ? hash : 'beranda'
-  })
   const initialOverlay = getPublicOverlayFromHistory()
   const storedOverlay = getStoredLandingOverlay()
   const effectiveInitialOverlay = initialOverlay ?? storedOverlay.overlay
@@ -990,36 +985,33 @@ function App() {
     window.open(url, '_blank', 'noopener,noreferrer')
   }
 
-  // Landing is paged (no long scroll): each nav item shows one page of
-  // sections and scrolls back to the top.
-  const goPage = (page: LandingPage) => {
-    setLandingPage(page)
+  const scrollTo = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
     setMenuOpen(false)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   return (
     <MotionConfig reducedMotion="user">
     <div className={`app ${darkMode ? 'theme-dark' : 'theme-light'}`}>
       <header className={headerHidden && !menuOpen ? 'header header-hidden' : 'header'}>
-        <a className="brand" href="#" aria-label="NEW RAJAWALI MOTOR beranda" onClick={(event) => { event.preventDefault(); goPage('beranda') }}>
+        <a className="brand" href="#" aria-label="NEW RAJAWALI MOTOR beranda">
           <span className="brand-lockup brand-lockup-light">
             <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo-animated.svg" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark-animated.svg" alt="" /></span>
             <small className="brand-tagline">AUTOMOTIVE CARE</small>
           </span>
         </a>
         <nav className={menuOpen ? 'nav nav-open' : 'nav'} aria-label="Navigasi utama">
-          <button className={landingPage === 'beranda' ? 'active' : undefined} aria-current={landingPage === 'beranda' ? 'page' : undefined} onClick={() => goPage('beranda')}>Beranda</button>
-          <button className={landingPage === 'layanan' ? 'active' : undefined} aria-current={landingPage === 'layanan' ? 'page' : undefined} onClick={() => goPage('layanan')}>Layanan</button>
-          <button className={landingPage === 'tentang' ? 'active' : undefined} aria-current={landingPage === 'tentang' ? 'page' : undefined} onClick={() => goPage('tentang')}>Tentang</button>
-          <button className={landingPage === 'pembayaran' ? 'active' : undefined} aria-current={landingPage === 'pembayaran' ? 'page' : undefined} onClick={() => goPage('pembayaran')}>Pembayaran</button>
-          <button className={landingPage === 'galeri' ? 'active' : undefined} aria-current={landingPage === 'galeri' ? 'page' : undefined} onClick={() => goPage('galeri')}>Galeri</button>
-          <button className={landingPage === 'faq' ? 'active' : undefined} aria-current={landingPage === 'faq' ? 'page' : undefined} onClick={() => goPage('faq')}>FAQ</button>
+          <button onClick={() => scrollTo('beranda')}>Beranda</button>
+          <button onClick={() => scrollTo('layanan')}>Layanan</button>
+          <button onClick={() => scrollTo('tentang')}>Tentang</button>
+          <button onClick={() => scrollTo('pembayaran')}>Pembayaran</button>
+          <button onClick={() => scrollTo('galeri')}>Galeri</button>
+          <button onClick={() => scrollTo('faq')}>FAQ</button>
           <button onClick={() => {
             window.history.pushState({ ...window.history.state, rajawaliOverlay: 'status' }, '')
             setStatusOpen(true)
           }}>Cek Booking</button>
-          <button className={landingPage === 'kontak' ? 'active' : undefined} aria-current={landingPage === 'kontak' ? 'page' : undefined} onClick={() => goPage('kontak')}>Kontak</button>
+          <button onClick={() => scrollTo('kontak')}>Kontak</button>
         </nav>
         <button className="theme-toggle" onClick={() => setDarkMode(!darkMode)} aria-label={`Aktifkan tema ${darkMode ? 'terang' : 'gelap'}`}>
           <Sun size={18} />
@@ -1048,7 +1040,7 @@ function App() {
         </button>
       </header>
 
-      <main data-landing-page={landingPage}>
+      <main>
         <section className="hero" id="beranda" data-page="beranda">
           <div className="hero-image" />
           <div className="hero-overlay" />
@@ -1259,7 +1251,7 @@ function App() {
           </div>
         </section>
 
-        <section className="section gallery-section" data-page="galeri">
+        <section className="section gallery-section" id="galeri" data-page="galeri">
           <div className="section-heading">
             <div><div className="section-label">Detail yang kami perhatikan</div><h2>Kerja rapi. <em>Hasil terasa.</em></h2></div>
             <span className="gallery-note"><ShieldCheck size={17} /> Pemeriksaan teliti, sebelum dan sesudah</span>
@@ -1280,7 +1272,7 @@ function App() {
           </div>
         </section>
 
-        <section className="section faq-section" data-page="faq">
+        <section className="section faq-section" id="faq" data-page="faq">
           <div className="faq-intro"><div className="section-label">Ada pertanyaan?</div><h2>Jawaban sebelum <em>Anda berangkat.</em></h2><p>Belum menemukan yang dicari? Tim kami siap membantu melalui WhatsApp.</p><a className="text-button" href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer">Tanya tim kami <ArrowRight size={16} /></a></div>
           <div className="faq-list">
             {faqs.map((item, index) => (
