@@ -154,7 +154,7 @@ internal fun CameraCaptureButton(
     unavailableMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { unavailableMessage = null },
-            title = { Text("Kamera tidak dapat digunakan") },
+            title = { TransparentDialogWindow(); Text("Kamera tidak dapat digunakan") },
             text = { Text(message) },
             confirmButton = {
                 if (onDenied != null) {

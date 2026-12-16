@@ -92,6 +92,7 @@ internal fun RajawaliMotorCalendarDialog(
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect {
             dialogWindow?.setBackgroundDrawableResource(android.R.color.transparent)
+            dialogWindow?.setDimAmount(DIALOG_DIM_AMOUNT)
             dialogWindow?.decorView?.setBackgroundColor(AndroidColor.TRANSPARENT)
         }
         Card(

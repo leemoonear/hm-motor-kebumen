@@ -9,7 +9,10 @@
         <item name="windowActionBar">false</item>
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
-        <item name="android:windowBackground">@color/window_background</item>
+        <!-- Transparent so Compose dialog windows (which inherit this theme)
+             never flash a black rectangle on their first frame.
+             MainActivity.onCreate sets the real activity background. -->
+        <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:colorBackground">@color/window_background</item>
         <item name="android:statusBarColor">@color/window_background</item>
         <item name="android:navigationBarColor">@color/window_background</item>

@@ -308,6 +308,7 @@ private fun StoredImagePreview(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        TransparentDialogWindow()
         Surface(
             modifier = Modifier.fillMaxWidth().fillMaxHeight(0.9f).padding(12.dp),
             shape = RoundedCornerShape(14.dp),

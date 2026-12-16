@@ -45,7 +45,7 @@ internal fun AccountDeletionConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Hapus akun?") },
+        title = { TransparentDialogWindow(); Text("Hapus akun?") },
         text = {
             Text(
                 "Akun Anda akan dihapus dan Anda akan keluar dari aplikasi. " +

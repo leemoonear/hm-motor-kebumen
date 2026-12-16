@@ -382,7 +382,7 @@ internal fun PushPermissionAndRegistrationEffect(signedIn: Boolean) {
         }
         AlertDialog(
             onDismissRequest = { dismissRationale() },
-            title = { Text("Aktifkan notifikasi") },
+            title = { TransparentDialogWindow(); Text("Aktifkan notifikasi") },
             text = {
                 Text(
                     "Izinkan notifikasi agar Anda mendapat kabar booking, " +

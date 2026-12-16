@@ -650,7 +650,7 @@ private fun ChatDeleteConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Hapus pesan ini?") },
+        title = { TransparentDialogWindow(); Text("Hapus pesan ini?") },
         text = { Text("Pesan akan dihapus dari percakapan. Anda dapat membatalkannya segera setelah penghapusan.") },
         confirmButton = {
             TextButton(onClick = onConfirm) { Text("Hapus") }

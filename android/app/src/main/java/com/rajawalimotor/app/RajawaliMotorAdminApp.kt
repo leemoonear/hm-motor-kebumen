@@ -3541,7 +3541,7 @@ private fun AdminProfileDialog(
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Profil & preferensi") },
+        title = { TransparentDialogWindow(); Text("Profil & preferensi") },
         text = {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
@@ -4193,7 +4193,7 @@ private fun AdminInvoiceCard(
     if (showCancelDialog) {
         AlertDialog(
             onDismissRequest = { showCancelDialog = false },
-            title = { Text("Batalkan invoice ${invoice.invoiceNumber}") },
+            title = { TransparentDialogWindow(); Text("Batalkan invoice ${invoice.invoiceNumber}") },
             text = {
                 RajawaliTextField(
                     value = cancelReason,
@@ -4634,7 +4634,7 @@ private fun AdminExpenseCard(
     if (showVoidDialog) {
         AlertDialog(
             onDismissRequest = { showVoidDialog = false },
-            title = { Text("Void pengeluaran") },
+            title = { TransparentDialogWindow(); Text("Void pengeluaran") },
             text = {
                 RajawaliTextField(
                     value = voidReason,
