@@ -2460,3 +2460,7 @@ main[data-landing-page="layanan"] .vehicle-banner { margin-top: 4px; }
 #layanan { padding-bottom: 8px; }
 footer { padding-top: 8px; padding-bottom: 8px; }
 main[data-landing-page="layanan"] .vehicle-banner { padding-top: 8px; padding-bottom: 8px; }
+
+/* Admin header clearance: a hard 36px gap plus a separating shadow below
+   the sticky header, so the first card on every page never touches it. */
+.admin-header { margin-bottom: 36px; box-shadow: 0 12px 28px rgba(0,0,0,.14); }
