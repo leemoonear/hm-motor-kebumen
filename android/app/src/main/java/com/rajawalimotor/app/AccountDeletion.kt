@@ -1,6 +1,6 @@
 package com.rajawalimotor.app
 
-import androidx.compose.material3.AlertDialog
+import com.rajawalimotor.app.designsystem.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
