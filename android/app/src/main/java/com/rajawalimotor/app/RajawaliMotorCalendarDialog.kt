@@ -58,6 +58,7 @@ import com.rajawalimotor.app.designsystem.DeepRed
 import com.rajawalimotor.app.designsystem.Ink
 import com.rajawalimotor.app.designsystem.Muted
 import com.rajawalimotor.app.designsystem.Panel
+import com.rajawalimotor.app.designsystem.RajawaliInvertedDialogTheme
 
 @Composable
 internal fun RajawaliMotorCalendarDialog(
@@ -96,6 +97,7 @@ internal fun RajawaliMotorCalendarDialog(
             dialogWindow?.setDimAmount(DIALOG_DIM_AMOUNT)
             dialogWindow?.decorView?.setBackgroundColor(AndroidColor.TRANSPARENT)
         }
+        RajawaliInvertedDialogTheme {
         Card(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).widthIn(max = 380.dp),
             shape = RoundedCornerShape(24.dp),
@@ -194,6 +196,7 @@ internal fun RajawaliMotorCalendarDialog(
                     }
                 }
             }
+        }
         }
     }
 }

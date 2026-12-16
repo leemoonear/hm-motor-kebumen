@@ -303,6 +303,46 @@ internal fun RajawaliMotorTheme(
     }
 }
 
+/**
+ * Dialogs invert the app theme (owner spec): in dark mode the dialog surface
+ * is light (white panel, dark text), in light mode it is dark (near-black
+ * panel, light text), so the dialog always contrasts the page behind it
+ * without needing any edge/border color. Palette locals are swapped too, so
+ * Ink/Muted/Panel getters inside a dialog follow the inverted surface and
+ * dialog content stays readable.
+ */
+@Composable
+internal fun RajawaliInvertedDialogTheme(content: @Composable () -> Unit) {
+    val isDark = LocalRajawaliMotorPalette.current === DarkRajawaliMotorPalette
+    val inverted = if (isDark) LightRajawaliMotorPalette else DarkRajawaliMotorPalette
+    val invertedScheme = MaterialTheme.colorScheme.copy(
+        primary = inverted.brandRed,
+        secondary = inverted.deepRed,
+        onSecondary = if (isDark) RajawaliPale else RajawaliAbyss,
+        background = inverted.page,
+        onBackground = inverted.ink,
+        surface = inverted.panel,
+        onSurface = inverted.ink,
+        surfaceVariant = inverted.panelSoft,
+        onSurfaceVariant = inverted.muted,
+        surfaceContainerHigh = inverted.panel,
+        primaryContainer = inverted.paleRed,
+        onPrimaryContainer = if (isDark) inverted.ink else RajawaliPale,
+        error = inverted.danger,
+        onError = if (isDark) Color.White else RajawaliAbyss,
+        outline = if (isDark) RajawaliEvergreen.copy(alpha = .45f) else RajawaliTextMuted,
+        outlineVariant = if (isDark) RajawaliEvergreen.copy(alpha = .18f) else Color(0xFF292929)
+    )
+    MaterialTheme(colorScheme = invertedScheme) {
+        CompositionLocalProvider(
+            LocalRajawaliMotorPalette provides inverted,
+            LocalStatusColors provides inverted
+        ) {
+            content()
+        }
+    }
+}
+
 private val RajawaliTypography = Typography().let { base ->
     base.copy(
         displayLarge = base.displayLarge.copy(fontFamily = Manrope, fontWeight = FontWeight.Bold),

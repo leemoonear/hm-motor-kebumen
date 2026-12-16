@@ -41,6 +41,7 @@ internal fun Card(
 }
 
 @Composable
+@Suppress("UNUSED_PARAMETER")
 internal fun AlertDialog(
     onDismissRequest: () -> Unit,
     confirmButton: @Composable () -> Unit,
@@ -49,21 +50,26 @@ internal fun AlertDialog(
     title: @Composable (() -> Unit)? = null,
     text: @Composable (() -> Unit)? = null,
     shape: Shape = RajawaliShapes.prominentCard,
+    // Retained for call-site compatibility; dialogs always use the inverted
+    // adaptive surface below (white in dark mode, near-black in light mode).
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     properties: DialogProperties = DialogProperties()
 ) {
-    // Dialog surfaces are purely adaptive in color (surfaceContainerHigh
-    // follows light/dark theme) with NO extra edge/border color drawn
-    // around the dialog card.
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismissRequest,
-        confirmButton = confirmButton,
-        modifier = modifier,
-        dismissButton = dismissButton,
-        title = title,
-        text = text,
-        shape = shape,
-        containerColor = containerColor,
-        properties = properties
-    )
+    // Dialogs invert the app theme (see RajawaliInvertedDialogTheme): the
+    // surface is purely adaptive-inverted with NO extra edge/border color
+    // drawn around the dialog card, and content colors follow the inverted
+    // palette so text stays readable on the inverted surface.
+    RajawaliInvertedDialogTheme {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = onDismissRequest,
+            confirmButton = confirmButton,
+            modifier = modifier,
+            dismissButton = dismissButton,
+            title = title,
+            text = text,
+            shape = shape,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            properties = properties
+        )
+    }
 }
