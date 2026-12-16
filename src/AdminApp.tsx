@@ -652,35 +652,8 @@ function AdminApp() {
   const [archiveNotice, setArchiveNotice] = useState('')
   const [activeAdminSection, setActiveAdminSection] = useState('overview')
 
-  useEffect(() => {
-    if (!session || !staffRole) return
-    const sectionIds = [
-      'admin-bookings',
-      'admin-finance',
-      'admin-inventory',
-      'admin-billing-proposals',
-      'admin-support-chat',
-      'admin-staff',
-    ]
-    const onScroll = () => {
-      if (filePickerActive.current) return
-      let current = 'overview'
-      let bestTop = -Infinity
-      for (const id of sectionIds) {
-        const element = document.getElementById(id)
-        if (!element) continue
-        const top = element.getBoundingClientRect().top
-        if (top <= 160 && top > bestTop) {
-          bestTop = top
-          current = id
-        }
-      }
-      setActiveAdminSection(current)
-    }
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [session, staffRole])
+  // NOTE: no scroll-spy - the sidebar is paged navigation; switching
+  // pages is driven only by sidebar clicks, never by scrolling.
 
   useEffect(() => {
     saveThemePreference('rajawalimotor-admin-theme', theme)
