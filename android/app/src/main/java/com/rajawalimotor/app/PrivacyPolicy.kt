@@ -4,6 +4,7 @@ package com.rajawalimotor.app
 // (https://rajawali-motor-app.pages.dev/privacy). Keep both in sync:
 // when the policy changes, regenerate this file from privacy.html.
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,11 +23,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 data class PrivacySection(val title: String, val items: List<String>)
+
+/** Terminal-style typeface for the whole policy screen. */
+private val TerminalFont = FontFamily.Monospace
 
 val PrivacyPolicySections: List<PrivacySection> = listOf(
     PrivacySection("1. Pengantar", listOf(
@@ -126,6 +131,10 @@ val PrivacyPolicySections: List<PrivacySection> = listOf(
 
 @Composable
 fun PrivacyPolicyScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    // System/gesture back must close this screen, not exit the app: this
+    // screen is an overlay in a single-activity app, so without a handler
+    // the back press finishes MainActivity.
+    BackHandler { onBack() }
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
@@ -136,7 +145,8 @@ fun PrivacyPolicyScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             }
             Text(
                 "Privacy Policy - NEW RAJAWALI MOTOR",
-                style = MaterialTheme.typography.titleMedium,
+                fontFamily = TerminalFont,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
@@ -153,15 +163,17 @@ fun PrivacyPolicyScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp)) {
                     Text(
                         section.title,
-                        fontSize = 15.sp,
+                        fontFamily = TerminalFont,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     section.items.forEach { item ->
                         Text(
                             item,
-                            fontSize = 13.5.sp,
-                            lineHeight = 20.sp,
+                            fontFamily = TerminalFont,
+                            fontSize = 11.5.sp,
+                            lineHeight = 17.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
