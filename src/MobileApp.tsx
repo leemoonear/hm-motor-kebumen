@@ -35,6 +35,7 @@ import {
   Paintbrush,
   Search,
   ShieldCheck,
+  Smartphone,
   Snowflake,
   Sparkles,
   Sun,
@@ -44,6 +45,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
+import { APP_RELEASE } from './lib/app-release'
 import { calculatePaidForInvoice } from './lib/payment'
 import { CUSTOMER_SERVICE_WHATSAPP, WORKSHOP_ADDRESS, WORKSHOP_MAPS_URL } from './lib/contact'
 import { FileUploadField } from './ui/Field'
@@ -1705,6 +1707,14 @@ function MobileApp() {
                       <button className="mobile-primary-button" onClick={() => changeScreen('booking')}>
                         {t('Booking servis')} <ArrowRight size={17} />
                       </button>
+                      <a
+                        className="mobile-secondary-button"
+                        href={APP_RELEASE.customerApkUrl}
+                        download
+                        style={{ marginTop: 10 }}
+                      >
+                        <Smartphone size={17} /> {t('Unduh Aplikasi Android')} · v{APP_RELEASE.versionName}
+                      </a>
                     </div>
                     <span className="hero-card-orbit" />
                   </motion.div>

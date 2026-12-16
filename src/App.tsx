@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import PaymentFileActions from './PaymentFileActions'
 import { supabase } from './lib/supabase'
+import { APP_RELEASE } from './lib/app-release'
 import { CUSTOMER_SERVICE_DISPLAY_NUMBER, CUSTOMER_SERVICE_WHATSAPP } from './lib/contact'
 import { bookingDisplayCode, createBookingId, withServerBookingCode } from './lib/booking'
 import { calculatePaidForInvoice } from './lib/payment'
@@ -28,6 +29,7 @@ import {
   Search,
   ShieldCheck,
   Snowflake,
+  Smartphone,
   Sun,
   Wrench,
   X,
@@ -1044,6 +1046,9 @@ function App() {
               <a className="secondary-button" href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer">
                 <MessageCircle size={18} /> Hubungi Kami
               </a>
+              <a className="secondary-button" href={APP_RELEASE.customerApkUrl} download>
+                <Smartphone size={18} /> Unduh Aplikasi Android
+              </a>
             </div>
           </motion.div>
           <div className="hero-proof">
@@ -1058,6 +1063,22 @@ function App() {
           <span><Zap size={18} /> Diagnosa akurat</span>
           <span><CircleGauge size={18} /> Peralatan profesional</span>
           <span><Clock3 size={18} /> Pelayanan tepat waktu</span>
+        </section>
+
+        <section className="section" id="aplikasi">
+          <div className="section-heading">
+            <div><div className="section-label">Aplikasi Android</div><h2>NEW RAJAWALI MOTOR di <em>genggaman Anda.</em></h2></div>
+          </div>
+          <p className="section-intro">
+            Unduh aplikasi customer untuk booking servis, melihat status, tagihan, dan invoice
+            langsung dari HP. Versi {APP_RELEASE.versionName} (build {APP_RELEASE.versionCode}) ·
+            diperbarui {APP_RELEASE.updatedAt}. Setelah file terunduh, izinkan pemasangan dari
+            browser bila diminta Android — pembaruan berikutnya bisa dipasang langsung di atas
+            versi sebelumnya tanpa menghapus data aplikasi.
+          </p>
+          <a className="primary-button" href={APP_RELEASE.customerApkUrl} download>
+            <Smartphone size={18} /> Unduh Aplikasi Customer (Android)
+          </a>
         </section>
 
         <section className="vehicle-banner">

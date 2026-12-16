@@ -11,6 +11,7 @@ import {
   paymentUploadContentType,
 } from './lib/payment-files'
 import { supabase } from './lib/supabase'
+import { APP_RELEASE } from './lib/app-release'
 import { buildFinancialXlsx, type FinancialCell } from './lib/financial-xlsx'
 import { CUSTOMER_SERVICE_DISPLAY_NUMBER } from './lib/contact'
 import { bookingDisplayCode } from './lib/booking'
@@ -2942,6 +2943,7 @@ function AdminApp() {
                 </button>
               </form>
               <a className="text-button" href="/">Kembali ke website pelanggan</a>
+              <a className="text-button" href={APP_RELEASE.adminApkUrl} download>Unduh Aplikasi Admin (Android) · v{APP_RELEASE.versionName}</a>
               <p className="payment-method-note"><a href="/privacy.html">Privacy Policy</a> · <a href="/privacy.html#penghapusan-akun">Penghapusan Akun</a></p>
             </div>
           </section>

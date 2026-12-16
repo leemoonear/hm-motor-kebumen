@@ -82,6 +82,15 @@ npx wrangler pages deploy dist --project-name rajawali-motor-app --branch master
 
 Catatan: project Cloudflare memakai branch produksi `master`; tanpa `--branch master` deployment masuk sebagai preview dan alias produksi tidak berubah.
 
+### Download APK Android di website
+
+Website & webapp menyimpan/**menyajikan** file APK Android rilis terbaru untuk diunduh customer:
+
+- Customer landing (`/`) & webapp (`/app`): tombol **Unduh Aplikasi Android** → `https://rajawali-motor-app.pages.dev/download/NEW-RAJAWALI-MOTOR-CUSTOMER-release.apk`
+- Web admin (login staf): tautan **Unduh Aplikasi Admin (Android)** → `https://rajawali-motor-app.pages.dev/download/NEW-RAJAWALI-MOTOR-ADMIN-release.apk`
+
+Versi & URL terpusat di `src/lib/app-release.ts`. **Cara developer memperbarui APK yang diunduh customer:** (1) bump `versionCode`/`versionName` di `android/app/build.gradle`, (2) sesuaikan konstanta di `src/lib/app-release.ts`, (3) build `./gradlew :app:assembleCustomerRelease :app:assembleAdminRelease`, (4) jalankan `scripts/deploy-with-apk.sh` (menyalin kedua APK signed ke `dist/download/` lalu deploy ke Cloudflare Pages produksi). Customer memasang file baru di atas versi lama (sertifikat penandatangan sama `CN=NEW RAJAWALI MOTOR`, data aplikasi tetap); belum ada pemeriksa-update otomatis di dalam aplikasi.
+
 Bangun aplikasi dengan `VITE_SUPABASE_URL` serta `VITE_SUPABASE_PUBLISHABLE_KEY` tersedia di environment build. Cloudflare Pages menyajikan `/app` dan `/admin` sebagai clean URLs untuk file HTML terkait. Domain produksi sudah ditambahkan sebagai Site URL dan allowed redirect URL di Supabase Authentication → URL Configuration. Google OAuth tetap menggunakan callback Supabase.
 
 ### Build APK Android native

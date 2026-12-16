@@ -655,6 +655,8 @@ const translations: Record<string, string> = {
   'Menyimpan profil...': 'Saving profile...',
   'Tidak ada booking': 'No bookings',
   'Lihat detail layanan': 'View service details',
+  'Unduh Aplikasi Android': 'Download the Android App',
+  'Unduh Aplikasi Admin (Android)': 'Download the Admin App (Android)',
   'DETAIL LAYANAN': 'SERVICE DETAILS',
   'Masalah yang ditangani': 'Problems addressed',
   'Gejala umum': 'Common symptoms',
