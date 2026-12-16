@@ -4,21 +4,31 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import io.github.jan.supabase.auth.handleDeeplinks
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalLayoutApi::class)
@@ -114,15 +124,45 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
+            // Animated loading screen, only on a fresh launch (never replayed
+            // after recreation, e.g. returning from the system file picker).
+            // The app itself composes underneath immediately, so auth/session
+            // work is not delayed; the overlay fades out after a short brand
+            // moment. Its black background matches the system splash, which
+            // hands over to it seamlessly.
+            var showLoading by remember { mutableStateOf(savedInstanceState == null) }
+            // System-wide animator scale: 0 means animations are turned off.
+            val systemMotionEnabled = remember {
+                runCatching {
+                    Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+                }.getOrDefault(true)
+            }
+            LaunchedEffect(Unit) {
+                if (showLoading) {
+                    delay(if (systemMotionEnabled) 1600 else 500)
+                    showLoading = false
+                }
+            }
             CompositionLocalProvider(
                 LocalUploadSelections provides uploadSelections,
                 LocalUploadLauncher provides uploadLauncherHolder
             ) {
-                Box(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
-                    if (BuildConfig.APP_KIND == "admin") {
-                        RajawaliMotorAdminApp()
-                    } else {
-                        RajawaliMotorNativeApp(this@MainActivity)
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+                        if (BuildConfig.APP_KIND == "admin") {
+                            RajawaliMotorAdminApp()
+                        } else {
+                            RajawaliMotorNativeApp(this@MainActivity)
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = showLoading,
+                        exit = fadeOut(tween(350))
+                    ) {
+                        RajawaliAnimatedLoadingScreen(
+                            motionEnabled = systemMotionEnabled,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                 }
             }
