@@ -651,6 +651,30 @@ function AdminApp() {
   const [archiveBusy, setArchiveBusy] = useState(false)
   const [archiveNotice, setArchiveNotice] = useState('')
   const [activeAdminSection, setActiveAdminSection] = useState('overview')
+  // Floating admin header: hides on scroll down, returns on scroll up
+  // (accumulated delta, so slow drags trigger it too). Main is the scroller.
+  const [adminHeaderHidden, setAdminHeaderHidden] = useState(false)
+  const adminHeaderLastTopRef = useRef(0)
+  const adminHeaderPendingRef = useRef(0)
+  const adminHeaderRafRef = useRef<number | null>(null)
+  const handleAdminMainScroll = (pos: number) => {
+    if (adminHeaderRafRef.current !== null) return
+    adminHeaderRafRef.current = window.requestAnimationFrame(() => {
+      adminHeaderRafRef.current = null
+      adminHeaderPendingRef.current += pos - adminHeaderLastTopRef.current
+      adminHeaderLastTopRef.current = pos
+      if (pos < 100) {
+        adminHeaderPendingRef.current = 0
+        setAdminHeaderHidden(false)
+      } else if (adminHeaderPendingRef.current > 24) {
+        adminHeaderPendingRef.current = 0
+        setAdminHeaderHidden(true)
+      } else if (adminHeaderPendingRef.current < -24) {
+        adminHeaderPendingRef.current = 0
+        setAdminHeaderHidden(false)
+      }
+    })
+  }
 
   // NOTE: no scroll-spy - the sidebar is paged navigation; switching
   // pages is driven only by sidebar clicks, never by scrolling.
@@ -2866,25 +2890,25 @@ function AdminApp() {
             <small className="brand-tagline">OPERASIONAL BENGKEL</small>
           </a>
           <nav className="admin-nav" aria-label={language === 'en' ? 'Admin navigation' : 'Navigasi admin'}>
-            <button className={activeAdminSection === 'overview' ? 'active' : ''} aria-current={activeAdminSection === 'overview' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('overview'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><LayoutDashboard size={18} /> {t('Ringkasan')}</button>
-            <button className={activeAdminSection === 'admin-bookings' ? 'active' : ''} aria-current={activeAdminSection === 'admin-bookings' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-bookings'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><CalendarDays size={18} /> {t('Booking')}</button>
+            <button className={activeAdminSection === 'overview' ? 'active' : ''} aria-current={activeAdminSection === 'overview' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('overview'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}><LayoutDashboard size={18} /> {t('Ringkasan')}</button>
+            <button className={activeAdminSection === 'admin-bookings' ? 'active' : ''} aria-current={activeAdminSection === 'admin-bookings' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-bookings'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}><CalendarDays size={18} /> {t('Booking')}</button>
             {isFinanceStaffRole(staffRole) && (
               <>
-                <button className={activeAdminSection === 'admin-billing-proposals' ? 'active' : ''} aria-current={activeAdminSection === 'admin-billing-proposals' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-billing-proposals'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><WalletCards size={18} /> {t('Penawaran')}</button>
-                <button className={activeAdminSection === 'admin-finance' ? 'active' : ''} aria-current={activeAdminSection === 'admin-finance' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-finance'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><Wallet size={18} /> {t('Keuangan')}</button>
+                <button className={activeAdminSection === 'admin-billing-proposals' ? 'active' : ''} aria-current={activeAdminSection === 'admin-billing-proposals' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-billing-proposals'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}><WalletCards size={18} /> {t('Penawaran')}</button>
+                <button className={activeAdminSection === 'admin-finance' ? 'active' : ''} aria-current={activeAdminSection === 'admin-finance' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-finance'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}><Wallet size={18} /> {t('Keuangan')}</button>
               </>
             )}
-            <button className={activeAdminSection === 'admin-support-chat' ? 'active' : ''} aria-current={activeAdminSection === 'admin-support-chat' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-support-chat'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><MessageCircle size={18} /> {t('Chat pelanggan')}</button>
-            <button className={activeAdminSection === 'admin-invoices' ? 'active' : ''} aria-current={activeAdminSection === 'admin-invoices' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-invoices'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><ReceiptText size={18} /> {t('Invoice')}</button>
-            <button className={activeAdminSection === 'admin-payments' ? 'active' : ''} aria-current={activeAdminSection === 'admin-payments' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-payments'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><CreditCard size={18} /> {t('Pembayaran')}</button>
-            <button className={activeAdminSection === 'admin-expenses' ? 'active' : ''} aria-current={activeAdminSection === 'admin-expenses' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-expenses'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><ClipboardList size={18} /> {t('Pengeluaran')}</button>
-            <button className={activeAdminSection === 'admin-inventory' ? 'active' : ''} aria-current={activeAdminSection === 'admin-inventory' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-inventory'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><Boxes size={18} /> {t('Stok')}</button>
-            <button className={activeAdminSection === 'admin-customer-payments' ? 'active' : ''} aria-current={activeAdminSection === 'admin-customer-payments' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-customer-payments'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><Settings size={18} /> {t('Pembayaran Customer')}</button>
+            <button className={activeAdminSection === 'admin-support-chat' ? 'active' : ''} aria-current={activeAdminSection === 'admin-support-chat' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-support-chat'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}><MessageCircle size={18} /> {t('Chat pelanggan')}</button>
+            <button className={activeAdminSection === 'admin-invoices' ? 'active' : ''} aria-current={activeAdminSection === 'admin-invoices' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-invoices'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}><ReceiptText size={18} /> {t('Invoice')}</button>
+            <button className={activeAdminSection === 'admin-payments' ? 'active' : ''} aria-current={activeAdminSection === 'admin-payments' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-payments'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}><CreditCard size={18} /> {t('Pembayaran')}</button>
+            <button className={activeAdminSection === 'admin-expenses' ? 'active' : ''} aria-current={activeAdminSection === 'admin-expenses' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-expenses'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}><ClipboardList size={18} /> {t('Pengeluaran')}</button>
+            <button className={activeAdminSection === 'admin-inventory' ? 'active' : ''} aria-current={activeAdminSection === 'admin-inventory' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-inventory'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}><Boxes size={18} /> {t('Stok')}</button>
+            <button className={activeAdminSection === 'admin-customer-payments' ? 'active' : ''} aria-current={activeAdminSection === 'admin-customer-payments' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-customer-payments'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}><Settings size={18} /> {t('Pembayaran Customer')}</button>
             {staffRole === 'super_admin' && (
-              <button className={activeAdminSection === 'admin-staff' ? 'active' : ''} aria-current={activeAdminSection === 'admin-staff' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-staff'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><Users size={18} /> {t('Staf')}</button>
+              <button className={activeAdminSection === 'admin-staff' ? 'active' : ''} aria-current={activeAdminSection === 'admin-staff' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-staff'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}><Users size={18} /> {t('Staf')}</button>
             )}
             {(staffRole === 'super_admin' || staffRole === 'owner') && (
-              <button className={activeAdminSection === 'admin-data-management' ? 'active' : ''} aria-current={activeAdminSection === 'admin-data-management' ? 'page' : undefined} onClick={() => { setAdminError(''); setActiveAdminSection('admin-data-management'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
+              <button className={activeAdminSection === 'admin-data-management' ? 'active' : ''} aria-current={activeAdminSection === 'admin-data-management' ? 'page' : undefined} onClick={() => { setAdminError(''); setActiveAdminSection('admin-data-management'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}>
                 <Trash2 size={18} /> Data Management
               </button>
             )}
@@ -2893,7 +2917,7 @@ function AdminApp() {
         </aside>
       )}
 
-      <main className="admin-main" data-admin-page={activeAdminSection}>
+      <main className="admin-main" data-admin-page={activeAdminSection} onScroll={(event) => handleAdminMainScroll(event.currentTarget.scrollTop)}>
         {isLoading ? (
           <div className="admin-loading" role="status">Memuat dashboard...</div>
         ) : !session ? (
@@ -2939,7 +2963,7 @@ function AdminApp() {
           </section>
         ) : (
           <>
-            <header className="admin-header">
+            <header className={adminHeaderHidden ? 'admin-header admin-header-hidden' : 'admin-header'}>
               <div><span>{t('Dashboard')} · {staffRole.replace('_', ' ')}</span><h1>{t('Booking bengkel')}</h1></div>
               {staffRole === 'super_admin' && (
                 <button

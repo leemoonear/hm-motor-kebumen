@@ -2398,3 +2398,11 @@ main[data-landing-page="layanan"] .vehicle-copy h2 { font-size: 24px; }
 .app .service-card p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 main[data-landing-page="layanan"] .vehicle-banner { margin-top: 4px; }
 #layanan { padding-bottom: 18px; }
+
+/* Mobile scroll unlock: overflow-x clip (not hidden) does not turn
+   html/body/.app into scroll containers that block touch scrolling. */
+html, body { overflow-x: hidden; overflow-x: clip; }
+.app { overflow-y: visible; overflow-x: hidden; overflow-x: clip; }
+/* Admin floating header hide/show on main scroll. */
+.admin-header { transition: transform .35s cubic-bezier(.4,0,.2,1); }
+.admin-header.admin-header-hidden { transform: translateY(calc(-100% - 8px)); }
