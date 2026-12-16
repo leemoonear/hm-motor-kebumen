@@ -1981,6 +1981,7 @@ private fun HomeScreen(
         }
         item {
             HeroAdBanner(
+                ads = serviceOptions.map { ProductAd(it.title, it.note, it.id) },
                 onBook = onBook,
                 onOpenAd = onOpenService
             )

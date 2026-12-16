@@ -39,7 +39,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,13 +85,14 @@ private val LogoBlue = Color(0xFF0050A8)
 private const val CAR_SLIDE_MS = 5000L
 private const val AD_SLIDE_MS = 3500L
 
-/** Home billboard: the car plays first, then one slide per advertised product, on a loop. */
+/** Home billboard: the car plays first, then one slide per advertised service, on a loop. */
 @Composable
 internal fun HeroAdBanner(
+    ads: List<ProductAd>,
     onBook: () -> Unit,
     onOpenAd: (String) -> Unit
 ) {
-    val slideCount = productAds.size + 1
+    val slideCount = ads.size + 1
     var slide by rememberSaveable { mutableIntStateOf(0) }
     // Reduced motion or a paused activity stops the rotation; the dots still work.
     val autoPlay = RajawaliMotionEnabled && rememberResumed()
@@ -131,7 +131,7 @@ internal fun HeroAdBanner(
                 label = "hero-ad-slide",
                 modifier = Modifier.fillMaxWidth().height(112.dp)
             ) { target ->
-                val ad = productAds.getOrNull(target - 1)
+                val ad = ads.getOrNull(target - 1)
                 if (ad == null) {
                     CarSlide(Modifier.fillMaxSize())
                 } else {
@@ -220,7 +220,7 @@ private fun AdSlide(ad: ProductAd, onClick: () -> Unit) {
                     .background(LogoBlue)
                     .padding(horizontal = 8.dp, vertical = 2.dp)
             ) {
-                Text("PRODUK BENGKEL", color = Color.White, fontFamily = PoppinsBody, fontSize = 8.sp, lineHeight = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = .8.sp)
+                Text("LAYANAN POPULER", color = Color.White, fontFamily = PoppinsBody, fontSize = 8.sp, lineHeight = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = .8.sp)
             }
             Spacer(Modifier.height(3.dp))
             Text(
@@ -286,9 +286,12 @@ private fun CarSlide(modifier: Modifier = Modifier) {
         animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "hero-car-float"
     )
-    val highlight = Color(0xFFFF3B4B)
-    val red = LogoRed
-    val outline = Color(0xFFC9CCD1)
+    val shine by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Restart),
+        label = "hero-car-shine"
+    )
 
     Box(modifier) {
         Canvas(
@@ -305,66 +308,7 @@ private fun CarSlide(modifier: Modifier = Modifier) {
                 translate(left, top - 40f * unit)
                 scale(unit, unit, pivot = Offset.Zero)
             }) {
-                // Soft contact shadow on the workshop floor.
-                drawOval(Color.Black.copy(alpha = .55f), Offset(48f, 152f), Size(264f, 20f))
-                withTransform({ translate(0f, -lift) }) {
-                    val body = Path().apply {
-                        moveTo(34f, 128f)
-                        cubicTo(37f, 109f, 48f, 100f, 72f, 96f)
-                        lineTo(111f, 89f)
-                        lineTo(137f, 60f)
-                        cubicTo(145f, 51f, 156f, 47f, 170f, 47f)
-                        lineTo(207f, 47f)
-                        cubicTo(225f, 50f, 240f, 64f, 254f, 81f)
-                        lineTo(276f, 92f)
-                        cubicTo(295f, 97f, 305f, 109f, 308f, 127f)
-                        lineTo(304f, 139f)
-                        lineTo(38f, 139f)
-                        close()
-                    }
-                    drawPath(body, Brush.linearGradient(listOf(highlight, red), Offset(90f, 50f), Offset(245f, 150f)))
-                    drawPath(body, outline.copy(alpha = .6f), style = Stroke(width = 1.4f))
-                    // Blue racing stripe, the second logo colour.
-                    drawLine(LogoBlue, Offset(48f, 114f), Offset(300f, 114f), 7f)
-                    drawLine(Color.White, Offset(52f, 121f), Offset(296f, 121f), 1.6f)
-                    val rearWindow = Path().apply {
-                        moveTo(121f, 84f)
-                        lineTo(143f, 60f)
-                        cubicTo(149f, 55f, 156f, 53f, 166f, 53f)
-                        lineTo(174f, 53f)
-                        lineTo(174f, 84f)
-                        close()
-                    }
-                    val frontWindow = Path().apply {
-                        moveTo(181f, 53f)
-                        lineTo(205f, 53f)
-                        cubicTo(220f, 57f, 230f, 69f, 241f, 84f)
-                        lineTo(181f, 84f)
-                        close()
-                    }
-                    drawPath(rearWindow, Color(0xFF19232C))
-                    drawPath(frontWindow, Color(0xFF19232C))
-                    drawLine(Color.White.copy(alpha = .8f), Offset(178f, 88f), Offset(178f, 126f), 1.2f)
-                    drawRoundRect(Color.White, Offset(296f, 108f), Size(7f, 11f), CornerRadius(3f))
-                    drawRoundRect(Color.White, Offset(37f, 108f), Size(7f, 12f), CornerRadius(3f))
-                }
-                listOf(101f, 258f).forEach { wheelX ->
-                    val center = Offset(wheelX, 134f)
-                    drawCircle(Color(0xFF090B0F), 29f, center)
-                    drawCircle(Color(0xFF5B6068), 21f, center, style = Stroke(width = 2f))
-                    repeat(6) { spoke ->
-                        val angle = Math.toRadians(((if (motionEnabled) wheel else 0f) + spoke * 60f).toDouble())
-                        val x = cos(angle).toFloat()
-                        val y = sin(angle).toFloat()
-                        drawLine(
-                            Color(0xFFB8BDC3),
-                            Offset(center.x + x * 5f, center.y + y * 5f),
-                            Offset(center.x + x * 16f, center.y + y * 16f),
-                            strokeWidth = 2.4f
-                        )
-                    }
-                    drawCircle(Color.White, 4f, center)
-                }
+                drawHeroCar(wheel = if (motionEnabled) wheel else 0f, lift = lift, shine = if (motionEnabled) shine else .5f)
             }
         }
         Row(
