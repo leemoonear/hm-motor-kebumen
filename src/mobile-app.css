@@ -1670,3 +1670,6 @@ img, svg, video { max-width: 100%; }
 .mobile-app .mobile-about-card, .mobile-app .mobile-location-card, .mobile-app .mobile-payment-card { padding: 14px; }
 .mobile-app .mobile-about-card p, .mobile-app .mobile-location-card p, .mobile-app .mobile-payment-card p { font-size: 12.5px; line-height: 1.55; }
 .mobile-app .mobile-promo-row { padding: 12px 14px; }
+
+/* Clearance: content starts well below the floating topbar pill. */
+.mobile-app .mobile-screen { padding-top: calc(104px + env(safe-area-inset-top)); }

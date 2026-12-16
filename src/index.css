@@ -2406,3 +2406,57 @@ html, body { overflow-x: hidden; overflow-x: clip; }
 /* Admin floating header hide/show on main scroll. */
 .admin-header { transition: transform .35s cubic-bezier(.4,0,.2,1); }
 .admin-header.admin-header-hidden { transform: translateY(calc(-100% - 8px)); }
+
+/* Clearance: floating headers never touch the content below them. */
+.app .header { margin-bottom: 28px; }
+.admin-main { padding-top: 32px; }
+.admin-login { min-height: calc(100dvh - 32px); }
+
+/* Floating header clearance (correct mechanism): the landing pill header
+   is the LAST .app .header rule = position:fixed, so content must clear it
+   via flow space, not margins. Make it sticky again (occupies flow height,
+   never overlaps content) with a 16px gap below it; hiding via transform
+   still works on sticky elements. Admin header gets a real bottom gap. */
+.app .header { position: sticky; left: auto; right: auto; width: auto; margin: 12px 12px 16px; }
+.app main { padding-top: 0 !important; }
+.admin-main { padding-top: 0; }
+.admin-header { margin-bottom: 24px; }
+.app .hero { padding-top: 28px; padding-bottom: 20px; }
+#aplikasi { padding-top: 16px; padding-bottom: 16px; }
+main[data-landing-page="layanan"] .vehicle-banner { margin-top: 8px; padding: 16px 4%; }
+.app .service-card { min-height: 104px; }
+
+/* Compensation: slimmer floating pill (still 12px clear of content below)
+   and tighter hero/footer so pages fit again with the sticky header. */
+.app .header { margin: 8px 12px 12px; height: 54px; min-height: 54px; }
+.app .header .brand-mark img { height: 42px; }
+.app .header .brand-lockup { height: 46px; }
+.app .hero { padding-top: 20px; padding-bottom: 14px; }
+.app .hero h1 { font-size: clamp(32px, 3.8vw, 50px); }
+.trust-bar { padding-top: 6px; padding-bottom: 6px; }
+#aplikasi { padding-top: 12px; padding-bottom: 12px; }
+footer { min-height: 56px; padding-top: 10px; padding-bottom: 10px; }
+.app .service-card p { -webkit-line-clamp: 1; }
+.about-image img { height: 180px; }
+.about-copy h2 { font-size: 26px; }
+.about-copy > p { font-size: 13.5px; line-height: 1.5; }
+.check-list li { padding: 2px 0; }
+.process-step { padding: 10px; }
+.app .header { margin-top: 0; }
+.app .hero { padding-bottom: 10px; }
+main[data-landing-page="layanan"] .vehicle-banner { padding: 14px 4%; }
+#layanan { padding-top: 12px; }
+#layanan .section-heading { margin-bottom: 10px; }
+.app .service-icon { width: 30px; height: 30px; }
+.app .service-card h3 { margin: 8px 0 2px; }
+main[data-landing-page="layanan"] .vehicle-banner { padding: 10px 4%; }
+#layanan { padding-bottom: 12px; }
+#layanan .section-heading h2 { font-size: 27px; }
+.service-grid { gap: 10px; }
+.app .service-card { padding: 11px; }
+.app .service-icon { width: 28px; height: 28px; }
+main[data-landing-page="tentang"] .process-section { padding-top: 16px; }
+main[data-landing-page="layanan"] .vehicle-banner { margin-top: 4px; }
+#layanan { padding-bottom: 8px; }
+footer { padding-top: 8px; padding-bottom: 8px; }
+main[data-landing-page="layanan"] .vehicle-banner { padding-top: 8px; padding-bottom: 8px; }
