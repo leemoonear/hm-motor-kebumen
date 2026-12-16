@@ -1,0 +1,92 @@
+name: Build and deploy website with APKs
+
+# Every push to main builds the website and both signed release APKs and
+# publishes them together to Cloudflare Pages, so the download links on the
+# site always point to the newest app:
+#   /download/NEW-RAJAWALI-MOTOR-CUSTOMER-release.apk
+#   /download/NEW-RAJAWALI-MOTOR-ADMIN-release.apk
+#   /download/latest.json  (version of the APKs currently published)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-web-and-apk
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Write .env.local (read by Vite and by Gradle)
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+          VITE_PUBLIC_SITE_URL: https://rajawali-motor-app.pages.dev
+        run: |
+          {
+            printf 'VITE_SUPABASE_URL=%s\n' "$VITE_SUPABASE_URL"
+            printf 'VITE_SUPABASE_PUBLISHABLE_KEY=%s\n' "$VITE_SUPABASE_PUBLISHABLE_KEY"
+            printf 'GOOGLE_WEB_CLIENT_ID=%s\n' "$GOOGLE_WEB_CLIENT_ID"
+            printf 'VITE_PUBLIC_SITE_URL=%s\n' "$VITE_PUBLIC_SITE_URL"
+          } > .env.local
+
+      - name: Prepare release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          {
+            printf 'storeFile=%s\n' "$RUNNER_TEMP/release.keystore"
+            printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+          } > android/keystore.properties
+
+      - name: Build website
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build signed release APKs
+        working-directory: android
+        run: ./gradlew --no-daemon :app:assembleCustomerRelease :app:assembleAdminRelease
+
+      - name: Add APKs to the website
+        run: |
+          mkdir -p dist/download
+          cp android/app/build/outputs/apk/customer/release/app-customer-release.apk dist/download/NEW-RAJAWALI-MOTOR-CUSTOMER-release.apk
+          cp android/app/build/outputs/apk/admin/release/app-admin-release.apk dist/download/NEW-RAJAWALI-MOTOR-ADMIN-release.apk
+          VERSION_NAME=$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle | head -1)
+          VERSION_CODE=$(grep -oP 'versionCode \K[0-9]+' android/app/build.gradle | head -1)
+          printf '{"versionName":"%s","versionCode":%s,"commit":"%s"}\n' "$VERSION_NAME" "$VERSION_CODE" "$GITHUB_SHA" > dist/download/latest.json
+          ls -la dist/download
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # The Pages production branch is "master"; without this the deploy
+          # would only be a preview and the live site would not change.
+          command: pages deploy dist --project-name rajawali-motor-app --branch master
