@@ -28,16 +28,16 @@ Isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY` dengan URL project d
    ```
 
    Setelah bootstrap, onboarding staf bersifat manual: pemilik membuat akun Auth staf, lalu memberi role sekali melalui SQL Editor seperti contoh di atas (`admin`, `manager`, `cashier`, `mechanic`; akun pelanggan tidak diberi baris di `staff_roles`). Halaman Staf di dashboard admin hanya menampilkan direktori staf (`staff-management` aksi `list`, khusus `super_admin`); tidak ada fitur undang staf.
-8. Terapkan seluruh migrasi secara berurutan. Deploy Edge Functions `staff-management`, `data-management`, `account-deletion`, `push-send`, `payment-create`, dan `payment-notification` (lihat `scripts/deploy-supabase.sh`). `push-send` sengaja gagal tertutup dengan `503 push_not_configured` sampai Firebase dikonfigurasi pemilik — lihat `docs/FIREBASE-SETUP.md`.
+8. Terapkan seluruh migrasi secara berurutan. Deploy Edge Functions `staff-management`, `data-management`, `account-deletion`, `push-send`, `payment-create`, dan `payment-notification` (lihat `scripts/deploy-supabase.sh`). Firebase sudah dikonfigurasi pemilik (project `feisty-current-515506-b9`, secret Supabase terpasang — terverifikasi probe `push-send` menjawab `401` untuk secret salah, bukan `503 push_not_configured`); tinggal uji pengiriman end-to-end di perangkat fisik — lihat `docs/FIREBASE-SETUP.md`.
 9. Kebijakan Privasi tersedia di `privacy.html` (URL produksi `https://rajawali-motor-app.pages.dev/privacy`), termasuk jalur Penghapusan Akun. Penghapusan akun dilakukan dari halaman Akun pelanggan/web (“Hapus akun”, terkonfirmasi) yang memanggil Edge Function `account-deletion`; data transaksi yang wajib disimpan dipertahankan dalam bentuk teranonimkan.
 
-### Push notification (belum dikonfigurasi — backend siap)
+### Push notification (terkonfigurasi — menunggu uji perangkat)
 
-Belum ada Firebase project. Backend sudah disiapkan: tabel `public.device_tokens` (migrasi Phase 3) dan Edge Function `push-send` (FCM HTTP v1, auth `x-internal-secret`). Keduanya <strong>belum terverifikasi</strong> sampai pemilik membuat Firebase project, memasang `google-services.json` per flavor Android, dan mengatur secret Supabase — langkah lengkap ada di `docs/FIREBASE-SETUP.md`. Jangan anggap push berfungsi sebelum langkah tersebut selesai dan diuji di perangkat.
+Firebase project `feisty-current-515506-b9` sudah aktif: `google-services.json` per flavor terpasang (`android/app/src/customer/` dan `src/admin/`, plugin google-services hanya aktif bila keduanya ada), integrasi Android di `PushNotifications.kt` (FCM service, channel, permission `POST_NOTIFICATIONS` dengan penjelasan, registrasi token ke `public.device_tokens` saat login/rotasi), tabel `device_tokens` (migrasi Phase 3) terpasang, Edge Function `push-send` (FCM HTTP v1, auth `x-internal-secret`) ter-deploy, dan secret Supabase (`FIREBASE_SERVICE_ACCOUNT_JSON`, `PUSH_INTERNAL_SECRET`) sudah terpasang — terverifikasi probe HTTP `401 Unauthorized` untuk secret salah. Yang belum: uji pengiriman end-to-end di perangkat fisik (install APK rilis, login, pastikan baris token muncul, kirim tes) dan pembaruan Play Data Safety — lihat `docs/FIREBASE-SETUP.md`.
 
 ## Yang tersedia
 
-- Landing page responsif tema gelap/terang, galeri, testimoni, proses servis, FAQ, peta, dan WhatsApp.
+- Landing page responsif tema gelap/terang, galeri, proses servis, FAQ, peta, dan WhatsApp.
 - Portal customer dan dashboard admin web serta APK native menyediakan pilihan mode gelap/terang dan bahasa Indonesia/Inggris yang disimpan terpisah pada perangkat.
 - Tombol layanan mengisi pilihan multi-layanan dan query `?layanan=<slug>`; tautan langsung membuka form dengan layanan terpilih.
 - Booking tamu tetap tersedia. Akun pelanggan mendukung email/password, Google OAuth, reset password, profil, kendaraan, booking dan invoice yang terlihat menurut kebijakan RLS. Pembaruan status booking memakai Supabase Realtime.
@@ -46,10 +46,9 @@ Belum ada Firebase project. Backend sudah disiapkan: tabel `public.device_tokens
 - APK admin dapat menyertakan satu gambar atau PDF (maksimal 5 MB) pada penawaran tagihan. Customer dapat menyetujui/menolak, mengonfirmasi belum membayar, atau mengirim bukti transfer; admin memilih status sudah/belum dibayar sebelum menerbitkan invoice. Lampiran disimpan pada bucket privat dan hanya dapat dibuka oleh staf serta customer pemilik penawaran.
 - APK Android memakai Kotlin dan Jetpack Compose, bukan WebView atau Capacitor. Kalender booking dan tanggal transaksi menggunakan kalender Compose native. APK pelanggan mencakup booking tamu/akun, pencarian status, riwayat akun, login email dan Google native, persetujuan penawaran tagihan, unggah bukti transfer/QRIS beserta status review, checkout Midtrans bila diaktifkan, serta rincian invoice setelah diterbitkan. APK admin dapat membuka bukti dan lampiran privat melalui signed URL, meninjau bukti, memilih status pembayaran penawaran sebelum menerbitkan invoice, void transaksi manual dengan jejak audit, mengatur metode pembayaran dan nomor CS, serta melihat direktori staf khusus super admin (onboarding staf manual melalui Supabase Auth/SQL).
 - Asisten chat pelanggan bersifat lokal (FAQ di `src/lib/faq.ts`, tanpa layanan AI eksternal) dan tersedia tanpa login. Pelanggan yang masuk juga dapat memilih **Chat langsung dengan admin**; pesan tersimpan di Supabase dan admin dapat membalas melalui inbox aplikasi.
-- Push notification saat aplikasi tertutup <strong>belum dikonfigurasi</strong> (belum ada Firebase project). Backend `device_tokens` + `push-send` sudah disiapkan tetapi belum terverifikasi — lihat `docs/FIREBASE-SETUP.md`. Unggahan foto saat ini berasal dari pemilih berkas/galeri; kamera dalam aplikasi belum tersedia.
+- Push notification: Firebase/FCM sudah dikonfigurasi end-to-end di kode dan backend (lihat bagian Push notification di atas) — tersisa uji pengiriman di perangkat fisik. Unggahan foto saat ini berasal dari pemilih berkas/galeri; kamera dalam aplikasi belum tersedia.
 - Kebijakan Privasi: <https://rajawali-motor-app.pages.dev/privacy> (berkas `privacy.html`). Penghapusan akun tersedia dari halaman Akun (“Hapus akun”) dan dijelaskan pada bagian Penghapusan Akun di halaman tersebut.
 - Website publik dan admin tetap berbasis web; portal pelanggan web tersedia di `/app.html` dan `/app`.
-- Copy testimoni saat ini hanya contoh tampilan; ganti dengan ulasan pelanggan yang telah disetujui sebelum website dipublikasikan.
 
 ## Pembayaran customer
 

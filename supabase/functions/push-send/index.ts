@@ -12,11 +12,13 @@ const json = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
-// Internal push sender (Phase 3, NOT YET VERIFIED — no Firebase project
-// exists yet; see docs/FIREBASE-SETUP.md). Until the owner creates the
-// Firebase project and sets FIREBASE_SERVICE_ACCOUNT_JSON +
-// PUSH_INTERNAL_SECRET as Supabase Edge secrets, every call fails closed
-// with 503 { error: "push_not_configured" } instead of crashing.
+// Internal push sender (Phase 3). Firebase project
+// feisty-current-515506-b9 is configured and FIREBASE_SERVICE_ACCOUNT_JSON
+// + PUSH_INTERNAL_SECRET are set as Supabase Edge secrets (verified by
+// probe: wrong secret -> 401, not 503); end-to-end delivery to a physical
+// device is still unverified — see docs/FIREBASE-SETUP.md. If the secrets
+// are ever removed, every call fails closed with
+// 503 { error: "push_not_configured" } instead of crashing.
 //
 // Auth: header `x-internal-secret` must equal env PUSH_INTERNAL_SECRET
 // (config.toml sets verify_jwt=false because there is no user JWT here;

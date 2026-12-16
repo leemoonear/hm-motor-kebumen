@@ -405,11 +405,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .about-image img { border-radius: 18px; filter: saturate(.8); }
 .about-image::after { position: absolute; content: ''; inset: 14px -14px -14px 14px; border: 1px solid rgba(22,119,255,.42); border-radius: 18px; z-index: -1; }
 .experience-card { border-radius: 13px; border-top: 0; border-left: 3px solid var(--red); box-shadow: 0 18px 45px rgba(0,0,0,.28); }
-.about-copy h2, .section-heading h2, .vehicle-copy h2, .contact-card h2, .testimonial-heading h2, .faq-intro h2 { color: var(--copy); font-size: clamp(34px,4vw,48px); letter-spacing: -2px; }
+.about-copy h2, .section-heading h2, .vehicle-copy h2, .contact-card h2, .faq-intro h2 { color: var(--copy); font-size: clamp(34px,4vw,48px); letter-spacing: -2px; }
 .about-copy > p, .check-list li { color: var(--copy-muted); }
 .check-list svg { color: var(--red); }
 .text-button { color: var(--copy); }
-.theme-dark .services-section, .theme-dark .testimonials-section { background: #141414; }
+.theme-dark .services-section { background: #141414; }
 .services-section { background: var(--surface); }
 .section-heading h2 { margin-top: 11px; }
 .outline-button { color: var(--copy); background: transparent; border-color: var(--rule); border-radius: 9px; }
@@ -527,23 +527,6 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
 .gallery-accent::after { background: none; }
 .gallery-accent strong { font-size: 24px; }
 .gallery-sign { color: #aaa; font-size: 12px; margin-top: 18px; }
-.testimonials-section { background: #141414; }
-.testimonial-heading { max-width: 1400px; display: flex; align-items: end; justify-content: space-between; margin: 0 auto 30px; }
-.testimonial-heading h2 { max-width: 570px; margin: 12px 0 0; }
-.carousel-controls { display: flex; gap: 8px; }
-.carousel-controls button { width: 43px; height: 43px; border: 1px solid var(--rule); border-radius: 50%; color: var(--copy); background: transparent; font-size: 20px; }
-.carousel-controls button:hover { background: var(--red); border-color: var(--red); color: var(--on-accent, #111111); }
-.review-card { position: relative; max-width: 1400px; min-height: 285px; margin: auto; padding: 40px; border-radius: 16px; background: linear-gradient(125deg,#1C1C1C,#141414); border: 1px solid var(--rule); animation: hero-rise .4s ease both; }
-.review-stars { color: #ffb34e; letter-spacing: 3px; }
-.review-stars small { color: var(--copy-muted); letter-spacing: 0; margin-left: 7px; }
-.review-card blockquote { max-width: 820px; margin: 23px 0; color: var(--copy); font: 600 clamp(21px,3vw,30px)/1.45 'Manrope'; letter-spacing: -.7px; }
-.review-author { display: flex; gap: 11px; align-items: center; }
-.review-author > span { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: rgba(22,119,255,.14); color: var(--red); font-weight: 800; }
-.review-author div { display: flex; flex-direction: column; gap: 4px; }
-.review-author strong { color: var(--copy); font-size: 13px; }
-.review-author small { color: var(--copy-muted); font-size: 11px; }
-.review-count { position: absolute; right: 38px; bottom: 36px; color: var(--red); font: 800 20px 'Manrope'; }
-.review-count span { color: #767982; font-size: 13px; }
 .faq-section { display: grid; grid-template-columns: .8fr 1.2fr; gap: 8%; background: var(--surface-soft); }
 .faq-intro h2 { margin: 13px 0; }
 .faq-intro p { max-width: 360px; color: var(--copy-muted); line-height: 1.7; }
@@ -553,13 +536,12 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
 .faq-item button svg { flex: 0 0 auto; color: var(--red); transition: transform .2s ease; }
 .faq-open button svg { transform: rotate(90deg); }
 .faq-item p { max-width: 620px; color: var(--copy-muted); font-size: 13px; line-height: 1.8; padding: 0 35px 20px 0; margin: -4px 0 0; }
-.theme-light .section:not(.services-section):not(.testimonials-section), .theme-light .contact-section { background: #f4f3ef; }
-.theme-light .process-step, .theme-light .service-card, .theme-light .review-card { background: #fff; }
+.theme-light .section:not(.services-section), .theme-light .contact-section { background: #f4f3ef; }
+.theme-light .process-step, .theme-light .service-card { background: #fff; }
 .theme-light .service-card:hover { background: #f8f6f2; }
 .theme-light .service-card h3, .theme-light .process-step h3 { color: #111111; }
-.theme-light .services-section, .theme-light .testimonials-section { background: #fff; }
-.theme-light .review-card { border-color: rgba(20,22,25,.1); }
-.theme-light .review-card blockquote, .theme-light .review-author strong, .theme-light .faq-item button { color: #111111; }
+.theme-light .services-section { background: #fff; }
+.theme-light .faq-item button { color: #111111; }
 .theme-light .contact-card { background: #fff; }
 .theme-light .contact-details a, .theme-light .contact-details > div { color: #111111; }
 .theme-light .service-picker-label legend { color: #393b40; }
@@ -611,7 +593,7 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .hero-actions { grid-template-columns: 1fr; max-width: 260px; }
   .hero-proof { display: none; }
   .section { padding: 76px 20px; }
-  .about-copy h2, .section-heading h2, .vehicle-copy h2, .contact-card h2, .testimonial-heading h2, .faq-intro h2 { font-size: 34px; }
+  .about-copy h2, .section-heading h2, .vehicle-copy h2, .contact-card h2, .faq-intro h2 { font-size: 34px; }
   .about-image img { height: 330px; }
   .about-image::after { inset: 10px -8px -8px 8px; }
   .service-grid { gap: 10px; }
@@ -625,11 +607,6 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .gallery-wide { grid-column: auto; }
   .gallery-card { height: 280px; }
   .gallery-note { align-self: flex-start; }
-  .testimonial-heading { align-items: flex-start; gap: 18px; }
-  .testimonial-heading h2 { font-size: 32px; }
-  .carousel-controls button { width: 38px; height: 38px; }
-  .review-card { padding: 25px; min-height: 320px; }
-  .review-count { right: 24px; bottom: 22px; }
   .faq-section { gap: 28px; }
   .contact-card { padding: 27px 19px; }
   .location-map { height: 240px; }
@@ -1048,7 +1025,6 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .app.theme-light .hero-content > p { color: color-mix(in srgb, var(--rajawali-pale) 82%, transparent); }
 
   .app .services-section { background: var(--rajawali-abyss); }
-  .app .testimonials-section { background: var(--surface-soft); }
   .app .payment-section,
   .app .contact-section,
   .app .process-section,
@@ -1061,7 +1037,6 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .app .trust-bar,
   .app .service-card,
   .app .process-step,
-  .app .review-card,
   .app .booking-modal,
   .app .status-modal,
   .app .account-modal { background: var(--surface); color: var(--copy); border-color: var(--rule); }
@@ -1075,8 +1050,6 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .app.theme-light .service-card .service-icon { color: var(--accent-text); }
   .app .service-card h3,
   .app .process-step h3,
-  .app .review-card blockquote,
-  .app .review-author strong,
   .app .faq-item button,
   .app .modal-heading h2,
   .app .status-modal h2,
@@ -1091,10 +1064,8 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .app .account-modal > p { color: var(--copy-muted); }
   .app .service-icon,
   .app .contact-icon,
-  .app .review-author > span,
   .app .gallery-tag,
   .app .process-step > span,
-  .app .review-count,
   .app .booking-code,
   .app .eyebrow { color: var(--accent-text); }
   .app .service-icon { background: color-mix(in srgb, var(--rajawali-accent) 12%, transparent); }
@@ -1108,7 +1079,6 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   }
   .app .experience-card { background: var(--rajawali-forest); color: var(--rajawali-pale); border-color: var(--rajawali-accent); }
   .app .experience-card span { color: color-mix(in srgb, var(--rajawali-pale) 68%, transparent); }
-  .app .review-stars { color: var(--rajawali-accent); }
   .app .success-icon { color: var(--rajawali-evergreen); background: color-mix(in srgb, var(--rajawali-accent) 18%, transparent); }
   .app .gallery-card { background: var(--rajawali-evergreen); }
   .app .gallery-accent { background: radial-gradient(circle at 85% 15%, color-mix(in srgb, var(--rajawali-accent) 25%, transparent), transparent 37%), var(--rajawali-forest); border-color: color-mix(in srgb, var(--rajawali-accent) 22%, transparent); }

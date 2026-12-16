@@ -1,10 +1,14 @@
 # Firebase Push Setup — NEW RAJAWALI MOTOR
 
-**Status: BELUM DIKONFIGURASI / BELUM TERVERIFIKASI.** Belum ada Firebase
-project. Backend sudah disiapkan (tabel `public.device_tokens` + Edge
-Function `push-send`) agar tinggal dihubungkan setelah pemilik membuat
-project Firebase. Jangan menyatakan push berfungsi sebelum langkah di
-bawah selesai **dan** diuji di perangkat fisik (Phase 4).
+**Status: TERKONFIGURASI, BELUM TERVERIFIKASI DI PERANGKAT.** Firebase
+project `feisty-current-515506-b9` sudah aktif (diperbarui 2026-12-16):
+aplikasi customer + admin terdaftar, `google-services.json` per flavor
+terpasang dan plugin diterapkan, integrasi Android selesai di
+`PushNotifications.kt`, tabel `public.device_tokens` terpasang, Edge
+Function `push-send` ter-deploy, dan secret Supabase terpasang
+(terverifikasi probe: secret salah menjawab `401 Unauthorized`, bukan
+`503 push_not_configured`). Yang tersisa hanya uji pengiriman
+end-to-end di perangkat fisik (Phase 4) dan pembaruan Play Data Safety.
 
 ## Yang sudah disiapkan (kode)
 
@@ -24,26 +28,26 @@ bawah selesai **dan** diuji di perangkat fisik (Phase 4).
   - Jika env belum diatur: `503 { "error": "push_not_configured" }`
     (gagal tertutup, tidak crash).
 
-## Langkah pemilik — buat Firebase project (sekali)
+## Langkah pemilik — buat Firebase project (sekali) — SELESAI
 
-1. Membuat/masuk project Firebase khusus NEW RAJAWALI MOTOR.
-2. **Tambahkan aplikasi Android customer** dengan package
-   `com.rajawalimotor.app`, lalu **download `google-services.json`** dan
-   simpan ke:
-   `android/app/src/customer/google-services.json`
-3. **Tambahkan aplikasi Android admin** dengan package
-   `com.rajawalimotor.admin`, lalu download `google-services.json`-nya ke:
-   `android/app/src/admin/google-services.json`
-   (setiap flavor memakai file-nya sendiri; jangan tertukar.)
-4. Integrasi SDK Android (<code>FirebaseMessagingService</code>,
-   channel Booking/Pembayaran/Chat/Status/Info, permission
-   `POST_NOTIFICATIONS` setelah penjelasan konteks, registrasi token ke
-   tabel `device_tokens` saat login/rotasi, penghapusan token saat logout)
-   adalah pekerjaan Android Phase 3/4 terpisah — **belum ada di kode saat
-   ini**. File `google-services.json` saja tidak membuat push bekerja.
-5. **Buat service account key**:
-   Firebase Console → Project settings → Service accounts →
-   Generate new private key. Simpan file JSON-nya **di luar repo**;
+1. ✅ Membuat/masuk project Firebase khusus NEW RAJAWALI MOTOR
+   (`feisty-current-515506-b9`).
+2. ✅ **Aplikasi Android customer** dengan package
+   `com.rajawalimotor.app` terdaftar; `google-services.json` tersimpan di
+   `android/app/src/customer/google-services.json`.
+3. ✅ **Aplikasi Android admin** dengan package
+   `com.rajawalimotor.admin` terdaftar; `google-services.json` tersimpan di
+   `android/app/src/admin/google-services.json`.
+4. ✅ Integrasi SDK Android **sudah ada di kode** (`PushNotifications.kt`):
+   `RajawaliFirebaseMessagingService`, channel Booking/Pembayaran/Chat/
+   Status/Info, permission `POST_NOTIFICATIONS` setelah dialog penjelasan,
+   registrasi token ke `public.device_tokens` saat login dan rotasi token,
+   penghapusan token saat logout (`PushPermissionAndRegistrationEffect`
+   di kedua aplikasi). Plugin `com.google.gms.google-services` hanya
+   diterapkan bila kedua file flavor ada; tanpa keduanya project tetap
+   ter-compile tanpa Firebase.
+5. ✅ **Service account key** dibuat dan nilainya sudah terpasang sebagai
+   secret Supabase (lihat bawah). File JSON-nya tetap **di luar repo**;
    jangan pernah meng-commit-nya, mengirimkannya lewat chat, atau
    menaruhnya di `VITE_*`/aplikasi.
 
@@ -61,17 +65,20 @@ supabase secrets set \
 
 Catatan: `FIREBASE_SERVICE_ACCOUNT_JSON` adalah **isi lengkap** file JSON
 service account sebagai satu nilai env. `scripts/deploy-supabase.sh`
-sengaja tidak mengisi secret ini.
+sengaja tidak mengisi secret ini. (Sudah terpasang oleh pemilik —
+perintah di atas dipertahankan untuk rotasi.)
 
 ## Deploy & uji
 
-```bash
-supabase db push   # membuat device_tokens (setelah review migrasi Phase 3)
-supabase functions deploy push-send --no-verify-jwt
-```
+Sudah dilakukan: `supabase db push` (tabel `device_tokens` terverifikasi
+ada — probe REST sebagai anon menjawab `permission denied`, bukan
+"table not found") dan `supabase functions deploy push-send --no-verify-jwt`
+(fungsi terverifikasi live; secret salah menjawab `401`, nilai secret
+benar tidak pernah diuji dari luar pemilik).
 
-Uji tanpa perangkat (target harus sudah ada barisnya di `device_tokens`
-dari aplikasi Android yang sudah terintegrasi — saat ini belum ada):
+Uji end-to-end (tersisa): install APK rilis 2.4.2 di perangkat fisik,
+login, izinkan notifikasi, pastikan baris token muncul di
+`public.device_tokens`, lalu kirim tes dari terminal pemilik:
 
 ```bash
 curl -i -X POST "https://lwwpxfygdirvsehetjqk.supabase.co/functions/v1/push-send" \
@@ -80,10 +87,11 @@ curl -i -X POST "https://lwwpxfygdirvsehetjqk.supabase.co/functions/v1/push-send
   -d '{"user_ids":["<AUTH_USER_UUID>"],"app_kind":"customer","title":"Tes","body":"Push test","route":"/app"}'
 ```
 
-Harapan: sebelum Firebase dikonfigurasi → `503 push_not_configured`.
-Setelah konfigurasi + token Android terdaftar → `{sent,failed,pruned,total}`
-dan notifikasi muncul di perangkat. **Status saat dokumen ini ditulis:
-langkah 1–5 belum dilakukan; push belum berfungsi.**
+Harapan: secret salah → `401 Unauthorized` (terverifikasi). Dengan secret
+benar + token Android terdaftar → `{sent,failed,pruned,total}` dan
+notifikasi muncul di perangkat. **Status saat dokumen ini ditulis:
+konfigurasi selesai; pengiriman end-to-end belum terverifikasi karena
+belum ada perangkat uji yang login.**
 
 ## Keamanan
 
