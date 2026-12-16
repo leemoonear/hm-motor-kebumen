@@ -2206,3 +2206,25 @@ textarea.field-input { height: auto; padding: 10px 12px; font-size: 14px; }
 .app .header .brand-mark::after, .app.theme-light .header .brand-mark::after {
   content: none !important; display: none !important; animation: none !important;
 }
+
+/* Landing paged: one page of sections at a time (no long scroll). */
+main[data-landing-page="beranda"] [data-page]:not([data-page="beranda"]) { display: none !important; }
+main[data-landing-page="layanan"] [data-page]:not([data-page="layanan"]) { display: none !important; }
+main[data-landing-page="tentang"] [data-page]:not([data-page="tentang"]) { display: none !important; }
+main[data-landing-page="faq"] [data-page]:not([data-page="faq"]) { display: none !important; }
+main[data-landing-page="kontak"] [data-page]:not([data-page="kontak"]) { display: none !important; }
+.nav button.active { color: var(--red); }
+
+/* Admin web paged: sidebar pages, one page at a time (no long scroll). */
+.admin-main[data-admin-page="overview"] [data-page]:not([data-page="overview"]) { display: none !important; }
+.admin-main[data-admin-page="admin-bookings"] [data-page]:not([data-page="admin-bookings"]) { display: none !important; }
+.admin-main[data-admin-page="admin-billing-proposals"] [data-page]:not([data-page="admin-billing-proposals"]) { display: none !important; }
+.admin-main[data-admin-page="admin-support-chat"] [data-page]:not([data-page="admin-support-chat"]) { display: none !important; }
+.admin-main[data-admin-page="admin-finance"] [data-page]:not([data-page="admin-finance"]) { display: none !important; }
+.admin-main[data-admin-page="admin-invoices"] [data-page]:not([data-page="admin-invoices"]) { display: none !important; }
+.admin-main[data-admin-page="admin-payments"] [data-page]:not([data-page="admin-payments"]) { display: none !important; }
+.admin-main[data-admin-page="admin-expenses"] [data-page]:not([data-page="admin-expenses"]) { display: none !important; }
+.admin-main[data-admin-page="admin-inventory"] [data-page]:not([data-page="admin-inventory"]) { display: none !important; }
+.admin-main[data-admin-page="admin-customer-payments"] [data-page]:not([data-page="admin-customer-payments"]) { display: none !important; }
+.admin-main[data-admin-page="admin-staff"] [data-page]:not([data-page="admin-staff"]) { display: none !important; }
+.admin-main[data-admin-page="admin-data-management"] [data-page]:not([data-page="admin-data-management"]) { display: none !important; }

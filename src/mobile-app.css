@@ -1627,3 +1627,11 @@ img, svg, video { max-width: 100%; }
 .app .header .brand-mark::after, .app.theme-light .header .brand-mark::after {
   content: none !important; display: none !important; animation: none !important;
 }
+
+/* Home sub-pages (Beranda/Layanan/Tentang) instead of one long scroll. */
+.mobile-home-tabs { display: flex; gap: 8px; margin: 14px 0 18px; }
+.mobile-home-tabs button {
+  flex: 1; min-height: 40px; border-radius: 999px; border: 1px solid var(--rule, #2a2a2e);
+  background: transparent; color: inherit; font: 700 13px 'Manrope', sans-serif; cursor: pointer;
+}
+.mobile-home-tabs button.active { background: var(--mobile-accent); border-color: var(--mobile-accent); color: #fff; }

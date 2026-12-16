@@ -342,6 +342,8 @@ const blankBooking: BookingForm = {
 
 function MobileApp() {
   const [screen, setScreen] = useState<Screen>(getInitialCustomerScreen)
+  // Home is paged (no long scroll): Beranda / Layanan / Tentang sub-pages.
+  const [homePage, setHomePage] = useState<'beranda' | 'layanan' | 'tentang'>('beranda')
   const [topbarHidden, setTopbarHidden] = useState(false)
   const mobileScreenRef = useRef<HTMLElement | null>(null)
   const topbarLastPos = useRef(0)
@@ -1642,6 +1644,13 @@ function MobileApp() {
                     <div><span className="mobile-eyebrow">{t('BENGKEL ANDALAN ANDA')}</span><h1>{t('Halo,')} {userName} <span>✦</span></h1><p>{t('Siap buat kendaraanmu kembali prima?')}</p></div>
                   </div>
 
+                  <div className="mobile-home-tabs" role="tablist" aria-label={t('Beranda')}>
+                    <button type="button" role="tab" aria-selected={homePage === 'beranda'} className={homePage === 'beranda' ? 'active' : ''} onClick={() => { setHomePage('beranda'); window.scrollTo(0, 0) }}>{t('Beranda')}</button>
+                    <button type="button" role="tab" aria-selected={homePage === 'layanan'} className={homePage === 'layanan' ? 'active' : ''} onClick={() => { setHomePage('layanan'); window.scrollTo(0, 0) }}>{t('Layanan')}</button>
+                    <button type="button" role="tab" aria-selected={homePage === 'tentang'} className={homePage === 'tentang' ? 'active' : ''} onClick={() => { setHomePage('tentang'); window.scrollTo(0, 0) }}>{t('Tentang')}</button>
+                  </div>
+
+                  {homePage === 'beranda' && (<>
                   <motion.div className="mobile-hero-card" initial={{ opacity: 0, scale: .97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: .38 }}>
                     <div className="hero-glow hero-glow-one" />
                     <div className="hero-glow hero-glow-two" />
@@ -1718,7 +1727,9 @@ function MobileApp() {
                     </div>
                     <span className="hero-card-orbit" />
                   </motion.div>
+                  </>)}
 
+                  {homePage === 'layanan' && (<>
                   <div className="mobile-section-heading">
                     <div><span className="mobile-eyebrow">{t('PILIH KEBUTUHAN')}</span><h2>{t('Semua layanan')}</h2></div>
                   </div>
@@ -1744,7 +1755,9 @@ function MobileApp() {
                       )
                     })}
                   </div>
+                  </>)}
 
+                  {homePage === 'tentang' && (<>
                   <section className="mobile-about-card" aria-labelledby="mobile-about-heading">
                     <span className="mobile-eyebrow">{t('TENTANG KAMI')}</span>
                     <h2 id="mobile-about-heading">{t('Tentang NEW RAJAWALI MOTOR')}</h2>
@@ -1779,7 +1792,9 @@ function MobileApp() {
                     <PaymentSettingsView settings={paymentSettings} error={paymentSettingsError} language={language} methods={paymentMethodsRows} />
                     <a className="mobile-subtle-button" href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer">{t('Tanya admin')} <ArrowRight size={15} /></a>
                   </section>
+                  </>)}
 
+                  {homePage === 'beranda' && (<>
                   <div className="mobile-section-heading upcoming-heading">
                     <div><span className="mobile-eyebrow">{t('UPDATE TERBARU')}</span><h2>{t('Booking servis')}</h2></div>
                     <button className="subtle-link" onClick={() => changeScreen('history')}>{t('Lihat semua')} <ChevronRight size={16} /></button>
@@ -1796,6 +1811,7 @@ function MobileApp() {
                   <a className="mobile-contact" href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer">
                     <MessageCircle size={17} /> {t('Butuh bantuan? Chat NEW RAJAWALI MOTOR')}
                   </a>
+                  </>)}
                 </section>
               )}
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { ArrowRight, Boxes, CalendarDays, CircleGauge, MessageCircle, Moon, Plus, Printer, ReceiptText, RefreshCw, Sun, Trash2, Users, Wallet, WalletCards } from 'lucide-react'
+import { ArrowRight, Boxes, CalendarDays, ClipboardList, CreditCard, LayoutDashboard, MessageCircle, Moon, Plus, Printer, ReceiptText, RefreshCw, Settings, Sun, Trash2, Users, Wallet, WalletCards } from 'lucide-react'
 import PaymentFileActions from './PaymentFileActions'
 import AdminSupportChat from './AdminSupportChat'
 import {
@@ -2893,19 +2893,25 @@ function AdminApp() {
             <small className="brand-tagline">OPERASIONAL BENGKEL</small>
           </a>
           <nav className="admin-nav" aria-label={language === 'en' ? 'Admin navigation' : 'Navigasi admin'}>
-            <button className={activeAdminSection === 'overview' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('overview'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><CircleGauge size={18} /> {t('Overview')}</button>
-            <button className={activeAdminSection === 'admin-bookings' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('admin-bookings'); document.getElementById('admin-bookings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}><CalendarDays size={18} /> {t('Booking')}</button>
+            <button className={activeAdminSection === 'overview' ? 'active' : ''} aria-current={activeAdminSection === 'overview' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('overview'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><LayoutDashboard size={18} /> {t('Ringkasan')}</button>
+            <button className={activeAdminSection === 'admin-bookings' ? 'active' : ''} aria-current={activeAdminSection === 'admin-bookings' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-bookings'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><CalendarDays size={18} /> {t('Booking')}</button>
             {isFinanceStaffRole(staffRole) && (
-              <button className={activeAdminSection === 'admin-billing-proposals' ? 'active' : ''} onClick={() => { setProposalError(''); setActiveAdminSection('admin-billing-proposals'); document.getElementById('admin-billing-proposals')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}><WalletCards size={18} /> {t('Penawaran')}</button>
+              <>
+                <button className={activeAdminSection === 'admin-billing-proposals' ? 'active' : ''} aria-current={activeAdminSection === 'admin-billing-proposals' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-billing-proposals'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><WalletCards size={18} /> {t('Penawaran')}</button>
+                <button className={activeAdminSection === 'admin-finance' ? 'active' : ''} aria-current={activeAdminSection === 'admin-finance' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-finance'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><Wallet size={18} /> {t('Keuangan')}</button>
+              </>
             )}
-            <button className={activeAdminSection === 'admin-support-chat' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('admin-support-chat'); document.getElementById('admin-support-chat')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}><MessageCircle size={18} /> {t('Chat pelanggan')}</button>
-            <button className={activeAdminSection === 'admin-finance' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('admin-finance'); document.getElementById('admin-finance')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}><Wallet size={18} /> {t('Keuangan')}</button>
-            <button className={activeAdminSection === 'admin-inventory' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('admin-inventory'); document.getElementById('admin-inventory')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}><Boxes size={18} /> {t('Stok')}</button>
+            <button className={activeAdminSection === 'admin-support-chat' ? 'active' : ''} aria-current={activeAdminSection === 'admin-support-chat' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-support-chat'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><MessageCircle size={18} /> {t('Chat pelanggan')}</button>
+            <button className={activeAdminSection === 'admin-invoices' ? 'active' : ''} aria-current={activeAdminSection === 'admin-invoices' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-invoices'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><ReceiptText size={18} /> {t('Invoice')}</button>
+            <button className={activeAdminSection === 'admin-payments' ? 'active' : ''} aria-current={activeAdminSection === 'admin-payments' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-payments'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><CreditCard size={18} /> {t('Pembayaran')}</button>
+            <button className={activeAdminSection === 'admin-expenses' ? 'active' : ''} aria-current={activeAdminSection === 'admin-expenses' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-expenses'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><ClipboardList size={18} /> {t('Pengeluaran')}</button>
+            <button className={activeAdminSection === 'admin-inventory' ? 'active' : ''} aria-current={activeAdminSection === 'admin-inventory' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-inventory'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><Boxes size={18} /> {t('Stok')}</button>
+            <button className={activeAdminSection === 'admin-customer-payments' ? 'active' : ''} aria-current={activeAdminSection === 'admin-customer-payments' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-customer-payments'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><Settings size={18} /> {t('Pembayaran Customer')}</button>
             {staffRole === 'super_admin' && (
-              <button className={activeAdminSection === 'admin-staff' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('admin-staff'); document.getElementById('admin-staff')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}><Users size={18} /> {t('Staf')}</button>
+              <button className={activeAdminSection === 'admin-staff' ? 'active' : ''} aria-current={activeAdminSection === 'admin-staff' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-staff'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><Users size={18} /> {t('Staf')}</button>
             )}
             {(staffRole === 'super_admin' || staffRole === 'owner') && (
-              <button className={activeAdminSection === 'admin-data-management' ? 'active' : ''} onClick={() => { setAdminError(''); setActiveAdminSection('admin-data-management'); document.getElementById('admin-data-management')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
+              <button className={activeAdminSection === 'admin-data-management' ? 'active' : ''} aria-current={activeAdminSection === 'admin-data-management' ? 'page' : undefined} onClick={() => { setAdminError(''); setActiveAdminSection('admin-data-management'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
                 <Trash2 size={18} /> Data Management
               </button>
             )}
@@ -2914,7 +2920,7 @@ function AdminApp() {
         </aside>
       )}
 
-      <main className="admin-main">
+      <main className="admin-main" data-admin-page={activeAdminSection}>
         {isLoading ? (
           <div className="admin-loading" role="status">Memuat dashboard...</div>
         ) : !session ? (
@@ -2988,7 +2994,7 @@ function AdminApp() {
                 className="admin-header-profile"
                 type="button"
                 aria-label={t('Profil staf')}
-                onClick={() => document.getElementById('admin-profile')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                onClick={() => { setActiveAdminSection('overview'); window.setTimeout(() => document.getElementById('admin-profile')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60) }}
               >
                 {adminAvatarUrl
                   ? <img src={adminAvatarUrl} alt="" />
@@ -3024,7 +3030,7 @@ function AdminApp() {
 
             {adminError && <div className="admin-error" role="alert">{adminError}</div>}
 
-            <section className="admin-table-card admin-profile-card" id="admin-profile">
+            <section className="admin-table-card admin-profile-card" id="admin-profile" data-page="overview">
               <div className="admin-profile-avatar">
                 {pendingAdminAvatarUrl
                   ? <img src={pendingAdminAvatarUrl} alt="Pratinjau avatar staf" />
@@ -3062,24 +3068,24 @@ function AdminApp() {
               </form>
             </section>
 
-            <section className="admin-stats">
+            <section className="admin-stats" data-page="overview">
               <article><span>{t('Total booking')}</span><strong>{adminBookings.length}</strong></article>
               <article><span>{t('Booking hari ini')}</span><strong>{todayCount}</strong></article>
               <article><span>{t('Sedang aktif')}</span><strong>{activeCount}</strong></article>
               <article><span>{t('Menunggu konfirmasi')}</span><strong>{adminBookings.filter((booking) => booking.status === 'Menunggu konfirmasi').length}</strong></article>
             </section>
 
-            <section className="admin-stats finance-stats">
+            <section className="admin-stats finance-stats" data-page="overview">
               <article><span>Pemasukan tercatat bulan ini</span><strong>{money(monthlyRevenue)}</strong></article>
               <article><span>Pengeluaran bulan ini</span><strong>{money(monthlyExpenses)}</strong></article>
               <article><span>Arus kas bersih bulan ini</span><strong>{money(monthlyRevenue - monthlyExpenses)}</strong></article>
               <article><span>Piutang invoice</span><strong>{money(adminInvoices.reduce((sum, invoice) => sum + Math.max(0, Number(invoice.amount) - paidForInvoice(invoice)), 0))}</strong></article>
             </section>
 
-            <AdminSupportChat staffId={session.user.id} t={t} locale={locale} />
+            <div data-page="admin-support-chat"><AdminSupportChat staffId={session.user.id} t={t} locale={locale} /></div>
 
             {isFinanceStaffRole(staffRole) && (
-              <section className="admin-table-card daily-report-card" id="admin-finance">
+              <section className="admin-table-card daily-report-card" id="admin-finance" data-page="admin-finance">
                 <div className="admin-table-heading daily-report-heading">
                   <div>
                     <h2><CalendarDays size={18} /> {t('Laporan pendapatan harian')}</h2>
@@ -3266,7 +3272,7 @@ function AdminApp() {
             )}
 
             {staffRole === 'super_admin' && (
-              <section className="admin-table-card" id="admin-staff">
+              <section className="admin-table-card" id="admin-staff" data-page="admin-staff">
                 <div className="admin-table-heading"><h2>Kelola akun staf</h2><span>Khusus super admin</span></div>
                 <p className="payment-method-note">Penambahan staf dilakukan manual oleh pemilik melalui Supabase Auth / SQL (insert ke staff_roles). Halaman ini hanya menampilkan direktori staf.</p>
                 <p className="payment-method-note">Permintaan penghapusan akun pelanggan diproses melalui tombol “Hapus akun” di akun pelanggan atau WhatsApp CS; lihat <a href="/privacy.html#penghapusan-akun">Privacy Policy — Penghapusan Akun</a>.</p>
@@ -3283,7 +3289,7 @@ function AdminApp() {
             )}
 
             {canManageInventory && (
-              <section className="admin-table-card">
+              <section className="admin-table-card" data-page="admin-customer-payments">
                 <div className="admin-table-heading"><h2>Kontak CS dan pembayaran customer</h2><span>Nomor CS tersimpan terpisah dari pengaturan pembayaran</span></div>
                 <form className="admin-invoice-form" onSubmit={(event) => { void savePaymentSettings(event) }}>
                 <label>Nomor WhatsApp CS
@@ -3375,7 +3381,7 @@ function AdminApp() {
             )}
 
             {canManageInventory && (
-              <section className="admin-table-card payment-methods-admin" id="admin-payment-methods">
+              <section className="admin-table-card payment-methods-admin" id="admin-payment-methods" data-page="admin-customer-payments">
                 <div className="admin-table-heading"><h2>Metode pembayaran</h2><span>Tambah, ubah label, urutan, dan aktif/nonaktif</span></div>
                 <div className="admin-invoice-form">
                   {paymentMethodsError && <p className="admin-error" role="alert">{paymentMethodsError}</p>}
@@ -3484,7 +3490,7 @@ function AdminApp() {
             )}
 
             {(staffRole === 'super_admin' || staffRole === 'owner') && (
-              <section className="admin-table-card data-management" id="admin-data-management">
+              <section className="admin-table-card data-management" id="admin-data-management" data-page="admin-data-management">
                 <div className="admin-table-heading"><h2>DATA MANAGEMENT / RESET DATA</h2><span>Khusus super admin / owner</span></div>
                 <div className="admin-invoice-form">
                   <p className="payment-method-note">Pilih kategori, batasi dengan tanggal/status bila perlu, lalu pratinjau dampak sebelum menjalankan reset. Tindakan ini menghapus data operasional terpilih dan objek storage terkait, serta tercatat pada audit log server.</p>
@@ -3551,7 +3557,7 @@ function AdminApp() {
             )}
 
             {isFinanceStaffRole(staffRole) && (
-              <section className="admin-table-card admin-billing-proposals" id="admin-billing-proposals">
+              <section className="admin-table-card admin-billing-proposals" id="admin-billing-proposals" data-page="admin-billing-proposals">
                 <div className="admin-table-heading">
                   <h2><WalletCards size={18} /> Penawaran tagihan customer</h2>
                   <span>{`${billingProposals.length} penawaran`}</span>
@@ -3629,7 +3635,7 @@ function AdminApp() {
               </section>
             )}
 
-            <section className="admin-table-card">
+            <section className="admin-table-card" data-page="admin-invoices">
               <div className="admin-table-heading"><h2><ReceiptText size={18} /> Buat invoice servis</h2><span>Nomor dibuat sistem · rincian dicatat admin</span></div>
               {!canManageInvoices ? (
                 <div className="admin-empty">Akses penerbitan invoice hanya untuk admin.</div>
@@ -3772,7 +3778,7 @@ function AdminApp() {
               )}
             </section>
 
-            <section className="admin-table-card">
+            <section className="admin-table-card" data-page="admin-invoices">
               <div className="admin-table-heading"><h2>Invoice diterbitkan</h2><span>{adminInvoices.length} data</span></div>
               {adminInvoices.length === 0 ? <div className="admin-empty">Belum ada invoice.</div> : (
                 <div className="admin-table-wrap">
@@ -3804,7 +3810,7 @@ function AdminApp() {
             </section>
 
             {selectedPreview && (
-              <section className="admin-table-card invoice-print-view">
+              <section className="admin-table-card invoice-print-view" data-page="admin-invoices">
                 <div className="admin-table-heading print-hide">
                   <h2>Pratinjau {selectedPreview.invoice_number}</h2>
                   <div className="invoice-preview-actions">
@@ -3891,7 +3897,7 @@ function AdminApp() {
             )}
 
             {canManageInvoices && (
-              <section className="admin-table-card">
+              <section className="admin-table-card" data-page="admin-payments">
                 <div className="admin-table-heading"><h2>Catat pembayaran</h2><span>Tunai, transfer, QRIS, dan lainnya</span></div>
                 <form className="admin-invoice-form" onSubmit={(event) => { void recordPayment(event) }}>
                   <div className="admin-invoice-amounts">
@@ -3929,7 +3935,7 @@ function AdminApp() {
               </section>
             )}
 
-            <section className="admin-table-card">
+            <section className="admin-table-card" data-page="admin-payments">
               <div className="admin-table-heading"><h2>Riwayat pembayaran</h2><span>{visiblePayments.length} transaksi</span></div>
               {visiblePayments.length === 0 ? <div className="admin-empty">Belum ada transaksi pembayaran di buku kas.</div> : (
                 <div className="admin-table-wrap">
@@ -3989,7 +3995,7 @@ function AdminApp() {
               )}
             </section>
 
-            <section className="admin-table-card">
+            <section className="admin-table-card" data-page="admin-payments">
               <div className="admin-table-heading">
                 <h2>Bukti pembayaran customer</h2>
                 <span>{paymentProofs.filter((proof) => proof.status === 'pending').length} menunggu verifikasi</span>
@@ -4054,7 +4060,7 @@ function AdminApp() {
             </section>
 
             {['super_admin', 'owner', 'manager', 'admin'].includes(staffRole) && (
-              <section className="admin-table-card">
+              <section className="admin-table-card" data-page="admin-expenses">
                 <div className="admin-table-heading"><h2>Pengeluaran operasional</h2><span>{expenses.length} catatan</span></div>
                 <form className="admin-invoice-form" onSubmit={(event) => { void recordExpense(event) }}>
                   <div className="admin-invoice-amounts">
@@ -4129,14 +4135,14 @@ function AdminApp() {
               </section>
             )}
 
-            <section className="admin-stats finance-stats">
+            <section className="admin-stats finance-stats" data-page="admin-inventory">
               <article><span>Barang aktif</span><strong>{inventoryItems.filter((item) => item.is_active).length}</strong></article>
               <article><span>Stok minimum / habis</span><strong>{lowStockCount}</strong></article>
               <article><span>Nilai stok berdasarkan biaya</span><strong>{money(inventoryCostValue)}</strong></article>
               <article><span>Pemasok aktif</span><strong>{suppliers.length}</strong></article>
             </section>
 
-            <section className="admin-table-card" id="admin-inventory">
+            <section className="admin-table-card" id="admin-inventory" data-page="admin-inventory">
               <div className="admin-table-heading"><h2>Inventaris dan pergerakan stok</h2><span>{inventoryItems.length} barang</span></div>
               {canManageInventory && (
                 <>
@@ -4230,7 +4236,7 @@ function AdminApp() {
             </section>
 
             {canManageInventory && (
-              <section className="admin-table-card">
+              <section className="admin-table-card" data-page="admin-inventory">
                 <div className="admin-table-heading"><h2>Mutasi stok terakhir</h2><span>{inventoryMovements.length} data</span></div>
                 {inventoryMovements.length === 0 ? <div className="admin-empty">Belum ada pergerakan stok.</div> : (
                   <div className="admin-table-wrap">
@@ -4253,7 +4259,7 @@ function AdminApp() {
               </section>
             )}
 
-            <section className="admin-table-card" id="admin-bookings">
+            <section className="admin-table-card" id="admin-bookings" data-page="admin-bookings">
               <div className="admin-table-heading"><h2>Permintaan booking</h2><span>{adminBookings.length} data</span></div>
               {adminBookings.length === 0 ? (
                 <div className="admin-empty">Belum ada booking yang diterima.</div>

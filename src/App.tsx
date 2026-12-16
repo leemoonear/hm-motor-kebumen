@@ -164,6 +164,7 @@ const bookingDateChoices = Array.from({ length: 14 }, (_, offset) => {
 const currentYear = new Date().getFullYear()
 
 type PublicOverlay = 'booking' | 'status' | 'account' | 'service'
+type LandingPage = 'beranda' | 'layanan' | 'tentang' | 'faq' | 'kontak'
 
 function getPublicOverlayFromHistory(): PublicOverlay | null {
   const overlay: unknown = window.history.state?.rajawaliOverlay
@@ -200,6 +201,10 @@ function App() {
   const [headerHidden, setHeaderHidden] = useState(false)
   const headerLastScrollY = useRef(0)
   const headerRaf = useRef<number | null>(null)
+  const [landingPage, setLandingPage] = useState<LandingPage>(() => {
+    const hash = window.location.hash.replace('#', '')
+    return hash === 'layanan' || hash === 'tentang' || hash === 'faq' || hash === 'kontak' ? hash : 'beranda'
+  })
   const initialOverlay = getPublicOverlayFromHistory()
   const storedOverlay = getStoredLandingOverlay()
   const effectiveInitialOverlay = initialOverlay ?? storedOverlay.overlay
@@ -976,30 +981,34 @@ function App() {
     window.open(url, '_blank', 'noopener,noreferrer')
   }
 
-  const scrollTo = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+  // Landing is paged (no long scroll): each nav item shows one page of
+  // sections and scrolls back to the top.
+  const goPage = (page: LandingPage) => {
+    setLandingPage(page)
     setMenuOpen(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   return (
     <MotionConfig reducedMotion="user">
     <div className={`app ${darkMode ? 'theme-dark' : 'theme-light'}`}>
       <header className={headerHidden && !menuOpen ? 'header header-hidden' : 'header'}>
-        <a className="brand" href="#" aria-label="NEW RAJAWALI MOTOR beranda">
+        <a className="brand" href="#" aria-label="NEW RAJAWALI MOTOR beranda" onClick={(event) => { event.preventDefault(); goPage('beranda') }}>
           <span className="brand-lockup brand-lockup-light">
             <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo-animated.svg" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark-animated.svg" alt="" /></span>
             <small className="brand-tagline">AUTOMOTIVE CARE</small>
           </span>
         </a>
         <nav className={menuOpen ? 'nav nav-open' : 'nav'} aria-label="Navigasi utama">
-          <button onClick={() => scrollTo('beranda')}>Beranda</button>
-          <button onClick={() => scrollTo('layanan')}>Layanan</button>
-          <button onClick={() => scrollTo('tentang')}>Tentang</button>
+          <button className={landingPage === 'beranda' ? 'active' : undefined} aria-current={landingPage === 'beranda' ? 'page' : undefined} onClick={() => goPage('beranda')}>Beranda</button>
+          <button className={landingPage === 'layanan' ? 'active' : undefined} aria-current={landingPage === 'layanan' ? 'page' : undefined} onClick={() => goPage('layanan')}>Layanan</button>
+          <button className={landingPage === 'tentang' ? 'active' : undefined} aria-current={landingPage === 'tentang' ? 'page' : undefined} onClick={() => goPage('tentang')}>Tentang</button>
+          <button className={landingPage === 'faq' ? 'active' : undefined} aria-current={landingPage === 'faq' ? 'page' : undefined} onClick={() => goPage('faq')}>FAQ</button>
           <button onClick={() => {
             window.history.pushState({ ...window.history.state, rajawaliOverlay: 'status' }, '')
             setStatusOpen(true)
           }}>Cek Booking</button>
-          <button onClick={() => scrollTo('kontak')}>Kontak</button>
+          <button className={landingPage === 'kontak' ? 'active' : undefined} aria-current={landingPage === 'kontak' ? 'page' : undefined} onClick={() => goPage('kontak')}>Kontak</button>
         </nav>
         <button className="theme-toggle" onClick={() => setDarkMode(!darkMode)} aria-label={`Aktifkan tema ${darkMode ? 'terang' : 'gelap'}`}>
           <Sun size={18} />
@@ -1028,8 +1037,8 @@ function App() {
         </button>
       </header>
 
-      <main>
-        <section className="hero" id="beranda">
+      <main data-landing-page={landingPage}>
+        <section className="hero" id="beranda" data-page="beranda">
           <div className="hero-image" />
           <div className="hero-overlay" />
           <motion.div className="hero-content" initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .7, ease: 'easeOut' }}>
@@ -1058,14 +1067,14 @@ function App() {
           </div>
         </section>
 
-        <section className="trust-bar">
+        <section className="trust-bar" data-page="beranda">
           <span><ShieldCheck size={18} /> Mekanik berpengalaman</span>
           <span><Zap size={18} /> Diagnosa akurat</span>
           <span><CircleGauge size={18} /> Peralatan profesional</span>
           <span><Clock3 size={18} /> Pelayanan tepat waktu</span>
         </section>
 
-        <section className="section" id="aplikasi">
+        <section className="section" id="aplikasi" data-page="beranda">
           <div className="section-heading">
             <div><div className="section-label">Aplikasi Android</div><h2>NEW RAJAWALI MOTOR di <em>genggaman Anda.</em></h2></div>
           </div>
@@ -1081,7 +1090,7 @@ function App() {
           </a>
         </section>
 
-        <section className="vehicle-banner">
+        <section className="vehicle-banner" data-page="layanan">
           <div className="vehicle-copy">
             <div className="section-label light">Melayani berbagai kebutuhan</div>
             <h2>Satu bengkel untuk berbagai <em>jenis kendaraan.</em></h2>
@@ -1093,7 +1102,7 @@ function App() {
           </div>
         </section>
 
-        <section className="section services-section" id="layanan">
+        <section className="section services-section" id="layanan" data-page="layanan">
           <div className="section-heading">
             <div>
               <div className="section-label">Layanan kami</div>
@@ -1131,7 +1140,7 @@ function App() {
           </div>
         </section>
 
-        <section className="section" id="tentang">
+        <section className="section" id="tentang" data-page="tentang">
           <div className="about-grid">
             <div className="about-image">
               <img
@@ -1158,7 +1167,7 @@ function App() {
           </div>
         </section>
 
-        <section className="section payment-section" id="pembayaran">
+        <section className="section payment-section" id="pembayaran" data-page="tentang">
           <div className="section-heading">
             <div><div className="section-label">Pembayaran langsung</div><h2>Bayar melalui <em>rekening atau QRIS.</em></h2></div>
             <p className="section-intro">Admin NEW RAJAWALI MOTOR mengatur informasi pembayaran. Invoice resmi tersedia setelah pembayaran lunas.</p>
@@ -1220,7 +1229,7 @@ function App() {
           </div>
         </section>
 
-        <section className="section process-section">
+        <section className="section process-section" data-page="layanan">
           <div className="section-heading">
             <div><div className="section-label">Alur servis yang jelas</div><h2>Dari datang sampai <em>siap jalan.</em></h2></div>
             <p className="section-intro">Anda selalu tahu apa yang kami kerjakan dan mengapa.</p>
@@ -1239,7 +1248,7 @@ function App() {
           </div>
         </section>
 
-        <section className="section gallery-section">
+        <section className="section gallery-section" data-page="tentang">
           <div className="section-heading">
             <div><div className="section-label">Detail yang kami perhatikan</div><h2>Kerja rapi. <em>Hasil terasa.</em></h2></div>
             <span className="gallery-note"><ShieldCheck size={17} /> Pemeriksaan teliti, sebelum dan sesudah</span>
@@ -1260,7 +1269,7 @@ function App() {
           </div>
         </section>
 
-        <section className="section faq-section">
+        <section className="section faq-section" data-page="faq">
           <div className="faq-intro"><div className="section-label">Ada pertanyaan?</div><h2>Jawaban sebelum <em>Anda berangkat.</em></h2><p>Belum menemukan yang dicari? Tim kami siap membantu melalui WhatsApp.</p><a className="text-button" href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer">Tanya tim kami <ArrowRight size={16} /></a></div>
           <div className="faq-list">
             {faqs.map((item, index) => (
@@ -1272,7 +1281,7 @@ function App() {
           </div>
         </section>
 
-        <section className="section contact-section" id="kontak">
+        <section className="section contact-section" id="kontak" data-page="kontak">
           <div className="contact-card">
             <div>
               <div className="section-label">Lokasi & kontak</div>
