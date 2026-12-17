@@ -28,6 +28,7 @@ import {
   CircleGauge,
   History,
   Disc3,
+  Download,
   Droplets,
   Home,
   Info,
@@ -48,6 +49,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
+import { APP_RELEASE } from './lib/app-release'
 import { calculatePaidForInvoice } from './lib/payment'
 import { CUSTOMER_SERVICE_WHATSAPP, WORKSHOP_ADDRESS, WORKSHOP_MAPS_URL } from './lib/contact'
 import { FileUploadField } from './ui/Field'
@@ -1740,6 +1742,9 @@ function MobileApp() {
                   )}
                   <a className="native-help-link" href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer">
                     <UserRound size={24} /> {t('Butuh bantuan? Chat NEW RAJAWALI MOTOR')}
+                  </a>
+                  <a className="apk-download-row" href={APP_RELEASE.customerApkUrl} download>
+                    <Download size={14} /> {t('Unduh Aplikasi Android')} <small>v{APP_RELEASE.versionName}</small>
                   </a>
                 </section>
               )}
