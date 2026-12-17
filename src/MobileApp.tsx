@@ -7,6 +7,9 @@ import type { Session } from '@supabase/supabase-js'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import PaymentFileActions from './PaymentFileActions'
 import CustomerSupportChat from './CustomerSupportChat'
+import HeroAdBanner from './HeroAdBanner'
+import ServiceCardVisual from './ServiceCardVisual'
+import CalendarDialog from './CalendarDialog'
 import {
   contentTypeFromFileName,
   PAYMENT_FILE_MAX_BYTES,
@@ -20,13 +23,14 @@ import {
   CarFront,
   Check,
   CheckCircle2,
-  ChevronLeft,
   ChevronRight,
+  CircleCheck,
   CircleGauge,
-  Clock3,
+  History,
   Disc3,
   Droplets,
   Home,
+  Info,
   LogOut,
   Mail,
   MapPin,
@@ -35,7 +39,6 @@ import {
   Paintbrush,
   Search,
   ShieldCheck,
-  Smartphone,
   Snowflake,
   Sparkles,
   Sun,
@@ -45,7 +48,6 @@ import {
   Zap,
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
-import { APP_RELEASE } from './lib/app-release'
 import { calculatePaidForInvoice } from './lib/payment'
 import { CUSTOMER_SERVICE_WHATSAPP, WORKSHOP_ADDRESS, WORKSHOP_MAPS_URL } from './lib/contact'
 import { FileUploadField } from './ui/Field'
@@ -314,17 +316,7 @@ const localDate = (date: Date) => {
     parts.find((item) => item.type === type)?.value ?? ''
   return `${part('year')}-${part('month')}-${part('day')}`
 }
-const dateKey = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const today = localDate(new Date())
-const getCalendarDays = (month: Date) => {
-  const firstDayOffset = (new Date(month.getFullYear(), month.getMonth(), 1).getDay() + 6) % 7
-  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
-  const visibleDayCount = Math.ceil((firstDayOffset + daysInMonth) / 7) * 7
-  return Array.from({ length: visibleDayCount }, (_, index) =>
-    new Date(month.getFullYear(), month.getMonth(), index - firstDayOffset + 1),
-  )
-}
 const calendarWeekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 const blankBooking: BookingForm = {
   name: '',
@@ -421,10 +413,7 @@ function MobileApp() {
   const [chatMode, setChatMode] = useState<'assistant' | 'admin'>('assistant')
   const chatThreadRef = useRef<HTMLDivElement | null>(null)
   const [booking, setBooking] = useState<BookingForm>({ ...blankBooking, service: [] })
-  const [calendarMonth, setCalendarMonth] = useState(() => {
-    const [year, month] = today.split('-').map(Number)
-    return new Date(year, month - 1, 1)
-  })
+  const [bookingDatePickerOpen, setBookingDatePickerOpen] = useState(false)
   const [bookingStep, setBookingStep] = useState(0)
   const [bookingBusy, setBookingBusy] = useState(false)
   const [bookingError, setBookingError] = useState('')
@@ -435,16 +424,39 @@ function MobileApp() {
   const [statusResult, setStatusResult] = useState<Booking | null>(null)
   const [statusBusy, setStatusBusy] = useState(false)
   const [statusError, setStatusError] = useState('')
-  const calendarDays = getCalendarDays(calendarMonth)
-  const calendarMonthKey = `${calendarMonth.getFullYear()}-${String(calendarMonth.getMonth() + 1).padStart(2, '0')}`
-  const canGoToPreviousMonth = calendarMonthKey > today.slice(0, 7)
-  const selectedBookingDateLabel = new Date(`${booking.date}T00:00:00Z`).toLocaleDateString(locale, {
+  const [historyQuery, setHistoryQuery] = useState('')
+  const [historyFilter, setHistoryFilter] = useState<'ALL' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED'>('ALL')
+  const maxBookingDate = (() => {
+    const d = new Date(`${today}T00:00:00Z`)
+    d.setUTCDate(d.getUTCDate() + 13)
+    return d.toISOString().slice(0, 10)
+  })()
+  const bookingDateLabel = new Date(`${booking.date}T00:00:00Z`).toLocaleDateString(locale, {
     timeZone: 'UTC',
-    weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
   })
+  const nowJakartaTime = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date())
+  const isSlotPast = (slot: string) => booking.date === today && slot <= nowJakartaTime
+  const filteredBookings = bookings
+    .filter((item) => {
+      if (historyFilter === 'ACTIVE') return item.status !== 'Selesai' && item.status !== 'Dibatalkan'
+      if (historyFilter === 'COMPLETED') return item.status === 'Selesai'
+      if (historyFilter === 'CANCELLED') return item.status === 'Dibatalkan'
+      return true
+    })
+    .filter((item) => {
+      const query = historyQuery.trim().toLowerCase()
+      if (!query) return true
+      return [item.id, bookingDisplayCode(item), item.name, item.phone, item.plate, item.brand, item.model, item.service, item.status, item.date]
+        .some((value) => value.toLowerCase().includes(query))
+    })
 
   // Hide the floating topbar on scroll down (beyond 120px), show on scroll
   // up or near the top. Listens to the window scroll (narrow layout, where
@@ -1240,15 +1252,24 @@ function MobileApp() {
       setBookingError('Lengkapi jenis, merek, model, dan nomor polisi kendaraan.')
       return
     }
+    if (bookingStep === 2) {
+      if (!booking.name.trim() || !booking.phone.trim() || !booking.complaint.trim() || !booking.date || !booking.time) {
+        setBookingError('Lengkapi nama, WhatsApp, keluhan, tanggal, dan jam servis.')
+        return
+      }
+      const digits = booking.phone.replace(/\D/g, '')
+      if (digits.length < 8 || digits.length > 15) {
+        setBookingError('Masukkan nomor WhatsApp yang valid (8-15 digit).')
+        return
+      }
+      if (isSlotPast(booking.time)) {
+        setBookingError('Waktu booking sudah lewat. Pilih tanggal atau jam yang akan datang.')
+        return
+      }
+    }
     setBookingError('')
-    setBookingStep((step) => Math.min(step + 1, 2))
+    setBookingStep((step) => Math.min(step + 1, 3))
   }
-
-  const bookingCanContinue = bookingStep === 0
-    ? booking.service.length > 0
-    : bookingStep === 1
-      ? Boolean(booking.vehicleType && booking.brand.trim() && booking.model.trim() && booking.plate.trim())
-      : Boolean(booking.name.trim() && booking.phone.trim() && booking.complaint.trim() && booking.date && booking.time)
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -1338,7 +1359,7 @@ function MobileApp() {
       }
       const found = result.data?.[0]
       if (!found) {
-        setStatusError('Booking tidak ditemukan. Pastikan kode atau pasangan nomor telepon dan plat benar.')
+        setStatusError('Booking tidak ditemukan. Periksa kembali kode atau pasangan nomor telepon dan plat.')
         return
       }
       setStatusResult({
@@ -1615,7 +1636,9 @@ function MobileApp() {
             >
               {profileAvatarUrl
                 ? <img src={profileAvatarUrl} alt="" />
-                : <span aria-hidden="true">{userName.trim().charAt(0).toUpperCase() || <UserRound size={18} />}</span>}
+                : session
+                  ? <span aria-hidden="true">{userName.trim().charAt(0).toUpperCase()}</span>
+                  : <UserRound size={20} aria-hidden="true" />}
             </button>
           </header>
 
@@ -1639,93 +1662,16 @@ function MobileApp() {
               {screen === 'home' && (
                 <section className="mobile-home">
                   <div className="mobile-greeting">
-                    <div><span className="mobile-eyebrow">{t('BENGKEL ANDALAN ANDA')}</span><h1>{t('Halo,')} {userName} <span>✦</span></h1><p>{t('Siap buat kendaraanmu kembali prima?')}</p></div>
+                    <div><span className="mobile-eyebrow">{t('BENGKEL ANDALAN ANDA')}</span><h1>{t('Halo,')} {userName}</h1><p>{t('Siap buat kendaraanmu kembali prima?')}</p></div>
                   </div>
 
-                  <motion.div className="mobile-hero-card" initial={{ opacity: 0, scale: .97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: .38 }}>
-                    <div className="hero-glow hero-glow-one" />
-                    <div className="hero-glow hero-glow-two" />
-                    <div className="hero-card-content">
-                      <div className="hero-card-label"><Sparkles size={14} /> {t('BOOKING ONLINE')}</div>
-                      <div className="hero-car-stage">
-                      <motion.div
-                        className="hero-car-art"
-                        aria-label="Ilustrasi mobil NEW RAJAWALI MOTOR"
-                        animate={{ y: [0, -6, 0], rotate: [-8, -6, -8], scale: [1, 1.02, 1] }}
-                        transition={{ duration: 3.8, repeat: Infinity, ease: 'easeInOut' }}
-                      >
-                        <svg viewBox="0 0 360 190" role="img" aria-hidden="true">
-                          <defs>
-                            <linearGradient id="rajawali-car-paint" x1="0" y1="0" x2="1" y2="1">
-                              <stop offset="0" stopColor="#FFFFFF" />
-                              <stop offset=".48" stopColor="#2E7CD6" />
-                              <stop offset="1" stopColor="#A8D8FF" />
-                            </linearGradient>
-                            <linearGradient id="rajawali-car-glass" x1="0" y1="0" x2="1" y2="1">
-                              <stop offset="0" stopColor="#45515a" />
-                              <stop offset="1" stopColor="#192129" />
-                            </linearGradient>
-                          </defs>
-                          <ellipse cx="184" cy="158" rx="137" ry="12" fill="#258BFF" opacity=".24" />
-                          <path d="M26 133 34 106q4-14 29-19l44-8 29-33q10-11 27-11h49q21 1 39 22l20 24 37 8q18 5 22 23l-2 22-29 3h-21a30 30 0 0 0-58 0h-66a30 30 0 0 0-58 0l-31-2z" fill="url(#rajawali-car-paint)" stroke="#FFFFFF" strokeWidth="2" strokeLinejoin="round" />
-                          <path d="m117 77 25-29q7-8 21-8h23v37z" fill="url(#rajawali-car-glass)" stroke="#a8b1b8" strokeWidth="1.5" />
-                          <path d="M194 40h17q16 1 31 18l16 19h-64z" fill="url(#rajawali-car-glass)" stroke="#a8b1b8" strokeWidth="1.5" />
-                          <path d="M185 42v38M113 84h144M198 85v42" fill="none" stroke="#E5E5E5" strokeOpacity=".72" strokeWidth="1.5" />
-                          <path d="m34 103 20-2M311 105l14 5" fill="none" stroke="#FFFFFF" strokeLinecap="round" strokeWidth="4" />
-                          <motion.g
-                            animate={{ rotate: 360 }}
-                            transition={{ duration: 4.5, repeat: Infinity, ease: 'linear' }}
-                            style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
-                          >
-                            <circle cx="107" cy="133" r="29" fill="#111111" stroke="#8b9098" strokeWidth="2" />
-                            <circle cx="107" cy="133" r="17" fill="#1C1C1C" stroke="#b8bec5" strokeWidth="2" />
-                            <path d="M107 117v32m-16-16h32m-27-11 22 22m0-22-22 22" stroke="#b8bec5" strokeWidth="3" />
-                            <circle cx="107" cy="133" r="5" fill="#258BFF" />
-                          </motion.g>
-                          <motion.g
-                            animate={{ rotate: 360 }}
-                            transition={{ duration: 4.5, repeat: Infinity, ease: 'linear' }}
-                            style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
-                          >
-                            <circle cx="271" cy="133" r="29" fill="#111111" stroke="#8b9098" strokeWidth="2" />
-                            <circle cx="271" cy="133" r="17" fill="#1C1C1C" stroke="#b8bec5" strokeWidth="2" />
-                            <path d="M271 117v32m-16-16h32m-27-11 22 22m0-22-22 22" stroke="#b8bec5" strokeWidth="3" />
-                            <circle cx="271" cy="133" r="5" fill="#258BFF" />
-                          </motion.g>
-                          <motion.circle
-                            cx="327"
-                            cy="110"
-                            r="8"
-                            fill="#FFFFFF"
-                            animate={{ opacity: [.55, 1, .55] }}
-                            transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
-                          />
-                        </svg>
-                      </motion.div>
-                    </div>
-                    <p className="hero-tagline">{t('Rawat kendaraan, jalan lebih tenang.')}</p>
-                      <button className="mobile-primary-button" onClick={() => changeScreen('booking')}>
-                        {t('Booking servis')} <ArrowRight size={17} />
-                      </button>
-                      <a
-                        className="mobile-secondary-button"
-                        href={APP_RELEASE.customerApkUrl}
-                        download
-                        style={{ marginTop: 10 }}
-                      >
-                        <Smartphone size={17} /> {t('Unduh Aplikasi Android')} · v{APP_RELEASE.versionName}
-                      </a>
-                    </div>
-                    <span className="hero-card-orbit" />
-                  </motion.div>
+                  <HeroAdBanner ads={services} onBook={() => changeScreen('booking')} onOpenAd={openServiceDetail} t={t} />
 
                   <div className="mobile-section-heading">
-                    <div><span className="mobile-eyebrow">{t('PILIH KEBUTUHAN')}</span><h2>{t('Semua layanan')}</h2></div>
+                    <div><span className="mobile-eyebrow">{t('PILIH KEBUTUHAN')}</span><h2>{t('Layanan populer')}</h2></div>
                   </div>
                   <div className="mobile-service-grid">
-                    {services.map((service, index) => {
-                      const Icon = serviceIconById[service.id] ?? Wrench
-                      return (
+                    {services.map((service, index) => (
                         <motion.button
                           className="mobile-service-card"
                           key={service.id}
@@ -1734,50 +1680,49 @@ function MobileApp() {
                           whileTap={{ scale: .96 }}
                           initial={{ opacity: 0, y: 12 }}
                           animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: index * .045, duration: .25 }}
+                          transition={{ delay: Math.floor(index / 3) * .055, duration: .26 }}
                         >
-                          <ServicePartArt kind={service.part} className="service-part-art home-service-part" />
-                          <span className="service-icon-wrap"><Icon size={20} /></span>
+                          <span className="service-visual"><ServiceCardVisual serviceId={service.id} /></span>
                           <strong>{t(service.title)}</strong><small>{t(service.note)}</small>
-                          <ChevronRight size={14} className="service-card-chevron" />
                         </motion.button>
-                      )
-                    })}
+                    ))}
                   </div>
 
-                  <section className="mobile-about-card" aria-labelledby="mobile-about-heading">
-                    <span className="mobile-eyebrow">{t('TENTANG KAMI')}</span>
-                    <h2 id="mobile-about-heading">{t('Tentang NEW RAJAWALI MOTOR')}</h2>
-                    <p>{t('NEW RAJAWALI MOTOR adalah bengkel umum di Kebumen yang melayani perawatan dan perbaikan kendaraan pribadi, niaga, dan armada. Layanan kami meliputi servis mesin, ganti oli, rem, tune-up, kelistrikan, kaki-kaki, AC, modifikasi, dan pengecatan bodi.')}</p>
-                  </section>
-
-                  <section className="mobile-location-card" aria-labelledby="mobile-location-heading">
-                    <span className="promo-icon"><MapPin size={19} /></span>
-                    <div>
-                      <span className="mobile-eyebrow">{t('LOKASI')}</span>
-                      <h2 id="mobile-location-heading">{t('Kunjungi bengkel kami')}</h2>
-                      <p>{WORKSHOP_ADDRESS}</p>
+                  <section className="native-info-card native-check-card" aria-label={t('Pengecekan mesin')}>
+                    <span className="native-check-icon"><Wrench size={32} /></span>
+                    <div className="native-check-copy">
+                      <span className="native-check-eyebrow">{t('Pengecekan mesin')}</span>
+                      <span className="native-check-title">{t('Diagnosa yang tepat, servis lebih terarah.')}</span>
+                      <span className="native-check-sub">{t('Pilih Servis Mesin saat booking.')}</span>
                     </div>
-                    <a className="mobile-secondary-button" href={WORKSHOP_MAPS_URL} target="_blank" rel="noreferrer">{t('Buka Google Maps')} <ArrowRight size={15} /></a>
                   </section>
 
-                  <a className="mobile-whatsapp-cs-button" href={`https://wa.me/${CUSTOMER_SERVICE_WHATSAPP}?text=${encodeURIComponent('Halo NEW RAJAWALI MOTOR, saya ingin bertanya tentang layanan servis.')}`} target="_blank" rel="noreferrer">
-                    <MessageCircle size={18} /> {t('Chat WhatsApp CS')}
-                  </a>
-
-                  <div className="mobile-promo-row">
-                    <span className="promo-icon"><ShieldCheck size={19} /></span>
+                  <section className="native-info-card native-transparent-card">
+                    <CircleCheck size={24} />
                     <div><strong>{t('Transparan dari awal.')}</strong><p>{t('Setiap pengerjaan dikonfirmasi sebelum dimulai.')}</p></div>
-                    <ChevronRight size={17} />
-                  </div>
+                  </section>
 
-                  <section className="mobile-payment-card" aria-labelledby="mobile-payment-heading">
-                    <div className="mobile-section-heading">
-                      <div><span className="mobile-eyebrow">{t('PEMBAYARAN')}</span><h2 id="mobile-payment-heading">{t('Rekening & QRIS')}</h2></div>
-                      <WalletCards size={20} />
-                    </div>
+                  <section className="native-info-card" aria-labelledby="mobile-about-heading">
+                    <div className="native-info-head"><Info size={24} /><strong id="mobile-about-heading">{t('Tentang NEW RAJAWALI MOTOR')}</strong></div>
+                    <p>{t('NEW RAJAWALI MOTOR adalah bengkel mobil di Kebumen. Bengkel ini beralamat di Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia dan melayani kebutuhan servis kendaraan pelanggan.')}</p>
+                  </section>
+
+                  <section className="native-info-card" aria-labelledby="mobile-location-heading">
+                    <div className="native-info-head"><MapPin size={24} /><strong id="mobile-location-heading">{t('Lokasi bengkel')}</strong></div>
+                    <p>{WORKSHOP_ADDRESS}</p>
+                    <a className="native-outline-button" href={WORKSHOP_MAPS_URL} target="_blank" rel="noreferrer">{t('Buka Google Maps')}</a>
+                  </section>
+
+                  <section className="native-info-card" aria-labelledby="mobile-whatsapp-heading">
+                    <div className="native-info-head"><MessageCircle size={24} /><strong id="mobile-whatsapp-heading">{t('Butuh bantuan? Chat WhatsApp CS')}</strong></div>
+                    <p>{t('Tanya tentang layanan atau jadwal servis langsung lewat WhatsApp customer service.')}</p>
+                    <a className="native-outline-button" href={`https://wa.me/${CUSTOMER_SERVICE_WHATSAPP}?text=${encodeURIComponent('Halo NEW RAJAWALI MOTOR, saya ingin bertanya tentang layanan servis.')}`} target="_blank" rel="noreferrer">{t('Chat WhatsApp CS')}</a>
+                  </section>
+
+                  <section className="native-payment-card" aria-labelledby="mobile-payment-heading">
+                    <div className="native-payment-head"><CircleCheck size={24} /><strong id="mobile-payment-heading">{t('Metode pembayaran')}</strong></div>
                     <PaymentSettingsView settings={paymentSettings} error={paymentSettingsError} language={language} methods={paymentMethodsRows} />
-                    <a className="mobile-subtle-button" href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer">{t('Tanya admin')} <ArrowRight size={15} /></a>
+                    <p className="native-payment-foot">{t('Pembayaran diverifikasi admin. Invoice resmi tersedia setelah tagihan lunas.')}</p>
                   </section>
 
                   <div className="mobile-section-heading upcoming-heading">
@@ -1788,13 +1733,13 @@ function MobileApp() {
                   <BookingCard booking={bookings[0]} language={language} />
                   ) : (
                     <button className="empty-booking-card" onClick={() => changeScreen('booking')}>
-                      <span className="empty-booking-icon"><CalendarDays size={20} /></span>
+                      <CircleCheck size={24} />
                       <span><strong>{t('Belum ada jadwal servis')}</strong><small>{t('Atur booking pertamamu sekarang')}</small></span>
-                      <ArrowRight size={17} />
+                      <ArrowRight size={24} />
                     </button>
                   )}
-                  <a className="mobile-contact" href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer">
-                    <MessageCircle size={17} /> {t('Butuh bantuan? Chat NEW RAJAWALI MOTOR')}
+                  <a className="native-help-link" href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer">
+                    <UserRound size={24} /> {t('Butuh bantuan? Chat NEW RAJAWALI MOTOR')}
                   </a>
                 </section>
               )}
@@ -1860,25 +1805,25 @@ function MobileApp() {
 
               {screen === 'booking' && (
                 <section className="booking-screen">
-                  <div className="mobile-page-heading">
-                    <button className="back-button" onClick={() => bookingStep ? setBookingStep((step) => step - 1) : changeScreen('home')} aria-label={t('Kembali')}><ArrowLeft size={20} /></button>
-                    <div><span className="mobile-eyebrow">BOOKING SERVIS</span><h1>{submitted ? t('Berhasil dibuat!') : t('Atur kunjunganmu')}</h1></div>
-                  </div>
                   {submitted ? (
-                    <motion.div className="booking-success-card" initial={{ scale: .94, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-                      <span className="success-check"><CheckCircle2 size={32} /></span>
+                    <motion.div className="booking-success-card" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                      <span className="success-check"><CircleCheck size={56} /></span>
                       <span className="mobile-eyebrow">{t('BOOKING TERCATAT')}</span>
                       <h2>{t('Siap, kami tunggu!')}</h2>
                       <p>{t('Gunakan kode ini untuk melihat status booking.')}</p>
                       <strong className="mobile-booking-code">{bookingDisplayCode(submitted)}</strong>
-                      <div className="success-detail"><CalendarDays size={16} /> {new Date(`${submitted.date}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long' })}<span>·</span><Clock3 size={16} /> {submitted.time} WIB</div>
-                      <button className="mobile-primary-button full-width" onClick={() => whatsappBooking(submitted)}><MessageCircle size={17} /> {t('Konfirmasi via WhatsApp')}</button>
+                      <div className="success-detail">{new Date(`${submitted.date}T00:00:00Z`).toLocaleDateString(locale, { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' })} · {submitted.time.slice(0, 5)} WIB</div>
+                      <button className="mobile-primary-button full-width" onClick={() => whatsappBooking(submitted)}><UserRound size={18} /> {t('Konfirmasi via WhatsApp')}</button>
                       <button className="mobile-secondary-button full-width" onClick={() => changeScreen('history')}>{t('Lihat status booking')}</button>
                     </motion.div>
                   ) : (
                     <>
-                      <div className="booking-progress" aria-label={`Langkah ${bookingStep + 1} dari 3`}>
-                        {[0, 1, 2].map((step) => (
+                      <div className="mobile-page-heading booking-heading">
+                        <button type="button" className="booking-back-btn" onClick={() => bookingStep ? setBookingStep((step) => step - 1) : changeScreen('home')}>{t('Kembali')}</button>
+                        <div><span className="mobile-eyebrow">BOOKING SERVIS</span><h1>{t('Atur kunjunganmu')}</h1></div>
+                      </div>
+                      <div className="booking-progress" aria-label={`Langkah ${bookingStep + 1} dari 4`}>
+                        {[0, 1, 2, 3].map((step) => (
                           <span
                             className={bookingStep >= step ? 'progress-step active' : 'progress-step'}
                             aria-label={`Langkah ${step + 1}${bookingStep === step ? ', sedang dibuka' : bookingStep > step ? ', selesai' : ', belum dimulai'}`}
@@ -1887,8 +1832,8 @@ function MobileApp() {
                           />
                         ))}
                       </div>
-                      <div className="booking-step-label"><span>{language === 'en' ? `STEP ${bookingStep + 1} OF 3` : `LANGKAH ${bookingStep + 1} DARI 3`}</span><strong>{t(['Pilih layanan', 'Data kendaraan', 'Jadwal & kontak'][bookingStep])}</strong></div>
-                      <form onSubmit={bookingStep === 2 ? submitBooking : (event) => { event.preventDefault(); continueBooking() }}>
+                      <div className="booking-step-label"><span>{language === 'en' ? `STEP ${bookingStep + 1} OF 4` : `LANGKAH ${bookingStep + 1} DARI 4`}</span><strong>{t(['Pilih layanan', 'Data kendaraan', 'Jadwal & kontak', 'Ringkasan'][bookingStep])}</strong></div>
+                      <form onSubmit={bookingStep === 3 ? submitBooking : (event) => { event.preventDefault(); continueBooking() }}>
                         <AnimatePresence mode="wait" initial={false}>
                           <motion.div
                             className="mobile-form-step"
@@ -1907,10 +1852,9 @@ function MobileApp() {
                                     const Icon = serviceIconById[service.id] ?? Wrench
                                     const selected = booking.service.includes(service.title)
                                     return (
-                                      <motion.button type="button" className={selected ? 'booking-service selected' : 'booking-service'} aria-pressed={selected} key={service.id} onClick={() => updateBooking('service', selected ? booking.service.filter((item) => item !== service.title) : [...booking.service, service.title])} whileTap={{ scale: .98 }}>
-                                        <span className="service-icon-wrap"><Icon size={18} /></span><span><strong>{t(service.title)}</strong><small>{t(service.note)}</small></span>
-                                        <ServicePartArt kind={service.part} className="service-part-art booking-service-part" />
-                                        <i>{selected && <Check size={15} />}</i>
+                                      <motion.button type="button" className={selected ? 'booking-service selected' : 'booking-service'} aria-pressed={selected} key={service.id} onClick={() => { setBookingError(''); updateBooking('service', selected ? booking.service.filter((item) => item !== service.title) : [...booking.service, service.title]) }} whileTap={{ scale: .975 }}>
+                                        <span className="service-icon-wrap"><Icon size={24} /></span><span><strong>{t(service.title)}</strong><small>{t(service.note)}</small></span>
+                                        <i>{selected && <Check size={20} />}</i>
                                       </motion.button>
                                     )
                                   })}
@@ -1921,92 +1865,70 @@ function MobileApp() {
                               <div className="mobile-form-section">
                                 <h2>{t('Ceritakan kendaraanmu.')}</h2>
                                 <p>{t('Supaya kami bisa menyiapkan teknisi yang tepat.')}</p>
-                                <label className="mobile-field"><span>{t('Jenis kendaraan')}</span><select value={booking.vehicleType} onChange={(event) => updateBooking('vehicleType', event.target.value)} required><option value="">{t('Pilih jenis kendaraan')}</option>{vehicleTypes.map((type) => <option key={type}>{t(type)}</option>)}</select></label>
-                                <div className="mobile-field-row">
-                                  <label className="mobile-field"><span>{t('Merek')}</span><input value={booking.brand} onChange={(event) => updateBooking('brand', event.target.value)} placeholder="Toyota" required /></label>
-                                  <label className="mobile-field"><span>{t('Model')}</span><input value={booking.model} onChange={(event) => updateBooking('model', event.target.value)} placeholder="Innova" required /></label>
+                                <div className="mobile-field vehicle-picker no-label">
+                                  <select aria-label={t('Jenis kendaraan')} className={booking.vehicleType ? '' : 'placeholder-shown'} value={booking.vehicleType} onChange={(event) => updateBooking('vehicleType', event.target.value)} required><option value="">{t('Pilih jenis kendaraan')}</option>{vehicleTypes.map((type) => <option key={type}>{t(type)}</option>)}</select>
+                                  <span className="vehicle-picker-icon"><Wrench size={20} /></span>
                                 </div>
-                                <div className="mobile-field-row">
-                                  <label className="mobile-field"><span>{t('Nomor polisi')}</span><input value={booking.plate} onChange={(event) => updateBooking('plate', event.target.value)} placeholder="B 1234 XX" required /></label>
-                                  <label className="mobile-field"><span>{t('Tahun')} <small>({t('opsional')})</small></span><input inputMode="numeric" value={booking.year} onChange={(event) => updateBooking('year', event.target.value)} placeholder="2022" /></label>
-                                </div>
+                                <label className="mobile-field"><span>{t('Merek')}</span><input value={booking.brand} onChange={(event) => updateBooking('brand', event.target.value)} placeholder="Toyota" required /></label>
+                                <label className="mobile-field"><span>{t('Model')}</span><input value={booking.model} onChange={(event) => updateBooking('model', event.target.value)} placeholder="Innova" required /></label>
+                                <label className="mobile-field"><span>{t('Nomor polisi')}</span><input value={booking.plate} onChange={(event) => updateBooking('plate', event.target.value.toUpperCase())} placeholder="B 1234 XX" required /></label>
+                                <label className="mobile-field"><span>{t('Tahun')} <small>({t('opsional')})</small></span><input inputMode="numeric" value={booking.year} onChange={(event) => updateBooking('year', event.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="2022" /></label>
                               </div>
                             )}
                             {bookingStep === 2 && (
                               <div className="mobile-form-section">
                                 <h2>{t('Pilih waktu yang nyaman.')}</h2>
                                 <p>{t('Kami akan menghubungi untuk konfirmasi.')}</p>
+                                <p className="booking-helper">{t('Jam yang sudah lewat tidak dapat dipilih. Ketersediaan slot dikonfirmasi saat booking dikirim.')}</p>
                                 <label className="mobile-field"><span>{t('Nama lengkap')}</span><input autoComplete="name" value={booking.name} onChange={(event) => updateBooking('name', event.target.value)} placeholder={language === 'en' ? 'Your name' : 'Nama kamu'} required /></label>
                                 <label className="mobile-field"><span>{t('Nomor WhatsApp')}</span><input autoComplete="tel" inputMode="tel" value={booking.phone} onChange={(event) => updateBooking('phone', event.target.value)} placeholder="08xx xxxx xxxx" required /></label>
-                                <div className="mobile-field booking-date-field">
-                                  <span>{t('Tanggal kunjungan')}</span>
-                                  <div className="booking-calendar">
-                                    <div className="booking-calendar-header">
-                                      <button
-                                        type="button"
-                                        aria-label={t('Bulan sebelumnya')}
-                                        disabled={!canGoToPreviousMonth}
-                                        onClick={() => setCalendarMonth((month) =>
-                                          new Date(month.getFullYear(), month.getMonth() - 1, 1),
-                                        )}
-                                      >
-                                        <ChevronLeft size={17} />
-                                      </button>
-                                      <strong>{calendarMonth.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}</strong>
-                                      <button
-                                        type="button"
-                                        aria-label={t('Bulan berikutnya')}
-                                        onClick={() => setCalendarMonth((month) =>
-                                          new Date(month.getFullYear(), month.getMonth() + 1, 1),
-                                        )}
-                                      >
-                                        <ChevronRight size={17} />
-                                      </button>
-                                    </div>
-                                    <div className="booking-calendar-grid" role="group" aria-label={t('Pilih tanggal kunjungan')}>
-                                      {calendarWeekdays.map((weekday) => (
-                                        <span className="booking-calendar-weekday" key={weekday}>{weekday}</span>
-                                      ))}
-                                      {calendarDays.map((date) => {
-                                        const value = dateKey(date)
-                                        const isCurrentMonth = date.getMonth() === calendarMonth.getMonth()
-                                        const isPast = value < today
-                                        const isSelected = booking.date === value
-                                        return (
-                                          <button
-                                            type="button"
-                                            key={value}
-                                            className={[
-                                              'booking-calendar-day',
-                                              !isCurrentMonth && 'outside-month',
-                                              isSelected && 'selected',
-                                            ].filter(Boolean).join(' ')}
-                                            aria-label={new Date(`${value}T00:00:00Z`).toLocaleDateString(locale, {
-                                              timeZone: 'UTC',
-                                              weekday: 'long',
-                                              day: 'numeric',
-                                              month: 'long',
-                                              year: 'numeric',
-                                            })}
-                                            aria-pressed={isSelected}
-                                            disabled={!isCurrentMonth || isPast}
-                                            onClick={() => updateBooking('date', value)}
-                                          >
-                                            {date.getDate()}
-                                          </button>
-                                        )
-                                      })}
-                                    </div>
-                                    <div className="booking-calendar-selection">
-                                      <CalendarDays size={15} />
-                                      <span>{selectedBookingDateLabel}</span>
-                                    </div>
-                                  </div>
+                                <div className="mobile-field">
+                                  <button type="button" className="booking-date-button" onClick={() => setBookingDatePickerOpen(true)} aria-label={t('Tanggal kunjungan')}>
+                                    <CircleCheck size={24} /> <span>{bookingDateLabel}</span>
+                                  </button>
                                 </div>
-                                <div className="mobile-field"><span>{t('Pilih jam')}</span><div className="time-slot-grid">{bookingSlots.map((slot) => <motion.button type="button" className={booking.time === slot ? 'time-slot selected' : 'time-slot'} onClick={() => updateBooking('time', slot)} key={slot} whileTap={{ scale: .92 }}>{slot}</motion.button>)}</div></div>
+                                {bookingDatePickerOpen && (
+                                  <CalendarDialog
+                                    value={booking.date}
+                                    min={today}
+                                    max={maxBookingDate}
+                                    todayKey={today}
+                                    weekdays={language === 'en' ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : calendarWeekdays}
+                                    locale={locale}
+                                    darkTheme={theme === 'dark'}
+                                    onClose={() => setBookingDatePickerOpen(false)}
+                                    onSelect={(key) => { updateBooking('date', key); setBookingDatePickerOpen(false) }}
+                                  />
+                                )}
+                                <div className="mobile-field"><span>{t('Pilih jam')}</span><div className="time-slot-grid">{bookingSlots.map((slot) => <motion.button type="button" disabled={isSlotPast(slot)} className={booking.time === slot ? 'time-slot selected' : 'time-slot'} onClick={() => updateBooking('time', slot)} key={slot} whileTap={{ scale: .95 }}>{slot}</motion.button>)}</div></div>
                                 <label className="mobile-field"><span>{t('Keluhan kendaraan')}</span><textarea rows={3} value={booking.complaint} onChange={(event) => updateBooking('complaint', event.target.value)} placeholder={t('Ceritakan keluhan yang dirasakan...')} required /></label>
-                                {session && <p className="booking-account-note"><CheckCircle2 size={15} /> {t('Booking akan tersimpan di akun')} {session.user.email}.</p>}
-                                {!session && <button type="button" className="booking-account-note account-signin-link" onClick={() => changeScreen('account')}><UserRound size={15} /> {t('Masuk agar booking tersimpan di akunmu')}</button>}
+                                {session && <p className="booking-account-note">✓ {t('Booking akan tersimpan di akun')} {session.user.email}</p>}
+                                {!session && <button type="button" className="booking-account-note account-signin-link" onClick={() => changeScreen('account')}><UserRound size={18} /> {t('Masuk agar booking tersimpan di akunmu')}</button>}
+                              </div>
+                            )}
+                            {bookingStep === 3 && (
+                              <div className="mobile-form-section">
+                                <h2>{t('Periksa detail booking')}</h2>
+                                <p>{t('Pastikan informasi di bawah sudah benar sebelum dikirim.')}</p>
+                                <div className="booking-summary-card">
+                                  {([
+                                    { label: 'Layanan', value: booking.service.map(t).join(', ') },
+                                    { label: 'Kendaraan', value: [booking.vehicleType ? t(booking.vehicleType) : '', booking.brand.trim(), booking.model.trim()].filter(Boolean).join(' ') },
+                                    { label: 'Nomor polisi', value: booking.plate.trim().toUpperCase() },
+                                    { label: 'Tanggal', value: bookingDateLabel },
+                                    { label: 'Jam', value: `${booking.time} WIB` },
+                                    { label: 'Nama', value: booking.name.trim() },
+                                    { label: 'WhatsApp', value: booking.phone.trim() },
+                                    { label: 'Keluhan', value: booking.complaint.trim() },
+                                    ...(session ? [{ label: 'Akun', value: session.user.email ?? '' }] : []),
+                                  ]).map((row, rowIndex, rows) => (
+                                    <span key={row.label} style={{ display: 'contents' }}>
+                                      <span className="booking-summary-row"><span>{t(row.label)}</span><strong>{row.value}</strong></span>
+                                      {(rowIndex === 0 || rowIndex === 2 || rowIndex === 6) && rowIndex < rows.length - 1 && <span className="booking-summary-divider" />}
+                                    </span>
+                                  ))}
+                                  <button type="button" className="booking-summary-change" onClick={() => setBookingStep(0)}>{t('Ubah layanan')}</button>
+                                </div>
                               </div>
                             )}
                           </motion.div>
@@ -2015,10 +1937,9 @@ function MobileApp() {
                         <div className="booking-footer">
                           <div className="booking-footer-summary" aria-live="polite">
                             <strong>{booking.service.length} {language === 'en' ? 'services selected' : 'layanan dipilih'}</strong>
-                            <small>{booking.service.length ? booking.service.map(t).join(' · ') : t('Pilih minimal satu layanan untuk lanjut')}</small>
                           </div>
-                          <button className="mobile-primary-button" type="submit" disabled={bookingBusy || !bookingCanContinue}>
-                            {bookingBusy ? t('Menyimpan...') : bookingStep === 2 ? t('Kirim booking') : t('Lanjut')} <ArrowRight size={17} />
+                          <button className="mobile-primary-button" type="submit" disabled={bookingBusy}>
+                            {bookingBusy ? <><span className="booking-btn-spinner" aria-hidden="true" /> {t('Menyimpan...')}</> : bookingStep === 3 ? <>{t('Kirim booking')} <ArrowRight size={18} /></> : <>{t('Lanjut')} <ArrowRight size={18} /></>}
                           </button>
                         </div>
                       </form>
@@ -2029,30 +1950,52 @@ function MobileApp() {
 
               {screen === 'history' && (
                 <section className="history-screen">
-                  <div className="mobile-page-heading">
+                  <div className="mobile-page-heading history-heading-top">
                     <div><span className="mobile-eyebrow">{t('PERJALANAN SERVIS')}</span><h1>{t('Status booking')}</h1></div>
-                    <span className="page-heading-icon"><Clock3 size={20} /></span>
                   </div>
                   <div className="status-search-card">
                     <strong>{t('Cari booking kamu')}</strong><p>{t('Gunakan kode booking atau lengkapi nomor telepon dan plat kendaraan.')}</p>
                     <form onSubmit={lookupBooking}>
-                      <label className="status-code-input"><Search size={18} /><input value={statusCode} onChange={(event) => setStatusCode(event.target.value)} placeholder={t('Kode booking (opsional)')} /></label>
-                      <input className="mobile-status-contact-input" value={statusPhone} onChange={(event) => setStatusPhone(event.target.value)} placeholder={t('Nomor telepon saat booking')} inputMode="tel" />
-                      <input className="mobile-status-contact-input" value={statusPlate} onChange={(event) => setStatusPlate(event.target.value.toUpperCase())} placeholder={t('Plat kendaraan')} />
-                      <button className="mobile-primary-button" type="submit" disabled={statusBusy}>{statusBusy ? t('Mencari...') : t('Cek status')}</button>
+                      <div className="mobile-field"><span>{t('Kode booking (opsional)')}</span><label className="status-code-input"><Search size={18} /><input value={statusCode} onChange={(event) => setStatusCode(event.target.value.toUpperCase())} placeholder="RJW-001" /></label></div>
+                      <div className="mobile-field"><span>{t('Nomor telepon saat booking')}</span><input className="mobile-status-contact-input" value={statusPhone} onChange={(event) => setStatusPhone(event.target.value)} placeholder="0812 3456 7890" inputMode="tel" /></div>
+                      <div className="mobile-field"><span>{t('Plat kendaraan')}</span><input className="mobile-status-contact-input" value={statusPlate} onChange={(event) => setStatusPlate(event.target.value.toUpperCase())} placeholder="B 1234 XX" /></div>
+                      <button className="mobile-primary-button full-width" type="submit" disabled={statusBusy || (!statusCode.trim() && (!statusPhone.trim() || !statusPlate.trim()))}>{statusBusy ? t('Mencari...') : t('Cek status')}</button>
                     </form>
                     {statusError && <p className="mobile-error" role="alert">{statusError}</p>}
-                    {statusResult && <div className="lookup-result"><span className="status-pulse" /><div><small>{bookingDisplayCode(statusResult)} · {statusResult.brand} {statusResult.model}</small><strong>{t(statusResult.status)}</strong><small>{new Date(`${statusResult.date}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long' })} · {statusResult.time} WIB</small></div></div>}
+                    {statusResult && (
+                      <div className="lookup-result">
+                        <small>{bookingDisplayCode(statusResult)} · {statusResult.brand} {statusResult.model}</small>
+                        <strong>{t(statusResult.status)}</strong>
+                        <small>{new Date(`${statusResult.date}T00:00:00Z`).toLocaleDateString(locale, { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' })} · {statusResult.time.slice(0, 5)} WIB</small>
+                      </div>
+                    )}
                   </div>
-                  <div className="mobile-section-heading history-heading"><div><span className="mobile-eyebrow">{t('AKUN SAYA')}</span><h2>{t('Riwayat servis')}</h2></div>{session && <span className="history-count">{bookings.length}</span>}</div>
+                  <div className="mobile-section-heading history-sub-heading"><div><span className="mobile-eyebrow">{t('AKUN SAYA')}</span><h2>{t('Riwayat servis')}</h2></div>{session && <span className="history-count">{bookings.length}</span>}</div>
                   {!session ? (
-                    <div className="history-login-card"><span className="history-login-icon"><UserRound size={20} /></span><strong>{t('Simpan riwayatmu.')}</strong><p>{t('Masuk ke akun pelanggan untuk melihat semua booking dan statusnya di satu tempat.')}</p><button className="mobile-primary-button" onClick={() => changeScreen('account')}>{t('Masuk akun')} <ArrowRight size={16} /></button></div>
-                  ) : bookings.length ? (
-                    <div className="booking-history-list">{bookings.map((item, index) => <motion.div key={item.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * .04 }}><BookingCard booking={item} language={language} /></motion.div>)}</div>
+                    <div className="history-empty-state"><strong>{t('Simpan riwayatmu.')}</strong><p>{t('Masuk ke akun pelanggan untuk melihat booking dan statusnya di satu tempat.')}</p><button className="mobile-primary-button" onClick={() => changeScreen('account')}>{t('Masuk akun')}</button></div>
                   ) : (
-                    <div className="empty-history-card"><CalendarDays size={24} /><strong>{t('Belum ada riwayat servis')}</strong><p>{t('Booking pertamamu akan muncul di halaman ini.')}</p><button className="mobile-secondary-button" onClick={() => changeScreen('booking')}>{t('Buat booking')}</button></div>
+                    <>
+                      {bookings.length > 0 && (
+                        <div className="history-filter-tools">
+                          <label className="history-search-field"><Search size={18} /><input value={historyQuery} onChange={(event) => setHistoryQuery(event.target.value)} placeholder={t('Cari booking')} aria-label={t('Cari booking')} /></label>
+                          <div className="history-filter-chips" role="group" aria-label={t('Filter riwayat booking')}>
+                            {([['ALL', 'Semua'], ['ACTIVE', 'Aktif'], ['COMPLETED', 'Selesai'], ['CANCELLED', 'Dibatalkan']] as const).map(([value, label]) => (
+                              <button type="button" key={value} aria-pressed={historyFilter === value} className={historyFilter === value ? 'history-filter-chip selected' : 'history-filter-chip'} onClick={() => setHistoryFilter(value)}>{t(label)}</button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {bookings.length === 0 ? (
+                        <div className="history-empty-state"><strong>{t('Belum ada riwayat servis')}</strong><p>{t('Booking pertamamu akan muncul di halaman ini.')}</p><button className="mobile-primary-button" onClick={() => changeScreen('booking')}>{t('Buat booking')}</button></div>
+                      ) : filteredBookings.length === 0 ? (
+                        <div className="history-empty-state"><strong>{t('Tidak ada booking yang cocok')}</strong><p>{t('Ubah kata pencarian atau pilih filter lain.')}</p><button className="mobile-primary-button" onClick={() => { setHistoryQuery(''); setHistoryFilter('ALL') }}>{t('Hapus pencarian')}</button></div>
+                      ) : (
+                        <div className="booking-history-list">{filteredBookings.map((item, index) => <motion.div key={item.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * .04 }}><BookingCard booking={item} language={language} /></motion.div>)}</div>
+                      )}
+                    </>
                   )}
-                  <div className="mobile-address-card"><MapPin size={17} /><div><strong>NEW RAJAWALI MOTOR · Kebumen</strong><small>Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia</small></div><a href="https://www.google.com/maps/search/?api=1&query=-7.665361,109.661494" target="_blank" rel="noreferrer" aria-label={t('Lihat lokasi')}><ArrowRight size={16} /></a></div>
+                  {accountError && <p className="mobile-error" role="alert">{accountError}</p>}
+                  <div className="history-footer-card"><Wrench size={24} /><div><strong>NEW RAJAWALI MOTOR · Kebumen</strong><small>{WORKSHOP_ADDRESS}</small></div><a href={WORKSHOP_MAPS_URL} target="_blank" rel="noreferrer">{t('Peta')}</a></div>
                 </section>
               )}
 
@@ -2321,42 +2264,52 @@ function MobileApp() {
 
               {screen === 'chat' && (
                 <section className="mobile-chat-screen">
-                  <div className="mobile-page-heading">
-                    <div><span className="mobile-eyebrow">{t('BANTUAN NEW RAJAWALI MOTOR')}</span><h1>{chatMode === 'admin' && session ? t('Chat admin') : t('Chat asisten')}</h1></div>
-                    <span className="page-heading-icon"><MessageCircle size={20} /></span>
-                  </div>
-                  {!session && <p className="mobile-chat-notice" role="status">{t('FAQ tersedia tanpa login. Masuk untuk chat admin dan riwayat akun.')}</p>}
-                  {session && (
-                    <div className="mobile-chat-mode" role="tablist" aria-label={t('Jenis chat')}>
-                      <button type="button" role="tab" aria-selected={chatMode === 'assistant'} className={chatMode === 'assistant' ? 'active' : ''} onClick={() => setChatMode('assistant')}>
-                        <Sparkles size={14} /> {t('Asisten FAQ')}
-                      </button>
-                      <button type="button" role="tab" aria-selected={chatMode === 'admin'} className={chatMode === 'admin' ? 'active' : ''} onClick={() => setChatMode('admin')}>
-                        <MessageCircle size={14} /> {t('Admin')}
-                      </button>
-                    </div>
-                  )}
-                  {session && chatMode === 'admin' ? (
-                    <CustomerSupportChat userId={session.user.id} t={t} locale={locale} whatsapp={customerServiceWhatsapp} />
+                  {chatMode === 'admin' ? (
+                    session ? (
+                      <CustomerSupportChat userId={session.user.id} t={t} locale={locale} darkTheme={theme === 'dark'} onBack={() => setChatMode('assistant')} />
+                    ) : (
+                      <>
+                        <div className="support-head-row">
+                          <button type="button" className="chat-back-link" onClick={() => setChatMode('assistant')}>{t('Kembali')}</button>
+                          <div><span className="mobile-eyebrow">{t('CHAT ADMIN')}</span><h1>{t('Bantuan langsung NEW RAJAWALI MOTOR')}</h1></div>
+                        </div>
+                        <div className="chat-guest-card">
+                          <strong>{t('Masuk untuk chat langsung')}</strong>
+                          <p>{t('Percakapan langsung dengan admin tersedia setelah masuk agar riwayat pesan tersimpan aman.')}</p>
+                          <button type="button" className="mobile-primary-button full-width" onClick={() => changeScreen('account')}>{t('Masuk / buat akun')}</button>
+                        </div>
+                      </>
+                    )
                   ) : (
                     <>
-                      <p className="mobile-chat-disclaimer">{t('Tanyakan hal umum seputar booking, servis, dan pembayaran. Asisten tidak dapat melihat status transaksi atau mengubah data.')}</p>
-                      <div className="mobile-chat-thread" aria-live="polite" ref={chatThreadRef}>
+                      <div className="chat-faq-head">
+                        <span className="mobile-eyebrow">{t('ASISTEN NEW RAJAWALI MOTOR')}</span>
+                        <h1>{t('Ada yang bisa dibantu?')}</h1>
+                        <p>{t('Tanyakan servis, booking, atau cara menggunakan aplikasi.')}</p>
+                      </div>
+                      <button type="button" className="native-outline-button" onClick={() => setChatMode('admin')}>{t('Chat langsung dengan admin')}</button>
+                      {!session && (
+                        <div className="chat-guest-card">
+                          <strong>{t('FAQ siap menjawab tanpa login')}</strong>
+                          <p>{t('Masuk untuk chat langsung dengan admin. WhatsApp juga tetap tersedia.')}</p>
+                          <button type="button" className="mobile-primary-button full-width" onClick={() => changeScreen('account')}>{t('Masuk / buat akun')}</button>
+                          <a className="native-outline-button" href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer">{t('Hubungi admin')}</a>
+                        </div>
+                      )}
+                      <div className="mobile-chat-thread faq-thread" aria-live="polite" ref={chatThreadRef}>
                         {chatMessages.length === 0 ? (
-                          <div className="mobile-chat-welcome">
-                            <Sparkles size={20} />
-                            <strong>{t('Halo, ada yang bisa dibantu?')}</strong>
-                            <div className="mobile-chat-quick-prompts">
-                              {['Bagaimana cara booking servis?', 'Bagaimana status pembayaran diverifikasi?', 'Apa yang perlu disiapkan sebelum servis?'].map((prompt) => (
-                                <button key={prompt} type="button" onClick={() => { sendChat(prompt) }}>{t(prompt)}</button>
+                          <>
+                            <div className="mobile-chat-message assistant">
+                              <p>{t('Halo! Saya asisten NEW RAJAWALI MOTOR. Saya bisa membantu pertanyaan umum. Untuk harga, ketersediaan jadwal, atau status kendaraan yang spesifik, saya akan arahkan ke admin.')}</p>
+                            </div>
+                            <div className="faq-quick-prompts">
+                              {['Servis apa saja yang tersedia?', 'Bagaimana cara membuat booking?', 'Metode pembayaran apa yang tersedia?'].map((prompt) => (
+                                <button key={prompt} type="button" className="faq-quick-prompt" onClick={() => { sendChat(prompt) }}>{t(prompt)}</button>
                               ))}
                             </div>
-                          </div>
+                          </>
                         ) : chatMessages.map((message, index) => (
                           <div className={`mobile-chat-message ${message.role}`} key={`${index}-${message.role}`}>
-                            {(index === 0 || chatMessages[index - 1].role !== message.role) && (
-                              <small>{message.role === 'assistant' ? 'FAQ NEW RAJAWALI MOTOR' : t('Anda')}</small>
-                            )}
                             <p>{message.content}</p>
                             {typeof message.at === 'number' && (
                               <time dateTime={new Date(message.at).toISOString()}>
@@ -2366,20 +2319,17 @@ function MobileApp() {
                           </div>
                         ))}
                       </div>
-                      <form className="mobile-chat-composer" onSubmit={submitChat}>
-                        <label htmlFor="mobile-chat-input">{t('Pesan')}</label>
+                      <form className="chat-composer-row" onSubmit={submitChat}>
                         <textarea
-                          className="field-input"
                           id="mobile-chat-input"
+                          aria-label={t('Tulis pesan')}
                           value={chatInput}
                           onChange={(event) => setChatInput(event.target.value)}
-                          placeholder={t('Tulis pertanyaan...')}
+                          placeholder={t('Tulis pesan')}
                           maxLength={1000}
-                          rows={2}
+                          rows={1}
                         />
-                        <button className="mobile-primary-button full-width" type="submit" disabled={!chatInput.trim()}>
-                          {t('Kirim pesan')} <ArrowRight size={17} />
-                        </button>
+                        <button className="mobile-primary-button" type="submit" disabled={!chatInput.trim()}>{t('Kirim')}</button>
                       </form>
                       <div className="mobile-help-card"><MessageCircle size={18} /><div><strong>{t('Butuh bantuan langsung?')}</strong><small>{t('Hubungi admin NEW RAJAWALI MOTOR via WhatsApp.')}</small></div><a href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer" aria-label="Chat WhatsApp"><ArrowRight size={16} /></a></div>
                     </>
@@ -2391,8 +2341,8 @@ function MobileApp() {
 
           <nav className="mobile-tabbar" aria-label="Navigasi aplikasi">
             <TabButton label={t('Beranda')} active={screen === 'home' || screen === 'service'} onClick={() => changeScreen('home')}><Home size={20} /></TabButton>
-            <TabButton label={t('Booking')} active={screen === 'booking'} onClick={() => changeScreen('booking')}><CalendarDays size={20} /></TabButton>
-            <TabButton label={t('Riwayat')} active={screen === 'history'} onClick={() => changeScreen('history')}><Clock3 size={20} /></TabButton>
+            <TabButton label={t('Booking')} active={screen === 'booking'} onClick={() => changeScreen('booking')}><CircleCheck size={20} /></TabButton>
+            <TabButton label={t('Riwayat')} active={screen === 'history'} onClick={() => changeScreen('history')}><History size={20} /></TabButton>
             <TabButton label={t('Chat')} active={screen === 'chat'} onClick={() => changeScreen('chat')}><MessageCircle size={20} /></TabButton>
             <TabButton label={t('Akun')} active={screen === 'account'} onClick={() => changeScreen('account')}><UserRound size={20} /></TabButton>
           </nav>
@@ -2796,10 +2746,10 @@ function TabButton({ label, active, onClick, children }: { label: string; active
       className={active ? 'mobile-tab active' : 'mobile-tab'}
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
-      whileTap={{ scale: .9 }}
-      transition={{ type: 'spring', stiffness: 520, damping: 28 }}
+      whileTap={{ scale: .94 }}
+      transition={{ type: 'spring', stiffness: 520, damping: 22 }}
     >
-      <motion.span animate={{ y: active ? -2 : 0, scale: active ? 1.08 : 1 }} transition={{ type: 'spring', stiffness: 420, damping: 24 }}>{children}</motion.span>
+      <span className="mobile-tab-icon">{children}</span>
       <small>{label}</small>
     </motion.button>
   )
@@ -2912,15 +2862,23 @@ function ServicePartArt({ kind, className }: { kind: ServicePartKind; className:
   )
 }
 
+function bookingStatusVariant(status: string): 'success' | 'warning' | 'danger' | 'info' {
+  const normalized = status.toLowerCase()
+  if (['batal', 'ditolak', 'declined', 'failed', 'void'].some((key) => normalized.includes(key))) return 'danger'
+  if (['tunggu', 'pending', 'belum dibayar', 'unpaid'].some((key) => normalized.includes(key))) return 'warning'
+  if (['selesai', 'dibayar', 'lunas', 'paid', 'approved'].some((key) => normalized.includes(key))) return 'success'
+  return 'info'
+}
+
 function BookingCard({ booking, language }: { booking: Booking; language: 'id' | 'en' }) {
   const statusIndex = bookingStatuses.indexOf(booking.status)
   const locale = language === 'en' ? 'en-US' : 'id-ID'
   return localizeUiNode((
     <article className="booking-card">
-      <div className="booking-card-top"><span className="booking-card-icon"><CarFront size={19} /></span><span className="booking-status-badge"><i />{translateUi(booking.status, language)}</span></div>
+      <div className="booking-card-top"><Wrench size={24} /><span className={`booking-status-badge variant-${bookingStatusVariant(booking.status)}`}>{translateUi(booking.status, language)}</span></div>
       <strong>{booking.brand} {booking.model}</strong>
       <small>{booking.plate} <span>·</span> {booking.service}</small>
-      <div className="booking-card-bottom"><span><CalendarDays size={14} /> {new Date(`${booking.date}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</span><span><Clock3 size={14} /> {booking.time}</span><span className="booking-card-code">{bookingDisplayCode(booking)}</span></div>
+      <div className="booking-card-bottom"><span>{new Date(`${booking.date}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</span><span>{booking.time.slice(0, 5)}</span><span className="booking-card-code">{bookingDisplayCode(booking)}</span></div>
       <div className="booking-timeline" aria-label={`Tahap status ${Math.max(1, statusIndex + 1)} dari ${bookingStatuses.length}`}>
         <i className="timeline-active" style={{ width: `${Math.min(100, Math.max(12, ((statusIndex + 1) / bookingStatuses.length) * 100))}%` }} />
       </div>

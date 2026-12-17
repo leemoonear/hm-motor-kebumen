@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&family=Poppins:ital,wght@0,500;0,600;1,700&display=swap');
 
 :root {
   color-scheme: dark;
@@ -1695,3 +1695,673 @@ img, svg, video { max-width: 100%; }
   }
   .mobile-app .mobile-app-content > .mobile-tabbar .mobile-tab small { font-size: 9.5px; }
 }
+
+/* ===== PHASE 6 — native chrome exact (2026-12): RajawaliFloatingHeader
+   (margin h12/v10, radius 18, gradient #141414->#1C1C1C, border #292929,
+   shadow 6dp, padding h16/v6, logo lockup 176dp, bare theme IconButton,
+   36dp avatar) + CustomerBottomBarItem (item radius 14, blue@12% bg,
+   34dp icon pill radius 11 bg blue@18%, icon 20dp, label 9.5/12).
+   Customer column padding h18 seperti LazyColumn native. ===== */
+.mobile-app .mobile-topbar {
+  top: calc(10px + env(safe-area-inset-top)); left: 12px; right: 12px;
+  height: 71px; min-height: 71px; padding: 6px 16px;
+  border-radius: 18px; border: 1px solid #292929;
+  background: linear-gradient(90deg, #141414, #1C1C1C);
+  box-shadow: 0 6px 18px rgba(0,0,0,.45);
+}
+.mobile-app.theme-light .mobile-topbar {
+  background: linear-gradient(90deg, #141414, #1C1C1C); border-color: #292929;
+}
+@media screen and (min-width: 1000px) {
+  .mobile-app .mobile-topbar { top: calc(10px + env(safe-area-inset-top)); height: 71px; min-height: 71px; padding: 6px 16px; }
+  .mobile-app .mobile-topbar.topbar-hidden { height: 71px; min-height: 71px; padding: 6px 16px; }
+}
+.mobile-app .mobile-brand-text { width: 176px; height: 59px; }
+.mobile-app .mobile-brand-mark { height: 59px; }
+.mobile-app .mobile-brand-mark img { height: 59px; }
+.mobile-app .mobile-topbar .mobile-theme-toggle {
+  width: 40px; height: 40px; flex: 0 0 40px;
+  background: transparent; border: 0; border-radius: 50%;
+  color: #FFFFFF; box-shadow: none;
+}
+.mobile-app .mobile-topbar .mobile-theme-toggle svg { width: 22px; height: 22px; }
+.mobile-app .mobile-topbar .mobile-topbar-avatar {
+  width: 36px; height: 36px; flex: 0 0 36px;
+  background: #292929; border: 0; color: #FFFFFF; box-shadow: none;
+}
+.mobile-app .mobile-topbar .mobile-topbar-avatar > span { font-size: 14px; font-weight: 700; color: #FFFFFF; }
+.mobile-app .mobile-screen { padding: calc(91px + env(safe-area-inset-top)) 18px 34px; }
+.mobile-app-content { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+
+/* Floating downbar: outer padding h12/v6 (bar width = column - 24),
+   row padding h6/v6 -> bar padding 6px; item radius 14. */
+.mobile-app .mobile-tabbar {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: min(calc(100% - 24px), 496px);
+  bottom: calc(6px + env(safe-area-inset-bottom));
+  padding: 6px; border-radius: 20px;
+  box-shadow: 0 10px 24px rgba(0,0,0,.45);
+}
+@media screen and (min-width: 700px) {
+  .mobile-app .mobile-tabbar { width: min(calc(100% - 24px), 496px); bottom: calc(6px + env(safe-area-inset-bottom)); }
+}
+.mobile-app .mobile-tab {
+  padding: 5px 0; gap: 4px; border-radius: 14px; color: #8E8E8E;
+}
+.mobile-app .mobile-tab .mobile-tab-icon {
+  width: 34px; height: 34px; border-radius: 11px;
+  display: grid; place-items: center;
+  transition: background .22s ease;
+}
+.mobile-app .mobile-tab svg {
+  width: 20px; height: 20px; color: #9A9A9A;
+  transition: color .22s ease, transform .2s ease;
+}
+.mobile-app .mobile-tab small { font-size: 9.5px; line-height: 12px; color: #8E8E8E; }
+.mobile-app .mobile-tab.active { background: rgba(22,119,255,.12); color: #FFFFFF; }
+.mobile-app.theme-light .mobile-tab.active { background: rgba(22,119,255,.12); color: #FFFFFF; }
+.mobile-app .mobile-tab.active .mobile-tab-icon { background: rgba(22,119,255,.18); }
+.mobile-app .mobile-tab.active svg { color: #1677FF; transform: scale(1.08); }
+.mobile-app .mobile-tab.active small { color: #FFFFFF; }
+.mobile-app button.mobile-tab:active { transform: none; }
+
+/* Greeting (native HomeScreen item 1): eyebrow 10px Bold ls1.1 BrandRed,
+   name Manrope ExtraBold 16px, subtitle Muted 11px. No star. */
+.mobile-app .mobile-greeting { margin: 0 0 12px; }
+.mobile-app .mobile-greeting .mobile-eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 1.1px; }
+.mobile-app .mobile-greeting h1 { font: 800 16px/1.3 'Manrope', sans-serif; letter-spacing: 0; margin: 2px 0; }
+.mobile-app .mobile-greeting p { font-size: 11px; }
+
+/* ===== PHASE 6b — native HomeScreen: HeroAdBanner + 3-col service cards +
+   info cards in native order (gap 12 antara item LazyColumn). ===== */
+.mobile-app { --svc-ink: #FFFFFF; }
+.mobile-app.theme-light { --svc-ink: #111111; }
+.mobile-app .mobile-home { display: flex; flex-direction: column; gap: 12px; }
+.mobile-app .mobile-home > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+
+/* Poppins untuk hero (font banner native) */
+.hero-ad-card, .hero-ad-card button { font-family: 'Poppins', 'DM Sans', sans-serif; }
+.hero-ad-card {
+  position: relative; overflow: hidden; isolation: isolate;
+  border-radius: 20px; background: #101216; border: 0;
+  box-shadow: 0 6px 18px rgba(0,0,0,.4);
+  padding: 12px;
+}
+.hero-backdrop-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.hero-ad-stage { position: relative; z-index: 1; height: 112px; }
+.hero-ad-slide-wrap { position: absolute; inset: 0; }
+.hero-ad-slide {
+  display: flex; align-items: center; gap: 8px; width: 100%; height: 100%;
+  padding: 0 2px; border: 0; background: transparent; color: #fff; text-align: left; cursor: pointer;
+}
+.hero-ad-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; padding-left: 4px; }
+.hero-ad-pill {
+  display: inline-block; background: #0050A8; color: #fff; border-radius: 50px;
+  font-family: 'Poppins', sans-serif; font-weight: 500; font-size: 8px; line-height: 11px;
+  letter-spacing: .8px; padding: 2px 8px; margin-bottom: 3px; white-space: nowrap;
+}
+.hero-ad-title {
+  font-family: 'Poppins', sans-serif; font-style: italic; font-weight: 700; font-size: 18px; line-height: 22px;
+  color: #fff; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.hero-ad-speedline {
+  display: block; width: 72px; height: 3px; margin: 3px 0;
+  background: linear-gradient(90deg, #EE0015, #EE0015, transparent);
+  transform-origin: left center;
+}
+.hero-ad-note {
+  font-family: 'Poppins', sans-serif; font-weight: 500; font-size: 10px; line-height: 14px; color: #D5DAE4;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+.hero-ad-cta { font-family: 'Poppins', sans-serif; font-weight: 500; font-size: 9.5px; line-height: 14px; color: #6FB1FF; }
+.hero-ad-visual { flex: 0 0 150px; width: 150px; height: 90px; animation: heroPop .6s ease both; }
+.hero-ad-visual .service-card-visual { width: 100%; height: 100%; }
+.hero-car-slide { position: relative; width: 100%; height: 100%; }
+.hero-car-drive { position: absolute; inset: 0; animation: heroCarIn .9s cubic-bezier(.4,0,.2,1) both; }
+.hero-car-bob { width: 100%; height: 100%; animation: heroBob .9s cubic-bezier(.4,0,.2,1) infinite alternate; }
+.hero-car-svg { width: 100%; height: 100%; overflow: visible; }
+.hero-car-copy {
+  position: absolute; left: 8px; bottom: 2px; width: 170px; z-index: 2;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+}
+.hero-car-pill { font-size: 7px; line-height: 9px; letter-spacing: .7px; padding: 1px 7px; margin-bottom: 0; }
+.hero-car-title {
+  font-family: 'Poppins', sans-serif; font-style: italic; font-weight: 700; font-size: 12px; line-height: 15px; color: #fff;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.hero-car-speedline {
+  display: block; width: 56px; height: 2px;
+  background: linear-gradient(90deg, #EE0015, #EE0015, transparent);
+  transform-origin: left center;
+}
+.hero-ad-bottom { position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 8px; margin-top: 8px; }
+.hero-ad-bottom-left { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.hero-ad-bottom-left p {
+  margin: 0; font-family: 'Poppins', sans-serif; font-weight: 500; font-size: 9.5px; line-height: 13px; color: #C9CCD1;
+}
+.hero-ad-book {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: #EE0015; color: #fff; border: 0; border-radius: 10px;
+  font-family: 'Poppins', sans-serif; font-style: italic; font-weight: 700; font-size: 11px;
+  padding: 7px 11px; cursor: pointer;
+}
+.hero-ad-book:active { transform: scale(.97); }
+.hero-ad-dots { display: flex; align-items: center; flex: 0 0 auto; }
+.hero-ad-dot-btn { border: 0; background: transparent; padding: 8px 2px; cursor: pointer; display: grid; place-items: center; }
+.hero-ad-dot {
+  display: block; height: 5px; width: 5px; border-radius: 999px; background: rgba(255,255,255,.35);
+  transition: width .3s ease, background .3s ease;
+}
+.hero-ad-dot.active { width: 14px; background: #EE0015; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .hero-reveal { animation: heroReveal .45s linear both; }
+  .hero-reveal-x { animation: heroRevealX .5s linear both; }
+  .hero-wheel-spin { animation: svcSpin 1.8s linear infinite; transform-box: fill-box; transform-origin: center; }
+  .hero-car-shine-rect { animation: shineSweep 3.6s linear infinite; }
+  .hero-lamp-blue { animation: lampFlicker .44s ease-in-out infinite alternate; }
+  .hero-lamp-red { animation: lampFlicker .44s ease-in-out infinite alternate-reverse; }
+  .hero-streak { animation: streakSweep 4s linear infinite; }
+  .hero-dust { animation: dustDrift 2.6s ease-in-out infinite alternate; }
+}
+@keyframes heroReveal { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes heroRevealX { from { opacity: 0; transform: scaleX(0); } to { opacity: 1; transform: scaleX(1); } }
+@keyframes heroPop { 0% { transform: scale(.7); opacity: 0; } 50% { transform: scale(1.12); opacity: .6; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes heroCarIn { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes heroBob { from { transform: translateY(0); } to { transform: translateY(3px); } }
+@keyframes shineSweep { from { transform: translateX(0); } to { transform: translateX(430px); } }
+@keyframes lampFlicker { from { opacity: .5; } to { opacity: 1; } }
+@keyframes streakSweep { from { transform: translateX(0); } to { transform: translateX(590px); } }
+@keyframes dustDrift { from { transform: translateY(0); opacity: .25; } to { transform: translateY(-7px); opacity: .8; } }
+
+/* Section headings native: eyebrow 10px ls1, title Manrope Bold 20px */
+.mobile-app .mobile-section-heading { margin: 0; }
+.mobile-app .mobile-section-heading .mobile-eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 1px; }
+.mobile-app .mobile-section-heading h2 { font: 700 20px/1.25 'Manrope', sans-serif; letter-spacing: 0; margin: 2px 0 0; }
+.mobile-app .subtle-link { color: var(--mobile-accent-text); font-size: 14px; font-weight: 600; }
+
+/* Service cards native: height 118, radius 18, Panel bg, pad 10 gap 5,
+   visual box 40px animated scene, title 12/15 Bold h30, note 10/13 muted. */
+.mobile-app .mobile-service-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 0; }
+.mobile-app .mobile-service-card {
+  height: 118px; min-height: 118px; padding: 10px; border-radius: 18px;
+  border: 1px solid var(--mobile-border);
+  background: var(--mobile-panel);
+  display: flex; flex-direction: column; gap: 5px; text-align: left; color: inherit;
+}
+.mobile-app .mobile-service-card:hover { border-color: var(--mobile-border); box-shadow: none; }
+.mobile-app .mobile-service-card .service-visual { display: block; width: 100%; height: 40px; flex: 0 0 40px; transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+.mobile-app .mobile-service-card:active .service-visual { transform: scale(1.12); }
+.mobile-app .mobile-service-card .service-visual .service-card-visual { width: 100%; height: 100%; overflow: visible; }
+.mobile-app .mobile-service-card strong {
+  font-size: 12px; line-height: 15px; font-weight: 700; height: 30px; min-height: 30px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.mobile-app .mobile-service-card small { margin-top: 0; font-size: 10px; line-height: 13px; color: var(--mobile-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mobile-app .mobile-service-card:hover .service-icon-wrap { transform: none; background: none; }
+
+/* ServiceCardVisual scene styling + motion (6s loop, reduced-motion static) */
+.service-card-visual { overflow: visible; }
+.svcvis-ink { stroke: var(--svc-ink); stroke-width: 3.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.svcvis-blue { stroke: #1677FF; stroke-width: 3.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.svcvis-bluefill { fill: #1677FF; }
+.svcvis-soft { fill: var(--mobile-panel-soft); stroke: var(--svc-ink); stroke-width: 3; opacity: 1; }
+@media screen and (prefers-reduced-motion: reduce) {
+  .hero-car-drive, .hero-car-bob, .hero-ad-visual { animation: none !important; }
+}
+.svcvis-gauge-track { stroke: var(--mobile-muted); stroke-opacity: .45; stroke-width: 8; fill: none; stroke-linecap: round; }
+.svcvis-text { fill: var(--mobile-muted); font: 600 11px 'DM Sans', sans-serif; }
+.svcvis-fallback { display: grid; place-items: center; color: #1677FF; width: 100%; height: 100%; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .svcvis-piston { animation: pistonPump .9s ease-in-out infinite alternate; }
+  .svcvis-gear { animation: svcSpin 6s linear infinite; transform-box: fill-box; transform-origin: center; }
+  .svcvis-spark { animation: svcPulse 1.2s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+  .svcvis-needle { animation: gaugeNeedle 1.8s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: bottom center; }
+  .svcvis-oil-bottle { animation: oilSway 2.4s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+  .svcvis-oil-stream { stroke-dasharray: 4 3; animation: oilStream .9s linear infinite; }
+  .svcvis-oil-drop { animation: oilDrop 1.8s ease-in infinite; }
+  .svcvis-disc { animation: discSpin 3s linear infinite; transform-box: fill-box; transform-origin: center; }
+  .svcvis-sparkles { animation: sparklePulse 1.6s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+  .svcvis-bolt { animation: svcFlicker 1.6s ease-in-out infinite; }
+  .svcvis-charge { animation: chargeBar 2.4s linear infinite; }
+  .svcvis-plug { animation: plugSlide 3s ease-in-out infinite; }
+  .svcvis-road { animation: roadDash 1.2s linear infinite; }
+  .svcvis-wheel-lift { animation: wheelLift 1.4s ease-in-out infinite alternate; }
+  .svcvis-strut { animation: svcCompress 1.4s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: top center; }
+  .svcvis-fan { animation: svcSpin 3s linear infinite; transform-box: fill-box; transform-origin: center; }
+  .svcvis-flow { animation: flowDash 1.1s linear infinite; }
+  .svcvis-carshine { animation: shineSweep 3s linear infinite; }
+  .svcvis-headlight { animation: svcPulse 1.4s ease-in-out infinite alternate; }
+  .svcvis-underglow { animation: underglowPulse 2s ease-in-out infinite alternate; }
+  .svcvis-pad { animation: padTravel 2.2s ease-in-out infinite alternate; }
+}
+@keyframes pistonPump { from { transform: translateY(0); } to { transform: translateY(10px); } }
+@keyframes gaugeNeedle { from { transform: rotate(-38deg); } to { transform: rotate(48deg); } }
+@keyframes discSpin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+@keyframes sparklePulse { from { opacity: .25; transform: scale(.8); } to { opacity: 1; transform: scale(1.15); } }
+@keyframes chargeBar { 0% { opacity: .15; } 35% { opacity: 1; } 100% { opacity: 1; } }
+@keyframes plugSlide { 0%, 100% { transform: translateX(14px); } 30%, 70% { transform: translateX(0); } }
+@keyframes roadDash { to { stroke-dashoffset: -28; } }
+@keyframes wheelLift { from { transform: translateY(0); } to { transform: translateY(-9px); } }
+@keyframes flowDash { to { stroke-dashoffset: -11; } }
+@keyframes underglowPulse { from { opacity: .5; } to { opacity: 1; } }
+@keyframes padTravel { from { transform: translateX(-34px); } to { transform: translateX(34px); } }
+
+/* Native info cards (home): radius 18 Panel, pad 16 gap 8, header row
+   icon BrandRed + Bold title; body Muted 12/18. */
+.mobile-app .native-info-card {
+  border: 1px solid var(--mobile-border); border-radius: 18px;
+  background: var(--mobile-panel); padding: 16px;
+  display: flex; flex-direction: column; gap: 8px; margin: 0;
+}
+.mobile-app .native-info-head { display: flex; align-items: center; gap: 8px; }
+.mobile-app .native-info-head svg { color: var(--mobile-accent-text); flex: 0 0 auto; }
+.mobile-app .native-info-head strong { font-size: 16px; font-weight: 700; }
+.mobile-app .native-info-card p { margin: 0; color: var(--mobile-muted); font-size: 12px; line-height: 18px; }
+.mobile-app .native-outline-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 46px; padding: 0 16px; border-radius: 12px;
+  border: 1px solid var(--mobile-border); background: transparent;
+  color: var(--mobile-accent-text); font-size: 14px; font-weight: 600; text-decoration: none;
+}
+.mobile-app .native-check-card { flex-direction: row; align-items: center; gap: 13px; padding: 12px; }
+.mobile-app .native-check-icon {
+  width: 64px; height: 64px; flex: 0 0 64px; border-radius: 17px;
+  background: var(--mobile-panel-soft); display: grid; place-items: center; color: var(--mobile-accent-text);
+}
+.mobile-app .native-check-card .native-check-eyebrow { color: var(--mobile-accent-text); font-size: 10px; font-weight: 700; letter-spacing: .7px; }
+.mobile-app .native-check-card .native-check-title { color: inherit; font-size: 13px; font-weight: 600; line-height: 18px; }
+.mobile-app .native-check-card .native-check-sub { color: var(--mobile-muted); font-size: 11px; }
+.mobile-app .native-check-copy { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.mobile-app .native-transparent-card { flex-direction: row; align-items: center; gap: 12px; padding: 15px; border-radius: 16px; }
+.mobile-app .native-transparent-card > svg { color: var(--mobile-accent-text); flex: 0 0 auto; }
+.mobile-app .native-transparent-card strong { font-size: 16px; font-weight: 700; display: block; }
+.mobile-app .native-transparent-card p { font-size: 12px; line-height: 18px; }
+
+/* PaymentMethodsCard native shell */
+.mobile-app .native-payment-card {
+  border: 1px solid var(--mobile-border); border-radius: 16px;
+  background: var(--mobile-panel); padding: 15px; margin: 0;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.mobile-app .native-payment-head { display: flex; align-items: center; gap: 8px; }
+.mobile-app .native-payment-head svg { color: var(--mobile-accent-text); }
+.mobile-app .native-payment-head strong { font-size: 16px; font-weight: 700; }
+.mobile-app .native-payment-card .mobile-payment-details { display: flex; flex-direction: column; gap: 12px; }
+.mobile-app .native-payment-card .mobile-payment-bank,
+.mobile-app .native-payment-card .mobile-payment-qris { border: 0; background: transparent; padding: 0; border-radius: 0; gap: 4px; }
+.mobile-app .native-payment-card .mobile-payment-bank strong { font-size: 14px; font-weight: 700; color: inherit; }
+.mobile-app .native-payment-card .mobile-payment-bank b { font: 700 16px 'DM Sans', sans-serif; letter-spacing: 0; }
+.mobile-app .native-payment-card .mobile-payment-bank small,
+.mobile-app .native-payment-card .mobile-payment-qris small { font-size: 12px; line-height: 18px; color: var(--mobile-muted); }
+.mobile-app .native-payment-card .mobile-payment-qris strong { color: inherit; font-size: 14px; }
+.mobile-app .native-payment-foot { margin: 0; color: var(--mobile-muted); font-size: 11px; line-height: 17px; }
+
+/* Empty latest-booking card + bottom help TextButton (native) */
+.mobile-app .empty-booking-card {
+  border: 1px solid var(--mobile-border); border-radius: 18px; background: var(--mobile-panel);
+  padding: 17px; gap: 12px; margin: 0;
+}
+.mobile-app .empty-booking-card > svg { color: var(--mobile-accent-text); }
+.mobile-app .empty-booking-card .empty-booking-icon { display: none; }
+.mobile-app .empty-booking-card strong { font-size: 16px; font-weight: 700; }
+.mobile-app .empty-booking-card small { color: var(--mobile-muted); font-size: 12px; }
+.mobile-app .native-help-link {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 44px; padding: 8px;
+  color: var(--mobile-accent-text); font-size: 14px; font-weight: 600; text-decoration: none;
+}
+.mobile-app.theme-light .native-info-card p,
+.mobile-app.theme-light .native-payment-card .mobile-payment-bank small { color: var(--mobile-muted); }
+
+/* ===== PHASE 6c — native BOOKING (4 steps) + calendar dialog ===== */
+/* Calendar dialog (inverted palette via --dlg-* vars set inline) */
+.cal-dialog-backdrop {
+  position: fixed; inset: 0; z-index: 120;
+  background: rgba(0,0,0,.35);
+  display: grid; place-items: center;
+  padding: 0 24px;
+}
+.cal-dialog-card {
+  width: min(100%, 380px); border-radius: 24px; border: 0;
+  background: var(--dlg-panel); color: var(--dlg-ink);
+  padding: 16px; display: flex; flex-direction: column; gap: 12px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.45);
+  animation: calDialogIn .22s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes calDialogIn { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+@media screen and (prefers-reduced-motion: reduce) { .cal-dialog-card { animation: none; } }
+.cal-dialog-head { display: flex; align-items: center; gap: 4px; }
+.cal-dialog-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cal-dialog-title span { color: var(--dlg-accent); font-size: 10px; font-weight: 700; letter-spacing: 1px; }
+.cal-dialog-title strong { font-size: 18px; font-weight: 700; line-height: 24px; }
+.cal-dialog-nav {
+  width: 40px; height: 40px; flex: 0 0 40px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--dlg-ink); display: grid; place-items: center; cursor: pointer;
+}
+.cal-dialog-nav:disabled { opacity: .3; cursor: default; }
+.cal-dialog-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); }
+.cal-dialog-weekdays span { text-align: center; color: var(--dlg-muted); font-size: 11px; font-weight: 600; }
+.cal-dialog-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.cal-dialog-day {
+  aspect-ratio: 1; margin: 2px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--dlg-ink);
+  font-size: 13px; font-weight: 400; cursor: pointer;
+  display: grid; place-items: center;
+}
+.cal-dialog-day.today { box-shadow: inset 0 0 0 1px var(--dlg-accent); font-weight: 700; }
+.cal-dialog-day.selected { background: var(--dlg-accent); color: #FFFFFF; font-weight: 700; }
+.cal-dialog-day:disabled { color: var(--dlg-muted); opacity: .4; cursor: default; }
+.cal-dialog-foot { display: flex; justify-content: flex-end; }
+.cal-dialog-cancel {
+  border: 0; background: transparent; color: var(--dlg-deep);
+  font-size: 14px; font-weight: 500; padding: 8px 12px; cursor: pointer;
+}
+
+/* Booking screen native (pad h18 v16 gap 14 handled by .mobile-screen) */
+.mobile-app .booking-screen { display: flex; flex-direction: column; gap: 14px; }
+.mobile-app .booking-heading { margin: 0; gap: 10px; }
+.mobile-app .booking-back-btn {
+  flex: 0 0 auto; min-height: 36px; padding: 8px 13px; border-radius: 12px;
+  border: 1px solid var(--mobile-border); background: transparent; color: inherit;
+  font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.mobile-app .booking-heading .mobile-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+.mobile-app .booking-heading h1 { font-size: 23px; line-height: 28px; margin: 2px 0 0; }
+.mobile-app .booking-progress { display: flex; gap: 7px; margin: 0; }
+.mobile-app .booking-progress .progress-step {
+  flex: 1; height: 5px; border-radius: 999px; background: var(--mobile-panel-soft);
+  transition: background .22s ease;
+}
+.mobile-app .booking-progress .progress-step.active { background: var(--mobile-accent-text); }
+.mobile-app .booking-step-label { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.mobile-app .booking-step-label span { color: var(--mobile-accent-text); font-size: 10px; font-weight: 700; letter-spacing: 1px; }
+.mobile-app .booking-step-label strong { font-size: 17px; font-weight: 700; }
+.mobile-app .mobile-form-section { display: flex; flex-direction: column; gap: 14px; padding: 0; border: 0; background: transparent; }
+.mobile-app .mobile-form-section h2 { font-size: 19px; font-weight: 700; margin: 0; font-family: 'DM Sans', sans-serif; letter-spacing: 0; }
+.mobile-app .mobile-form-section > p { margin: 0; color: var(--mobile-muted); font-size: 14px; line-height: 20px; }
+.mobile-app .booking-helper { margin: 0; color: var(--mobile-muted); font-size: 12px; line-height: 18px; }
+
+/* Step 0 service rows: radius 15, selected bg PaleRed (panel-soft) */
+.mobile-app .booking-service-list { display: flex; flex-direction: column; gap: 12px; }
+.mobile-app .booking-service {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 14px; border-radius: 15px; text-align: left;
+  border: 1px solid var(--mobile-border); background: var(--mobile-panel); color: inherit;
+}
+.mobile-app .booking-service.selected { background: var(--mobile-panel-soft); border-color: var(--mobile-border); }
+.mobile-app.theme-light .booking-service.selected { background: var(--mobile-panel-soft); }
+.mobile-app .booking-service .service-icon-wrap {
+  width: auto; height: auto; flex: 0 0 auto; display: grid; place-items: center;
+  border: 0; background: transparent; border-radius: 0; color: var(--mobile-accent-text);
+  transition: transform .25s cubic-bezier(.2,.8,.2,1);
+}
+.mobile-app .booking-service.selected .service-icon-wrap { transform: scale(1.12); }
+.mobile-app .booking-service .booking-service-part { display: none; }
+.mobile-app .booking-service > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mobile-app .booking-service strong { font-size: 16px; font-weight: 700; }
+.mobile-app .booking-service small { color: var(--mobile-muted); font-size: 12px; }
+.mobile-app .booking-service > i {
+  flex: 0 0 auto; width: auto; height: auto; border: 0; border-radius: 0; background: transparent;
+  color: var(--mobile-accent-text); display: grid; place-items: center;
+}
+.mobile-app .booking-service > i svg { width: 20px; height: 20px; }
+
+/* Step 1 vehicle picker (outlined-button look with red Build icon) */
+.mobile-app .vehicle-picker { position: relative; }
+.mobile-app .vehicle-picker select {
+  height: 48px; min-height: 48px; border-radius: 12px; appearance: none;
+  padding-right: 44px;
+}
+.mobile-app .vehicle-picker select.placeholder-shown { color: var(--mobile-muted); }
+.mobile-app .vehicle-picker .vehicle-picker-icon {
+  position: absolute; right: 14px; bottom: 14px; pointer-events: none;
+  color: var(--mobile-accent-text); display: grid; place-items: center;
+}
+.mobile-app .vehicle-picker.no-label .vehicle-picker-icon { bottom: 15px; }
+
+/* Step 2 date button + time slots */
+.mobile-app .booking-date-button {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  min-height: 48px; padding: 8px 13px; border-radius: 12px;
+  border: 1px solid var(--mobile-border); background: var(--mobile-panel); color: inherit;
+  font-size: 14px; text-align: left; cursor: pointer;
+}
+.mobile-app .booking-date-button svg { color: var(--mobile-accent-text); flex: 0 0 auto; }
+.mobile-app .time-slot-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mobile-app .time-slot {
+  min-height: 42px; padding: 9px 4px; border-radius: 12px;
+  border: 1px solid var(--mobile-border); background: transparent; color: inherit;
+  font-size: 14px; text-align: center; cursor: pointer;
+}
+.mobile-app .time-slot.selected { color: var(--mobile-accent-text); font-weight: 700; background: transparent; border-color: var(--mobile-border); }
+.mobile-app .time-slot:disabled { opacity: .38; cursor: default; }
+.mobile-app .booking-account-note { margin: 0; color: var(--mobile-muted); font-size: 12px; line-height: 18px; }
+.mobile-app .booking-account-note.account-signin-link {
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 0; background: transparent; padding: 4px 0;
+  color: var(--mobile-accent-text); font-size: 14px; font-weight: 600; cursor: pointer; align-self: flex-start;
+}
+
+/* Step 3 summary card */
+.mobile-app .booking-summary-card {
+  border: 1px solid var(--mobile-border); border-radius: 18px;
+  background: var(--mobile-panel); padding: 16px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.mobile-app .booking-summary-row { display: flex; flex-direction: column; gap: 3px; }
+.mobile-app .booking-summary-row span { color: var(--mobile-muted); font-size: 12px; }
+.mobile-app .booking-summary-row strong { color: inherit; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.mobile-app .booking-summary-divider { height: 1px; background: var(--mobile-border); }
+.mobile-app .booking-summary-change {
+  align-self: flex-end; border: 0; background: transparent; padding: 4px 0;
+  color: var(--mobile-accent-text); font-size: 14px; font-weight: 600; cursor: pointer;
+}
+
+/* Footer: in-flow row (native), count muted left, primary right shape 13 */
+.mobile-app .booking-footer {
+  position: static; margin-top: 14px; padding: 0; border: 0; background: transparent;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  box-shadow: none; backdrop-filter: none;
+}
+.mobile-app .booking-footer-summary { display: block; }
+.mobile-app .booking-footer-summary strong { color: var(--mobile-muted); font-size: 14px; font-weight: 400; }
+.mobile-app .booking-footer-summary small { display: none; }
+.mobile-app .booking-footer .mobile-primary-button { border-radius: 13px; min-height: 44px; flex: 0 0 auto; }
+.mobile-app .mobile-form-section .mobile-field { margin: 0; }
+
+/* Submitted state: centered column, 56px check, code chip */
+.mobile-app .booking-success-card {
+  border: 0; background: transparent; box-shadow: none; border-radius: 0;
+  min-height: 58vh; padding: 20px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+}
+.mobile-app .booking-success-card .success-check { background: transparent; color: var(--mobile-accent-text); width: auto; height: auto; margin-bottom: 16px; display: grid; place-items: center; }
+.mobile-app .booking-success-card .mobile-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+.mobile-app .booking-success-card h2 { font-size: 25px; font-weight: 700; margin: 8px 0 0; font-family: 'DM Sans', sans-serif; }
+.mobile-app .booking-success-card p { color: var(--mobile-muted); font-size: 14px; margin: 6px 0 0; }
+.mobile-app .booking-success-card .mobile-booking-code {
+  display: inline-block; margin: 15px 0 10px; padding: 12px 18px;
+  background: var(--mobile-panel-soft); color: var(--mobile-ink, inherit); border-radius: 14px;
+  font-size: 16px; font-weight: 700;
+}
+.mobile-app .booking-success-card .success-detail { color: var(--mobile-muted); font-size: 14px; margin: 0 0 18px; display: block; }
+.mobile-app .booking-success-card .mobile-primary-button,
+.mobile-app .booking-success-card .mobile-secondary-button { width: 100%; border-radius: 14px; min-height: 48px; margin-top: 10px; }
+.mobile-app.theme-light .booking-success-card .mobile-booking-code { color: #111111; }
+.mobile-app:not(.theme-light) .booking-success-card .mobile-booking-code { color: #FFFFFF; }
+.mobile-app .booking-btn-spinner {
+  width: 16px; height: 16px; flex: 0 0 16px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.35); border-top-color: #FFFFFF;
+  animation: ptr-spin .7s linear infinite; display: inline-block;
+}
+@media screen and (min-width: 1000px) {
+  .mobile-app .mobile-topbar.topbar-hidden { height: 71px; min-height: 71px; }
+}
+
+/* ===== PHASE 6d — native HISTORY + BookingCard (§4) ===== */
+.mobile-app .history-screen { display: flex; flex-direction: column; gap: 14px; }
+.mobile-app .history-heading-top { margin: 0; gap: 10px; }
+.mobile-app .history-heading-top .mobile-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+.mobile-app .history-heading-top h1 { font-size: 24px; font-weight: 700; margin: 4px 0 0; }
+.mobile-app .status-search-card {
+  border: 1px solid var(--mobile-border); border-radius: 18px;
+  background: var(--mobile-panel); padding: 16px;
+  display: flex; flex-direction: column; gap: 10px; margin: 0;
+}
+.mobile-app .status-search-card > strong { font-size: 17px; font-weight: 700; }
+.mobile-app .status-search-card > p { margin: 0; color: var(--mobile-muted); font-size: 13px; line-height: 19px; }
+.mobile-app .status-search-card form { display: flex; flex-direction: column; gap: 10px; }
+.mobile-app .status-search-card .mobile-status-contact-input,
+.mobile-app .status-search-card .status-code-input { background: var(--mobile-panel); }
+.mobile-app .status-search-card .mobile-field { margin: 0; }
+.mobile-app .lookup-result {
+  border-top: 1px solid var(--mobile-border); margin-top: 2px; padding-top: 12px;
+  display: flex; flex-direction: column; gap: 2px; background: transparent; border-radius: 0;
+}
+.mobile-app .lookup-result small { color: var(--mobile-muted); font-size: 12px; line-height: 18px; }
+.mobile-app .lookup-result strong { color: var(--mobile-accent-text); font-size: 17px; font-weight: 700; }
+.mobile-app .lookup-result .status-pulse { display: none; }
+.mobile-app .history-sub-heading { align-items: center; }
+.mobile-app .history-sub-heading .mobile-eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 1px; }
+.mobile-app .history-sub-heading h2 { font-size: 20px; font-weight: 700; margin: 2px 0 0; }
+.mobile-app .history-count {
+  flex: 0 0 auto; background: var(--mobile-panel-soft); color: var(--mobile-accent-text);
+  border-radius: 999px; padding: 5px 11px; font-size: 13px; font-weight: 700;
+}
+.mobile-app .history-filter-tools { display: flex; flex-direction: column; gap: 8px; }
+.mobile-app .history-search-field {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 46px; padding: 0 12px; border-radius: 12px;
+  border: 1px solid var(--mobile-border); background: var(--mobile-panel); color: var(--mobile-muted);
+}
+.mobile-app .history-search-field:focus-within { border-color: #1677FF; box-shadow: 0 0 0 3px rgba(22,119,255,.16); }
+.mobile-app .history-search-field input { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; font-size: 14px; outline: none; }
+.mobile-app .history-search-field input::placeholder { color: var(--mobile-dim); }
+.mobile-app .history-filter-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.mobile-app .history-filter-chips::-webkit-scrollbar { display: none; }
+.mobile-app .history-filter-chip {
+  flex: 0 0 auto; min-height: 36px; padding: 0 14px; border-radius: 10px;
+  border: 1px solid var(--mobile-border); background: transparent; color: var(--mobile-muted);
+  font-size: 14px; cursor: pointer;
+}
+.mobile-app .history-filter-chip.selected { background: var(--mobile-panel-soft); color: inherit; font-weight: 600; border-color: var(--mobile-border); }
+.mobile-app .history-empty-state {
+  border: 1px solid var(--mobile-border); border-radius: 18px; background: var(--mobile-panel);
+  padding: 24px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px;
+}
+.mobile-app .history-empty-state strong { font-size: 16px; font-weight: 600; }
+.mobile-app .history-empty-state p { margin: 0; color: var(--mobile-muted); font-size: 14px; line-height: 20px; }
+.mobile-app .history-empty-state .mobile-primary-button { margin-top: 6px; border-radius: 12px; }
+.mobile-app .booking-history-list { display: flex; flex-direction: column; gap: 14px; }
+
+/* BookingCard native: radius18 Panel pad16 gap8; top Wrench red + badge;
+   brand 18 Bold; meta muted13; bottom muted12 + code red11 Bold;
+   progress h4 pill PanelSoft fill BrandRed. */
+.mobile-app .booking-card {
+  border: 1px solid var(--mobile-border); border-radius: 18px;
+  background: var(--mobile-panel); padding: 16px;
+  display: flex; flex-direction: column; gap: 8px; margin: 0;
+}
+.mobile-app .booking-card-top { display: flex; align-items: center; gap: 8px; }
+.mobile-app .booking-card-top > svg { color: var(--mobile-accent-text); flex: 0 0 auto; }
+.mobile-app .booking-status-badge {
+  display: inline-flex; align-items: center; border-radius: 999px;
+  padding: 5px 10px; font-size: 12px; font-weight: 600; line-height: 16px;
+  background: #0A2547; color: #1677FF;
+}
+.mobile-app .booking-status-badge.variant-success { background: #0B2E1D; color: #22C55E; }
+.mobile-app .booking-status-badge.variant-warning { background: #33270A; color: #F59E0B; }
+.mobile-app .booking-status-badge.variant-danger { background: #3A1517; color: #FF6B6B; }
+.mobile-app.theme-light .booking-status-badge { background: #EAF2FD; color: #0B3D91; }
+.mobile-app.theme-light .booking-status-badge.variant-success { background: #E8F5EE; color: #15803D; }
+.mobile-app.theme-light .booking-status-badge.variant-warning { background: #FEF3C7; color: #B45309; }
+.mobile-app.theme-light .booking-status-badge.variant-danger { background: #FEE2E2; color: #DC2626; }
+.mobile-app .booking-card > strong { font-size: 18px; font-weight: 700; line-height: 24px; }
+.mobile-app .booking-card > small { color: var(--mobile-muted); font-size: 13px; line-height: 19px; }
+.mobile-app .booking-card-bottom { display: flex; align-items: center; gap: 12px; color: var(--mobile-muted); font-size: 12px; }
+.mobile-app .booking-card-bottom .booking-card-code { color: var(--mobile-accent-text); font-size: 11px; font-weight: 700; letter-spacing: .4px; }
+.mobile-app .booking-timeline { height: 4px; border-radius: 999px; background: var(--mobile-panel-soft); overflow: hidden; margin-top: 2px; }
+.mobile-app .booking-timeline .timeline-active { display: block; height: 100%; border-radius: 999px; background: var(--mobile-accent-text); transition: width .42s ease; }
+.mobile-app .history-footer-card {
+  display: flex; align-items: center; gap: 10px;
+  border: 1px solid var(--mobile-border); border-radius: 16px;
+  background: var(--mobile-panel); padding: 15px;
+}
+.mobile-app .history-footer-card > svg { color: var(--mobile-accent-text); flex: 0 0 auto; }
+.mobile-app .history-footer-card > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mobile-app .history-footer-card strong { font-size: 16px; font-weight: 700; }
+.mobile-app .history-footer-card small { color: var(--mobile-muted); font-size: 12px; line-height: 18px; }
+.mobile-app .history-footer-card a { color: var(--mobile-accent-text); font-size: 14px; font-weight: 600; text-decoration: none; padding: 8px 4px; flex: 0 0 auto; }
+
+/* ===== PHASE 6e — chat FAQ / support chat / inverted confirm dialog ===== */
+
+/* FAQ chat head: eyebrow + title + hint */
+.mobile-app .chat-faq-head { display: flex; flex-direction: column; gap: 6px; }
+.mobile-app .chat-faq-head .mobile-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+.mobile-app .chat-faq-head h1 { margin: 0; font-size: 23px; line-height: 28px; font-weight: 700; }
+.mobile-app .chat-faq-head p { margin: 0; color: var(--mobile-muted); font-size: 13px; line-height: 19px; }
+
+/* Guest card (admin chat untuk guest / FAQ tanpa login) */
+.mobile-app .chat-guest-card {
+  border: 1px solid var(--mobile-border); border-radius: 18px;
+  background: var(--mobile-panel); padding: 16px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.mobile-app .chat-guest-card > strong { font-size: 16px; font-weight: 700; }
+.mobile-app .chat-guest-card > p { margin: 0; color: var(--mobile-muted); font-size: 13px; line-height: 19px; }
+
+/* Back link + header row for the admin support chat */
+.mobile-app .support-head-row { display: flex; align-items: center; gap: 12px; }
+.mobile-app .chat-back-link {
+  flex: 0 0 auto; min-height: 32px; padding: 4px 2px;
+  border: 0; background: transparent; cursor: pointer;
+  color: var(--mobile-muted); font-size: 13px; font-weight: 600;
+}
+.mobile-app .support-head-row > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mobile-app .support-head-row h1 { margin: 0; font-size: 23px; line-height: 28px; font-weight: 700; }
+
+/* FAQ quick prompt chips */
+.mobile-app .faq-quick-prompts { display: flex; flex-wrap: wrap; gap: 8px; }
+.mobile-app .faq-quick-prompt {
+  border: 1px solid var(--mobile-border); border-radius: 999px;
+  min-height: 36px; padding: 0 14px;
+  background: transparent; color: var(--mobile-muted);
+  font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.mobile-app .faq-quick-prompt:hover { color: var(--mobile-text, #F1F5EF); border-color: var(--mobile-accent-text); }
+
+/* Composer row (textarea + send button side by side) */
+.mobile-app .chat-composer-row { display: flex; align-items: flex-end; gap: 8px; }
+.mobile-app .chat-composer-row textarea {
+  flex: 1; min-width: 0; min-height: 44px; resize: vertical;
+  border: 1px solid var(--mobile-border); border-radius: 13px;
+  padding: 11px 12px; color: inherit; background: var(--mobile-panel);
+  font-size: 14px; line-height: 1.5; outline: none;
+}
+.mobile-app .chat-composer-row textarea:focus { border-color: #1677FF; box-shadow: 0 0 0 3px rgba(22,119,255,.16); }
+.mobile-app .chat-composer-row .mobile-primary-button { min-height: 44px; flex: 0 0 auto; }
+
+/* Inverted confirm dialog (delete message) — uses cal-dialog-backdrop + --dlg-* vars */
+.confirm-dialog-card {
+  width: min(100%, 340px); border: 0; border-radius: 24px;
+  background: var(--dlg-panel); color: var(--dlg-ink);
+  padding: 18px; display: flex; flex-direction: column; gap: 10px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.45);
+  animation: calDialogIn .22s cubic-bezier(.2,.8,.2,1) both;
+}
+.confirm-dialog-title { font-size: 18px; font-weight: 700; line-height: 24px; }
+.confirm-dialog-body { margin: 0; color: var(--dlg-muted); font-size: 13px; line-height: 19px; }
+.confirm-dialog-actions { display: flex; gap: 8px; margin-top: 4px; }
+.confirm-dialog-btn {
+  flex: 1; min-height: 42px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--dlg-ink) 18%, transparent);
+  background: transparent; color: var(--dlg-ink);
+  font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.confirm-dialog-btn.danger { background: var(--dlg-danger); border-color: transparent; color: #FFFFFF; }
+.confirm-dialog-spinner {
+  width: 16px; height: 16px; display: inline-block;
+  border-radius: 50%; border: 2px solid rgba(255,255,255,.35);
+  border-top-color: #FFFFFF; animation: ptr-spin .7s linear infinite;
+}
+@media screen and (prefers-reduced-motion: reduce) { .confirm-dialog-card { animation: none; } }

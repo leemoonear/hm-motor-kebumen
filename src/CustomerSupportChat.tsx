@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowRight, MessageCircle, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
+import { ShieldCheck, Trash2 } from 'lucide-react'
+import InvertedConfirmDialog from './InvertedConfirmDialog'
 import {
   deleteSupportMessage,
   fetchSupportMessages,
@@ -16,12 +17,13 @@ type Props = {
   userId: string
   t: (text: string) => string
   locale: string
-  whatsapp: string
+  darkTheme?: boolean
+  onBack?: () => void
 }
 
 const pollIntervalMs = 7000
 
-function CustomerSupportChat({ userId, t, locale, whatsapp }: Props) {
+function CustomerSupportChat({ userId, t, locale, darkTheme = true, onBack }: Props) {
   const [conversation, setConversation] = useState<SupportConversation | null>(null)
   const [messages, setMessages] = useState<SupportMessage[]>([])
   const [input, setInput] = useState('')
@@ -154,6 +156,16 @@ function CustomerSupportChat({ userId, t, locale, whatsapp }: Props) {
 
   return (
     <div className="support-chat">
+      {onBack && (
+        <div className="support-head-row">
+          <button type="button" className="chat-back-link" onClick={onBack}>{t('Kembali')}</button>
+          <div>
+            <span className="mobile-eyebrow">{t('CHAT ADMIN')}</span>
+            <h1>{t('Bantuan langsung NEW RAJAWALI MOTOR')}</h1>
+          </div>
+        </div>
+      )}
+
       <p className="mobile-chat-disclaimer">
         {t('Pesan Anda diteruskan ke admin NEW RAJAWALI MOTOR. Balasan masuk otomatis tanpa memuat ulang halaman.')}
       </p>
@@ -167,25 +179,16 @@ function CustomerSupportChat({ userId, t, locale, whatsapp }: Props) {
             <strong>{t('Mulai percakapan dengan admin')}</strong>
             <p>{t('Sampaikan pertanyaan tentang booking, pembayaran, atau kondisi kendaraan Anda.')}</p>
           </div>
-        ) : messages.map((message, index) => {
+        ) : messages.map((message) => {
           const fromCustomer = message.sender_id === userId
-          const showLabel = index === 0 || (messages[index - 1].sender_id === userId) !== fromCustomer
           return (
             <div className={`mobile-chat-message ${fromCustomer ? 'user customer' : 'assistant staff'}`} key={message.id}>
-              {showLabel && <small>{fromCustomer ? t('Anda') : t('ADMIN NEW RAJAWALI MOTOR')}</small>}
               <p>{message.body}</p>
               <time dateTime={message.created_at}>{formatSupportTime(message.created_at, locale)}</time>
               {fromCustomer && confirmDeleteId !== message.id && (
                 <button type="button" className="support-message-delete" aria-label={t('Hapus pesan')} onClick={() => setConfirmDeleteId(message.id)}>
                   <Trash2 size={14} />
                 </button>
-              )}
-              {fromCustomer && confirmDeleteId === message.id && (
-                <span className="support-delete-confirm">
-                  <small>{t('Hapus pesan ini?')}</small>
-                  <button type="button" onClick={() => { void handleDeleteMessage(message) }}>{t('Hapus')}</button>
-                  <button type="button" onClick={() => setConfirmDeleteId(null)}>{t('Batal')}</button>
-                </span>
               )}
             </div>
           )
@@ -200,36 +203,39 @@ function CustomerSupportChat({ userId, t, locale, whatsapp }: Props) {
         </div>
       )}
 
-      <form className="mobile-chat-composer" onSubmit={submit}>
-        <label htmlFor="customer-support-input">{t('Pesan ke admin')}</label>
+      <form className="chat-composer-row" onSubmit={submit}>
         <textarea
-          className="field-input"
           id="customer-support-input"
+          aria-label={t('Tulis pesan')}
           value={input}
           onChange={(event) => setInput(event.target.value)}
-          placeholder={t('Tulis pesan...')}
+          placeholder={t('Tulis pesan')}
           maxLength={2000}
-          rows={2}
+          rows={1}
           disabled={busy || loading || !conversation}
         />
-        <div className="support-chat-actions">
-          <button className="mobile-secondary-button" type="button" onClick={() => { void load() }} disabled={busy || loading}>
-            <RefreshCw size={15} /> {t('Muat ulang')}
-          </button>
-          <button className="mobile-primary-button" type="submit" disabled={busy || loading || !input.trim() || !conversation}>
-            {busy ? t('Mengirim...') : t('Kirim pesan')} <ArrowRight size={16} />
-          </button>
-        </div>
+        <button className="mobile-primary-button" type="submit" disabled={busy || loading || !conversation || !input.trim()}>
+          {busy ? t('Mengirim...') : t('Kirim')}
+        </button>
       </form>
 
-      <div className="mobile-help-card">
-        <MessageCircle size={18} />
-        <div>
-          <strong>{t('Butuh bantuan langsung?')}</strong>
-          <small>{t('Hubungi admin NEW RAJAWALI MOTOR via WhatsApp.')}</small>
-        </div>
-        <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer" aria-label="Chat WhatsApp"><ArrowRight size={16} /></a>
-      </div>
+      {confirmDeleteId !== null && (
+        <InvertedConfirmDialog
+          title={t('Hapus pesan ini?')}
+          body={t('Pesan akan dihapus dari percakapan. Anda dapat membaliknya segera setelah penghapusan.')}
+          confirmLabel={t('Hapus')}
+          dismissLabel={t('Batal')}
+          danger
+          darkTheme={darkTheme}
+          onConfirm={() => {
+            const id = confirmDeleteId
+            setConfirmDeleteId(null)
+            const message = messages.find((item) => item.id === id)
+            if (message) void handleDeleteMessage(message)
+          }}
+          onDismiss={() => setConfirmDeleteId(null)}
+        />
+      )}
     </div>
   )
 }
