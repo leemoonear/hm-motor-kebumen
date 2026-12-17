@@ -16,6 +16,15 @@ Google hanya menerbitkan ID token native bila ada **Android OAuth client** yang 
 Android OAuth client tidak dapat dibuat lewat public REST API — cara resminya lewat
 Firebase Console (menambahkan fingerprint akan membuatkannya otomatis), langkahnya di bawah.
 
+UPDATE (18 Des 2026): Fingerprint SHA-1 & SHA-256 (debug + release) untuk
+kedua aplikasi sudah didaftarkan ke Firebase via Management API
+(`firebase apps:android:sha:create`) — terverifikasi lewat
+`apps:android:sha:list`. Android OAuth client diterbitkan Google otomatis
+dari fingerprint tersebut; propagasinya asinkron (beberapa menit s.d. jam)
+sehingga `google-services.json` segar mungkin belum langsung memuat client
+tipe-1. Langkah manual di bawah hanya masih diperlukan untuk SHA-1
+Play App Signing setelah enroll ke Play Console.
+
 ## Langkah (Firebase Console — menambahkan fingerprint membuat OAuth client otomatis)
 
 1. Buka https://console.firebase.google.com/project/feisty-current-515506-b9/settings/general
