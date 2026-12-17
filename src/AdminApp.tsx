@@ -3017,6 +3017,18 @@ function AdminApp() {
                 {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
                 <span>{t(theme === 'dark' ? 'Mode terang' : 'Mode gelap')}</span>
               </button>
+              <a
+                className="header-apk-button"
+                href={APP_RELEASE.adminApkUrl}
+                download
+                aria-label={t('Unduh Aplikasi Admin (Android)')}
+                title={`${t('Unduh Aplikasi Admin (Android)')} · v${APP_RELEASE.versionName}`}
+              >
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+                  <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24c-1.4-.6-2.96-.94-4.6-.94s-3.2.34-4.6.94L5.4 5.67c-.19-.29-.58-.38-.87-.2-.28.18-.37.54-.22.83L6.15 9.48C3.3 11.06 1.28 13.95.9 17.4h22.2c-.38-3.45-2.4-6.34-5.5-7.92zM6.6 14.83c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm10.8 0c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z" />
+                </svg>
+                <span>DOWNLOAD</span>
+              </a>
               <button className="admin-logout" onClick={() => { void adminLogout() }}>{t('Keluar')}</button>
             </header>
 

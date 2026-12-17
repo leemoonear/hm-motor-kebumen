@@ -1498,6 +1498,23 @@ section[id^="admin-"] { scroll-margin-top: 24px; }
 .admin-header-profile img, .admin-header-profile > span:first-child { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; }
 .admin-header-profile > span:first-child { display: inline-flex; align-items: center; justify-content: center; background: var(--rajawali-accent); color: #FFFFFF; font-weight: 800; }
 .admin-header-profile > span:last-child { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Slim APK download pill in the admin header (logo blue, all caps) */
+.header-apk-button {
+  display: inline-flex; align-items: center; gap: 4px; height: 25px; padding: 0 9px;
+  border-radius: 999px; color: #FFFFFF; text-decoration: none;
+  font-family: Manrope, 'DM Sans', sans-serif; font-size: 8.5px; font-weight: 800;
+  letter-spacing: 1px; text-transform: uppercase; line-height: 1; white-space: nowrap;
+  background: linear-gradient(150deg, #5AA8FF, #3C95FF);
+  box-shadow: 0 4px 12px rgba(60,149,255,.35), inset 0 1px 0 rgba(255,255,255,.28);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.header-apk-button:hover,
+.header-apk-button:focus-visible { box-shadow: 0 6px 16px rgba(60,149,255,.48), inset 0 1px 0 rgba(255,255,255,.28); }
+.header-apk-button:active { transform: scale(.94); }
+.header-apk-button svg { flex: none; }
+.admin-header .header-apk-button span { color: #FFFFFF; font-size: 8.5px; letter-spacing: 1px; }
+@media screen and (prefers-reduced-motion: reduce) { .header-apk-button { transition: none; } }
 .finance-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .finance-breakdown { display: grid; gap: 6px; margin: 14px 0; }
 .finance-breakdown-row { display: grid; grid-template-columns: 150px 1fr 120px; align-items: center; gap: 10px; font-size: 12px; }
