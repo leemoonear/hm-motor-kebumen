@@ -2366,19 +2366,19 @@ img, svg, video { max-width: 100%; }
 }
 @media screen and (prefers-reduced-motion: reduce) { .confirm-dialog-card { animation: none; } }
 
-/* ===== APK quick download (small Android button under the floating header) ===== */
-.mobile-app .apk-quick-download {
-  position: absolute; z-index: 35;
-  top: calc(80px + env(safe-area-inset-top)); right: 16px;
-  width: 35px; height: 35px; display: grid; place-items: center;
-  color: #FFFFFF; border-radius: 12px;
-  background: linear-gradient(150deg, #41A0FF, #1677FF);
-  box-shadow: 0 6px 16px rgba(22,119,255,.38), inset 0 1px 0 rgba(255,255,255,.25);
-  transition: transform .2s ease, box-shadow .2s ease, opacity .25s ease;
+/* ===== APK download pill (slim, right-aligned below header on home) ===== */
+.mobile-app .apk-download-row { display: flex; justify-content: flex-end; margin: 12px 1px 6px; }
+.mobile-app .apk-download-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 13px; border-radius: 999px;
+  color: var(--mobile-on-accent); font-size: 10px; font-weight: 700; letter-spacing: .15px;
+  text-decoration: none;
+  background: linear-gradient(110deg, var(--mobile-accent), var(--mobile-accent));
+  box-shadow: 0 5px 14px rgba(22,119,255,.24);
+  transition: transform .2s ease, box-shadow .2s ease;
 }
-.mobile-app .apk-quick-download:active { transform: scale(.92); }
-.mobile-app .mobile-home .mobile-greeting { padding-right: 46px; }
-.mobile-app .apk-quick-download:hover,
-.mobile-app .apk-quick-download:focus-visible { box-shadow: 0 9px 22px rgba(22,119,255,.5), inset 0 1px 0 rgba(255,255,255,.25); }
-.mobile-app .apk-quick-download.apk-quick-hidden { opacity: 0; transform: translateY(-12px); pointer-events: none; }
-@media screen and (prefers-reduced-motion: reduce) { .mobile-app .apk-quick-download { transition: none; } }
+.mobile-app .apk-download-pill:active { transform: scale(.96); }
+.mobile-app .apk-download-pill:hover,
+.mobile-app .apk-download-pill:focus-visible { box-shadow: 0 7px 18px rgba(22,119,255,.34); }
+.mobile-app .apk-download-pill svg { flex: none; }
+@media screen and (prefers-reduced-motion: reduce) { .mobile-app .apk-download-pill { transition: none; } }
