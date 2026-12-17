@@ -13,6 +13,7 @@ import {
 import { supabase } from './lib/supabase'
 import { APP_RELEASE } from './lib/app-release'
 import { buildFinancialXlsx, type FinancialCell } from './lib/financial-xlsx'
+import { buildFinancialDocx } from './lib/financial-docx'
 import { CUSTOMER_SERVICE_DISPLAY_NUMBER } from './lib/contact'
 import { bookingDisplayCode } from './lib/booking'
 import { calculatePaidForInvoice } from './lib/payment'
@@ -1175,35 +1176,6 @@ function AdminApp() {
     setDailyRange(range)
     setDailyReportRange(range)
     setDailyReportRefresh((current) => current + 1)
-  }
-
-  const exportFinancialExcel = () => {
-    const headers = ['Jenis', 'Tanggal', 'Nomor', 'Invoice', 'Kategori', 'Metode', 'Status', 'Nominal', 'Catatan']
-    const rows: FinancialCell[][] = []
-    const inRange = (iso: string) => {
-      const date = iso.slice(0, 10)
-      return date >= dailyReportRange.start && date <= dailyReportRange.end
-    }
-    invoicePayments
-      .filter((payment) => payment.status === 'paid' && inRange(payment.paid_at || payment.created_at))
-      .forEach((payment) => rows.push(['Pemasukan', payment.paid_at || payment.created_at, payment.transaction_number || '', adminInvoices.find((i) => i.id === payment.invoice_id)?.invoice_number || '', '', payment.payment_method, payment.status, payment.amount, payment.notes || payment.reference || '']))
-    expenses
-      .filter((expense) => expense.status !== 'voided' && inRange(expense.incurred_at))
-      .forEach((expense) => rows.push(['Pengeluaran', expense.incurred_at, expense.transaction_number || '', '', expense.category, expense.payment_method, expense.payment_status || 'paid', expense.amount, expense.notes || expense.description]))
-    const bytes = buildFinancialXlsx(
-      headers,
-      rows,
-      7,
-      `${dailyReportRange.start} s/d ${dailyReportRange.end}`,
-      new Date().toISOString().slice(0, 10)
-    )
-    const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `laporan-keuangan-${dailyReportRange.start}-${dailyReportRange.end}.xlsx`
-    link.click()
-    URL.revokeObjectURL(url)
   }
 
   const showDailyReport = (event: FormEvent<HTMLFormElement>) => {
@@ -2776,6 +2748,8 @@ function AdminApp() {
       invoice: adminInvoices.find((invoice) => invoice.id === payment.invoice_id),
       amount: Number(payment.amount),
       method: paymentMethods.find(([value]) => value === payment.payment_method)?.[1] ?? payment.payment_method,
+      transactionNumber: payment.transaction_number || '',
+      note: payment.notes || payment.reference || '',
     })),
     ...adminInvoices.filter((invoice) =>
       !invoicePayments.some((payment) => payment.invoice_id === invoice.id && payment.status === 'paid') &&
@@ -2787,10 +2761,13 @@ function AdminApp() {
       invoice,
       amount: invoice.payment_status === 'Dibayar' ? Number(invoice.amount) : Number(invoice.deposit_amount),
       method: 'Pembayaran historis',
+      transactionNumber: '',
+      note: '',
     })),
   ].sort((left, right) => left.date.localeCompare(right.date))
   const reportExpenses = expenses
-    .filter((expense) => inReportRange(expense.incurred_at))
+    // Basis kas: sama dengan get_daily_financial_summary di database.
+    .filter((expense) => expense.status === 'recorded' && expense.payment_status === 'paid' && inReportRange(expense.incurred_at))
     .sort((left, right) => left.incurred_at.localeCompare(right.incurred_at))
   const reportExpenseCategories = reportExpenses.reduce<Record<string, number>>((totals, expense) => {
     totals[expense.category] = (totals[expense.category] ?? 0) + Number(expense.amount)
@@ -2806,6 +2783,34 @@ function AdminApp() {
         estimatedCost: Math.abs(Number(movement.quantity_delta)) * Number(item?.cost_price ?? 0),
       }
     })
+  // Excel dan Word memakai data yang sama dengan tampilan cetak/PDF.
+  const financialRows = (): FinancialCell[][] => {
+    // Format ISO agar kolom tanggal tetap bisa diurutkan/difilter di Excel.
+    const when = (iso: string) => new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta', hourCycle: 'h23' })
+    const rows: FinancialCell[][] = []
+    reportPayments.forEach((payment) => rows.push(['Pemasukan', when(payment.date), payment.transactionNumber, payment.invoice?.invoice_number || '', '', payment.method, 'Lunas', payment.amount, payment.note]))
+    reportExpenses.forEach((expense) => rows.push(['Pengeluaran', when(expense.incurred_at), expense.transaction_number || '', '', expense.category, paymentMethods.find(([value]) => value === expense.payment_method)?.[1] ?? expense.payment_method, 'Terbayar', Number(expense.amount), expense.notes || expense.description]))
+    return rows
+  }
+  const financialHeaders = ['Jenis', 'Tanggal', 'Nomor', 'Invoice', 'Kategori', 'Metode', 'Status', 'Nominal', 'Catatan']
+  const periodLabel = () => `${dailyReportRange.start} s/d ${dailyReportRange.end}`
+  const saveFile = (bytes: Uint8Array, type: string, extension: string) => {
+    const url = URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `laporan-keuangan-${dailyReportRange.start}-${dailyReportRange.end}.${extension}`
+    document.body.append(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  const exportFinancialExcel = () => saveFile(
+    buildFinancialXlsx(financialHeaders, financialRows(), 7, periodLabel(), new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' })),
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx')
+  const exportFinancialWord = () => saveFile(
+    buildFinancialDocx(financialHeaders, financialRows(), 7, periodLabel()),
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx')
+
   const printFinancialReport = () => {
     setFinancePrint(true)
     document.body.classList.add('print-financial-report')
@@ -3142,6 +3147,7 @@ function AdminApp() {
                       <button key={kind} type="button" className="secondary-button" onClick={() => applyReportPreset(kind)}>{label}</button>
                     ))}
                     <button type="button" className="secondary-button" onClick={exportFinancialExcel} disabled={dailyReportLoading}>Ekspor Excel</button>
+                    <button type="button" className="secondary-button" onClick={exportFinancialWord} disabled={dailyReportLoading}>Ekspor Word</button>
                   </div>
                   {financialDashboardError && <p className="daily-report-error" role="alert">{financialDashboardError}</p>}
                   {financialDashboard && (
@@ -3212,7 +3218,7 @@ function AdminApp() {
                   {financePrint && (
                     <section className="finance-print-view" aria-label="Laporan keuangan untuk dicetak">
                       <div className="invoice-print-brand">
-                        <img className="invoice-print-logo" src="/logo/rajawali-logo-animated.svg" alt="NEW RAJAWALI MOTOR" />
+                        <img className="invoice-print-logo" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" />
                         <div>
                           <h1>NEW RAJAWALI MOTOR · LAPORAN KEUANGAN</h1>
                           <p>Periode {formatReportDate(dailyReportRange.start, locale)} – {formatReportDate(dailyReportRange.end, locale)} · Zona waktu Asia/Jakarta</p>
@@ -3279,6 +3285,7 @@ function AdminApp() {
                           <p>Nilai barang masuk adalah estimasi berdasarkan harga modal inventaris saat ini; tidak dijumlahkan lagi ke pengeluaran kas untuk mencegah hitung ganda.</p>
                         </>
                       )}
+                      <div className="print-signature"><span>Dibuat oleh</span><span>Disetujui oleh</span></div>
                       <p className="finance-print-note">Laporan merangkum pembayaran terverifikasi dan pengeluaran yang dicatat pada periode terpilih. Catat gaji karyawan dan belanja operasional melalui kategori pengeluaran yang sesuai.</p>
                     </section>
                   )}
@@ -3845,7 +3852,7 @@ function AdminApp() {
                 </div>
                 <div className="invoice-print-content">
                   <div className="invoice-print-brand">
-                    <img className="invoice-print-logo" src="/logo/rajawali-logo-animated.svg" alt="NEW RAJAWALI MOTOR" />
+                    <img className="invoice-print-logo" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" />
                     <div>
                       <strong>NEW RAJAWALI MOTOR</strong>
                       <span>INVOICE SERVIS</span>
@@ -3900,6 +3907,7 @@ function AdminApp() {
                       </span>
                     ))}
                   </div>
+                  <div className="print-signature"><span>Pelanggan</span><span>Hormat kami</span></div>
                   <p className="invoice-print-footer">
                     {paymentSettings.bank_name || paymentSettings.qris_image_url
                       ? `Pembayaran: ${[paymentSettings.bank_name, paymentSettings.bank_account_number, paymentSettings.bank_account_name].filter(Boolean).join(' ')}${paymentSettings.qris_image_url ? ' · QRIS tersedia di aplikasi' : ''}. `

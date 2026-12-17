@@ -38,7 +38,7 @@ function crc32(data: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0
 }
 
-function zipStored(entries: { name: string; data: Uint8Array }[]): Uint8Array {
+export function zipStored(entries: { name: string; data: Uint8Array }[]): Uint8Array {
   const encoder = new TextEncoder()
   const chunks: Uint8Array[] = []
   const central: Uint8Array[] = []
@@ -101,7 +101,7 @@ export function buildFinancialXlsx(
   const amountCol = columnLetter(amountColumnIndex)
   const headerRow = 6
   const firstDataRow = headerRow + 1
-  const lastDataRow = firstDataRow + rows.length - 1
+  const lastDataRow = firstDataRow + Math.max(rows.length - 1, 0)
   const incomeTotalRow = lastDataRow + 1
   const expenseTotalRow = lastDataRow + 2
   const balanceRow = lastDataRow + 3
@@ -111,8 +111,9 @@ export function buildFinancialXlsx(
     if (typeof value === 'number') return `<c r="${ref}" s="${style}"><v>${value}</v></c>`
     return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${esc(String(value))}</t></is></c>`
   }
-  const formulaCell = (ref: string, style: number, formula: string) =>
-    `<c r="${ref}" s="${style}"><f>${esc(formula)}</f><v>0</v></c>`
+  // Nilai cache ditulis sama dengan hasil formula agar benar sebelum recalc.
+  const formulaCell = (ref: string, style: number, formula: string, cached: number) =>
+    `<c r="${ref}" s="${style}"><f>${esc(formula)}</f><v>${cached}</v></c>`
   const rowXml = (r: number, height: number, inner: string) =>
     height > 0 ? `<row r="${r}" ht="${height}" customHeight="1">${inner}</row>` : `<row r="${r}">${inner}</row>`
 
@@ -129,15 +130,21 @@ export function buildFinancialXlsx(
       cell(`${columnLetter(cIdx)}${rn}`, cIdx === amountColumnIndex ? 5 : 4, row[cIdx] ?? null))
     body += rowXml(rn, 0, cells.join(''))
   })
-  const totalRow = (rn: number, label: string, formula: string) => {
+  const sumByKind = (kind: string) => rows.reduce((sum, row) => {
+    const value = row[amountColumnIndex]
+    return sum + (row[0] === kind && typeof value === 'number' ? value : 0)
+  }, 0)
+  const incomeCached = sumByKind('Pemasukan')
+  const expenseCached = sumByKind('Pengeluaran')
+  const totalRow = (rn: number, label: string, formula: string, cached: number) => {
     const cells: string[] = [cell(`A${rn}`, 6, label)]
     for (let c = 1; c < cols; c++) cells.push(cell(`${columnLetter(c)}${rn}`, 6, null))
-    cells[amountColumnIndex] = formulaCell(`${amountCol}${rn}`, 7, formula)
+    cells[amountColumnIndex] = formulaCell(`${amountCol}${rn}`, 7, formula, cached)
     body += rowXml(rn, 18, cells.join(''))
   }
-  totalRow(incomeTotalRow, 'Total Pemasukan', `SUMIF($A$${firstDataRow}:$A$${lastDataRow},"Pemasukan",$${amountCol}$${firstDataRow}:$${amountCol}$${lastDataRow})`)
-  totalRow(expenseTotalRow, 'Total Pengeluaran', `SUMIF($A$${firstDataRow}:$A$${lastDataRow},"Pengeluaran",$${amountCol}$${firstDataRow}:$${amountCol}$${lastDataRow})`)
-  totalRow(balanceRow, 'Saldo (Pemasukan - Pengeluaran)', `${amountCol}${incomeTotalRow}-${amountCol}${expenseTotalRow}`)
+  totalRow(incomeTotalRow, 'Total Pemasukan', `SUMIF($A$${firstDataRow}:$A$${lastDataRow},"Pemasukan",$${amountCol}$${firstDataRow}:$${amountCol}$${lastDataRow})`, incomeCached)
+  totalRow(expenseTotalRow, 'Total Pengeluaran', `SUMIF($A$${firstDataRow}:$A$${lastDataRow},"Pengeluaran",$${amountCol}$${firstDataRow}:$${amountCol}$${lastDataRow})`, expenseCached)
+  totalRow(balanceRow, 'Saldo (Pemasukan - Pengeluaran)', `${amountCol}${incomeTotalRow}-${amountCol}${expenseTotalRow}`, incomeCached - expenseCached)
 
   const merges = [1, 2, 3, 4].map((n) => `<mergeCell ref="A${n}:${lastCol}${n}"/>`).join('')
   const colsXml = WIDTHS.slice(0, cols).map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')
@@ -149,9 +156,9 @@ export function buildFinancialXlsx(
   return zipStored([
     entry('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`),
     entry('_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
-    entry('xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Laporan Keuangan" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="Print_Titles" localSheetId="0">'Laporan Keuangan'!$${headerRow}:$${headerRow}</definedName><definedName name="Print_Area" localSheetId="0">'Laporan Keuangan'!$A$1:$${lastCol}$${balanceRow}</definedName></definedNames></workbook>`),
+    entry('xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Laporan Keuangan" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="Print_Titles" localSheetId="0">'Laporan Keuangan'!$${headerRow}:$${headerRow}</definedName><definedName name="Print_Area" localSheetId="0">'Laporan Keuangan'!$A$1:$${lastCol}$${balanceRow}</definedName></definedNames><calcPr fullCalcOnLoad="1"/></workbook>`),
     entry('xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
-    entry('xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts><fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="16"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF595959"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF141414"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1677FF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"><color rgb="FFD9D9D9"/></left><right style="thin"><color rgb="FFD9D9D9"/></right><top style="thin"><color rgb="FFD9D9D9"/></top><bottom style="thin"><color rgb="FFD9D9D9"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="0" fontId="4" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="164" fontId="4" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`),
+    entry('xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts><fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="16"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF595959"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF141414"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFC40023"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"><color rgb="FFD9D9D9"/></left><right style="thin"><color rgb="FFD9D9D9"/></right><top style="thin"><color rgb="FFD9D9D9"/></top><bottom style="thin"><color rgb="FFD9D9D9"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="0" fontId="4" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="164" fontId="4" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`),
     entry('xl/worksheets/sheet1.xml', sheetXml)
   ])
 }
