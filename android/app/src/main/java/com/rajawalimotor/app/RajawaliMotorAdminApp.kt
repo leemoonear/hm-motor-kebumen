@@ -164,17 +164,40 @@ fun RajawaliMotorAdminApp() {
     // picker). supabase-kt reports RefreshFailure with no session, which
     // would otherwise null userId and drop the UI to the login screen.
     var lastAuthenticatedSession by remember { mutableStateOf<UserSession?>(null) }
+    // Last signed-in user, persisted. After the system kills the process
+    // (typical while the file picker is open) supabase-kt reports
+    // Initializing for a moment. Swapping the dashboard for a loading panel
+    // in that moment throws away its restored state (open dialogs, scroll
+    // position, forms), which looked like "falling back to the start".
+    // While the session is only loading we therefore keep rendering the
+    // dashboard for this cached user; data loads once Authenticated.
+    val cachedUserId = remember { themePreferences.getString("admin_last_user_id", null) }
+    val cachedEmail = remember { themePreferences.getString("admin_last_email", null).orEmpty() }
     LaunchedEffect(authStatus) {
         when (val status = authStatus) {
-            is SessionStatus.Authenticated -> lastAuthenticatedSession = status.session
-            is SessionStatus.NotAuthenticated -> lastAuthenticatedSession = null
+            is SessionStatus.Authenticated -> {
+                lastAuthenticatedSession = status.session
+                themePreferences.edit()
+                    .putString("admin_last_user_id", status.session.user?.id)
+                    .putString("admin_last_email", status.session.user?.email.orEmpty())
+                    .commit()
+            }
+            is SessionStatus.NotAuthenticated -> {
+                lastAuthenticatedSession = null
+                themePreferences.edit()
+                    .remove("admin_last_user_id")
+                    .remove("admin_last_email")
+                    .commit()
+            }
             else -> Unit
         }
     }
     val session = (authStatus as? SessionStatus.Authenticated)?.session
         ?: if (authStatus is SessionStatus.RefreshFailure) lastAuthenticatedSession else null
-    val userId = session?.user?.id
-    val emailAddress = session?.user?.email.orEmpty()
+    val sessionReady = authStatus is SessionStatus.Authenticated
+    val sessionLoading = authStatus is SessionStatus.Initializing || authStatus is SessionStatus.RefreshFailure
+    val userId = session?.user?.id ?: if (sessionLoading) cachedUserId else null
+    val emailAddress = session?.user?.email ?: if (sessionLoading) cachedEmail else ""
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var authBusy by remember { mutableStateOf(false) }
@@ -272,7 +295,7 @@ fun RajawaliMotorAdminApp() {
         }
     }
 
-    LaunchedEffect(userId) {
+    LaunchedEffect(userId, sessionReady) {
         roleError = ""
         if (userId == null) {
             role = null
@@ -299,6 +322,12 @@ fun RajawaliMotorAdminApp() {
         val cached = themePreferences.getString(roleCacheKey, null)
         role = cached
         roleChecked = cached != null
+        if (!sessionReady) {
+            // Session still loading: show the dashboard from the cached
+            // role and verify against the server once Authenticated.
+            roleLoading = false
+            return@LaunchedEffect
+        }
         roleLoading = cached == null
         try {
             val verified = AdminData.staffRole(userId)
@@ -320,16 +349,17 @@ fun RajawaliMotorAdminApp() {
         }
     }
 
-    LaunchedEffect(userId, role) {
+    LaunchedEffect(userId, role, sessionReady) {
         if (userId == null || role == null) {
             bookings = emptyList()
             return@LaunchedEffect
         }
+        if (!sessionReady) return@LaunchedEffect
         refreshAdminData()
     }
 
-    LaunchedEffect(userId, role) {
-        if (userId == null || role == null) return@LaunchedEffect
+    LaunchedEffect(userId, role, sessionReady) {
+        if (userId == null || role == null || !sessionReady) return@LaunchedEffect
 
         val channel = SupabaseBackend.client.channel("admin-payment-proofs-$userId") {}
         val proofChanges = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
@@ -379,7 +409,7 @@ fun RajawaliMotorAdminApp() {
             contentWindowInsets = WindowInsets.navigationBars
         ) { insets ->
             when {
-                authStatus is SessionStatus.Initializing -> LoadingPanel(
+                authStatus is SessionStatus.Initializing && userId == null -> LoadingPanel(
                     message = "Memeriksa sesi admin...",
                     modifier = Modifier.padding(insets)
                 )
@@ -456,6 +486,7 @@ fun RajawaliMotorAdminApp() {
                     modifier = Modifier.padding(insets)
                 )
                 else -> AdminDashboard(
+                    sessionReady = sessionReady,
                     darkTheme = isDarkTheme,
                     onToggleTheme = { isDarkTheme = !isDarkTheme },
                     language = language,
@@ -1150,6 +1181,7 @@ private fun AdminLoginScreen(
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 private fun AdminDashboard(
+    sessionReady: Boolean,
     darkTheme: Boolean,
     onToggleTheme: () -> Unit,
     language: AppLanguage,
@@ -1435,8 +1467,8 @@ private fun AdminDashboard(
         )
     }
 
-    LaunchedEffect(canReadFinance, reportStartDate, reportEndDate) {
-        if (!canReadFinance) return@LaunchedEffect
+    LaunchedEffect(canReadFinance, reportStartDate, reportEndDate, sessionReady) {
+        if (!canReadFinance || !sessionReady) return@LaunchedEffect
         val start = runCatching { LocalDate.parse(reportStartDate) }.getOrNull()
         val end = runCatching { LocalDate.parse(reportEndDate) }.getOrNull()
         dailyReportError = when {
@@ -1468,8 +1500,8 @@ private fun AdminDashboard(
         }
     }
 
-    LaunchedEffect(userId, selectedTab) {
-        if (selectedTab != "chat") return@LaunchedEffect
+    LaunchedEffect(userId, selectedTab, sessionReady) {
+        if (selectedTab != "chat" || !sessionReady) return@LaunchedEffect
         while (true) {
             try {
                 supportConversations = SupportChatData.conversations()
@@ -3674,15 +3706,31 @@ private fun AdminDailyFinancialReport(
                 NativeDatePickerButton("Dari", startDate, onStartDateChange, Modifier.weight(1f))
                 NativeDatePickerButton("Sampai", endDate, onEndDateChange, Modifier.weight(1f))
             }
+            // Six chips do not fit the screen width. In a plain Row the last
+            // two were squeezed to ~0 width, their labels wrapped one letter
+            // per line and made the whole row very tall (the big empty gap
+            // with a thin vertical line). Scroll horizontally instead.
+            val presetToday = LocalDate.now(ZoneId.of("Asia/Jakarta"))
+            fun presetRange(kind: String): Pair<String, String> {
+                val range = when (kind) {
+                    "yesterday" -> presetToday.minusDays(1).let { it to it }
+                    "week" -> presetToday.minusDays((presetToday.dayOfWeek.value - 1).toLong()) to presetToday
+                    "prevMonth" -> presetToday.withDayOfMonth(1).minusMonths(1).let { it to it.withDayOfMonth(it.lengthOfMonth()) }
+                    "year" -> presetToday.withDayOfYear(1) to presetToday
+                    "month" -> presetToday.withDayOfMonth(1) to presetToday
+                    else -> presetToday to presetToday
+                }
+                return range.first.toString() to range.second.toString()
+            }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
             ) {
                 listOf("today" to "Hari ini", "yesterday" to "Kemarin", "week" to "Minggu ini", "month" to "Bulan ini", "prevMonth" to "Bulan lalu", "year" to "Tahun ini").forEach { (kind, label) ->
                     FilterChip(
-                        selected = false,
+                        selected = presetRange(kind) == (startDate to endDate),
                         onClick = { onPreset(kind) },
-                        label = { Text(label, fontSize = 10.sp) }
+                        label = { Text(label, fontSize = 10.sp, maxLines = 1, softWrap = false) }
                     )
                 }
             }
