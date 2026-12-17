@@ -28,7 +28,6 @@ import {
   CircleGauge,
   History,
   Disc3,
-  Download,
   Droplets,
   Home,
   Info,
@@ -1644,6 +1643,20 @@ function MobileApp() {
             </button>
           </header>
 
+          {screen === 'home' && (
+            <a
+              className={`apk-quick-download${topbarHidden ? ' apk-quick-hidden' : ''}`}
+              href={APP_RELEASE.customerApkUrl}
+              download
+              aria-label={t('Unduh Aplikasi Android')}
+              title={`${t('Unduh Aplikasi Android')} · v${APP_RELEASE.versionName}`}
+            >
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+                <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24c-1.4-.6-2.96-.94-4.6-.94s-3.2.34-4.6.94L5.4 5.67c-.19-.29-.58-.38-.87-.2-.28.18-.37.54-.22.83L6.15 9.48C3.3 11.06 1.28 13.95.9 17.4h22.2c-.38-3.45-2.4-6.34-5.5-7.92zM6.6 14.83c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm10.8 0c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z" />
+              </svg>
+            </a>
+          )}
+
           <div ref={ptrIndicatorRef} className="ptr-indicator" aria-hidden="true">
             <span className="ptr-spinner" />
             <span>{language === 'en' ? 'Reloading…' : 'Memuat ulang…'}</span>
@@ -1742,9 +1755,6 @@ function MobileApp() {
                   )}
                   <a className="native-help-link" href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer">
                     <UserRound size={24} /> {t('Butuh bantuan? Chat NEW RAJAWALI MOTOR')}
-                  </a>
-                  <a className="apk-download-row" href={APP_RELEASE.customerApkUrl} download>
-                    <Download size={14} /> {t('Unduh Aplikasi Android')} <small>v{APP_RELEASE.versionName}</small>
                   </a>
                 </section>
               )}
