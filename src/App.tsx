@@ -996,8 +996,8 @@ function App() {
       <header className={headerHidden && !menuOpen ? 'header header-hidden' : 'header'}>
         <a className="brand" href="#" aria-label="NEW RAJAWALI MOTOR beranda">
           <span className="brand-lockup brand-lockup-light">
-            <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo-animated.svg" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark-animated.svg" alt="" /></span>
-            <small className="brand-tagline">AUTOMOTIVE CARE</small>
+            <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo-animated.svg" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark-animated.svg" alt="" /></span><small className="brand-tagline">AUTOMOTIVE CARE</small>
+            
           </span>
         </a>
         <nav className={menuOpen ? 'nav nav-open' : 'nav'} aria-label="Navigasi utama">

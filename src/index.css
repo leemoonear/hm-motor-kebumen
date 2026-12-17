@@ -2478,3 +2478,12 @@ main[data-landing-page="layanan"] .vehicle-banner { padding-top: 8px; padding-bo
 @media (max-width: 640px) {
   .admin-header { margin: 12px 12px 16px; border-radius: 14px; }
 }
+
+/* Landing header lockup: logo on top, tagline BELOW it in normal flow
+   (never absolutely positioned over the artwork). */
+.app .header .brand-lockup { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; height: 54px; }
+.app .header .brand-mark img { height: 38px; }
+.app .header .brand-tagline { margin-top: 1px; line-height: 1.1; }
+
+/* Header CTA: modest pill-sized booking button instead of a full-height block. */
+.app .header .header-cta { min-height: 36px; height: 36px; padding: 0 14px; font-size: 13px; border-radius: 999px; }
