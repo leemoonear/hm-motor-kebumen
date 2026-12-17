@@ -17,6 +17,56 @@ private fun logoDataUri(context: Context): String {
     return "data:image/png;base64," + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
 }
 
+// Shared print stylesheet for invoice & financial report PDFs. Mirrors the
+// web @media print rules in src/index.css (same fonts, sizes, spacing) so
+// documents look identical whichever platform prints them. Manrope is
+// embedded from res/raw so the WebView does not fall back to system fonts.
+private fun sharedPrintCss(context: Context): String {
+    val fontBytes = runCatching {
+        context.resources.openRawResource(R.raw.manrope).use { it.readBytes() }
+    }.getOrNull()
+    val fontFace = if (fontBytes != null) {
+        "@font-face{font-family:'Manrope';src:url(data:font/ttf;base64,${
+            android.util.Base64.encodeToString(fontBytes, android.util.Base64.NO_WRAP)
+        }) format('truetype');font-weight:200 800;font-style:normal;}"
+    } else {
+        ""
+    }
+    return fontFace + """
+        *{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+        body{ font-family:'Manrope',Arial,sans-serif; color:#17202a; font-size:10.5pt; line-height:1.45; margin:0; padding:0; }
+        .brandrow{ display:flex; align-items:center; gap:14px; padding-bottom:14px; border-bottom:2px solid #17202a; }
+        .logo{ height:56px; width:auto; flex:none; }
+        h1{ margin:0; color:#C40023; font-size:20pt; font-weight:800; letter-spacing:.3px; line-height:1.1; }
+        h2{ margin:22px 0 8px; font-size:13pt; font-weight:800; color:#17202a; }
+        p{ margin:10px 0; }
+        .subtle{ color:#59636e; font-size:9.5pt; line-height:1.55; }
+        .row{ display:flex; justify-content:space-between; gap:24px; margin:18px 0 6px; }
+        .block{ flex:1; font-size:10.5pt; line-height:1.5; }
+        .block>strong{ display:block; color:#7a828c; font-size:8.5pt; font-weight:700; letter-spacing:.8px; text-transform:uppercase; margin-bottom:2px; }
+        .bignum{ font-size:12pt; font-weight:800; }
+        table{ width:100%; border-collapse:collapse; margin:14px 0 18px; }
+        th,td{ padding:7px 9px; border-bottom:1px solid #d9dee4; text-align:left; vertical-align:top; }
+        th{ background:#edf1f5; font-size:9pt; font-weight:800; letter-spacing:.4px; text-transform:uppercase; }
+        td{ font-size:10.5pt; }
+        td .subtle{ display:block; font-size:9pt; margin-top:2px; }
+        .number{ text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+        thead{ display:table-header-group; }
+        tr{ break-inside:avoid; }
+        .totals{ width:340px; max-width:60%; margin:16px 0 0 auto; }
+        .totals>div{ display:flex; justify-content:space-between; padding:5px 0; font-size:11pt; }
+        .totals>div.grand{ border-top:2px solid #17202a; margin-top:6px; padding-top:9px; font-size:13.5pt; font-weight:800; }
+        .payments{ margin-top:18px; background:#edf1f5; border-radius:8px; padding:12px 14px; font-size:10pt; }
+        .payments>strong{ display:block; font-size:10.5pt; font-weight:800; margin-bottom:6px; }
+        .payments div{ padding:3px 0; }
+        .summarycards{ display:flex; gap:12px; margin:16px 0; flex-wrap:wrap; }
+        .summarycards>div{ flex:1; min-width:150px; border:1px solid #d9dee4; border-radius:8px; padding:10px 12px; }
+        .summarycards span{ display:block; color:#59636e; font-size:8.5pt; font-weight:700; letter-spacing:.6px; text-transform:uppercase; margin-bottom:3px; }
+        .summarycards strong{ font-size:14pt; font-weight:800; }
+        .footer-note{ margin-top:22px; padding-top:12px; border-top:1px solid #d9dee4; color:#59636e; font-size:9.5pt; line-height:1.55; }
+    """.trimIndent()
+}
+
 fun printInvoicePdf(
     context: Context,
     invoice: InvoiceRecord,
@@ -50,36 +100,21 @@ fun printInvoicePdf(
             "${payment.reference?.let { " · ${htmlEscape(it)}" }.orEmpty()}${payment.notes?.let { " · ${htmlEscape(it)}" }.orEmpty()}</div>"
     }
     val logoUri = logoDataUri(context)
+    val printCss = sharedPrintCss(context)
     val html = """
         <!doctype html>
         <html lang="id">
         <head>
           <meta charset="utf-8">
-          <style>
-            body { font-family: sans-serif; color: #17202a; padding: 28px; }
-            h1 { margin: 0; color: #C40023; font-size: 24px; }
-            .subtle { color: #59636e; font-size: 12px; }
-            .row { display: flex; justify-content: space-between; gap: 20px; margin: 22px 0; }
-            .block { flex: 1; }
-            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-            th, td { padding: 9px 6px; border-bottom: 1px solid #d9dee4; text-align: left; }
-            th { background: #f2f4f6; }
-            .number { text-align: right; white-space: nowrap; }
-            .totals { margin: 20px 0 0 auto; width: 60%; }
-            .totals div { display: flex; justify-content: space-between; padding: 5px 0; }
-            .grand { border-top: 2px solid #17202a; font-weight: bold; font-size: 17px; }
-            .brandrow { display: flex; align-items: center; gap: 14px; }
-            .logo { height: 34px; width: auto; flex: none; }
-            .payments div { padding: 3px 0; border-bottom: 1px solid #eef1f4; }
-          </style>
+          <style>$printCss</style>
         </head>
         <body>
           <div class="brandrow"><img class="logo" src="$logoUri" alt="NEW RAJAWALI MOTOR"><div><h1>NEW RAJAWALI MOTOR</h1>
           <div class="subtle">Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia<br>WhatsApp 0812-1342-9736</div></div></div>
           <div class="row">
-            <div class="block"><strong>INVOICE</strong><br>${htmlEscape(invoice.invoiceNumber)}<br>
+            <div class="block"><strong>INVOICE</strong><div class="bignum">${htmlEscape(invoice.invoiceNumber)}</div>
               <span class="subtle">Tanggal: ${htmlEscape(formatDate(invoice.createdAt.take(10)))}</span></div>
-            <div class="block"><strong>Pelanggan</strong><br>${htmlEscape(invoice.customerNameSnapshot ?: booking?.name ?: "Pelanggan")}<br>
+            <div class="block"><strong>Pelanggan</strong>${htmlEscape(invoice.customerNameSnapshot ?: booking?.name ?: "Pelanggan")}<br>
               ${htmlEscape(invoice.customerPhoneSnapshot ?: booking?.phone ?: "")}<br>
               ${htmlEscape(invoice.customerAddressSnapshot ?: "")}<br>
               ${htmlEscape(listOfNotNull(invoice.vehicleBrandSnapshot ?: booking?.brand, invoice.vehicleModelSnapshot ?: booking?.model).joinToString(" "))} ${htmlEscape(invoice.vehiclePlateSnapshot ?: booking?.plate ?: "")}<br>
@@ -104,7 +139,7 @@ fun printInvoicePdf(
           ${if (bankLabel.isNotBlank()) "<p class=\"subtle\">Pembayaran: ${htmlEscape(bankLabel)}</p>" else ""}
           ${if (instructions.isNotBlank()) "<p class=\"subtle\">${htmlEscape(instructions)}</p>" else ""}
           ${if (issuerName.isNotBlank()) "<p class=\"subtle\">Diterbitkan oleh: ${htmlEscape(issuerName)}</p>" else ""}
-          <p class="subtle">Terima kasih telah menggunakan layanan NEW RAJAWALI MOTOR. Hubungi WhatsApp 0812-1342-9736 untuk bantuan pembayaran.</p>
+          <p class="footer-note">Terima kasih telah menggunakan layanan NEW RAJAWALI MOTOR. Hubungi WhatsApp 0812-1342-9736 untuk bantuan pembayaran.</p>
         </body></html>
     """.trimIndent()
     val webView = WebView(context)
@@ -119,7 +154,7 @@ fun printInvoicePdf(
                 val attributes = PrintAttributes.Builder()
                     .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
                     .setResolution(PrintAttributes.Resolution("rajawali-motor-invoice", "NEW RAJAWALI MOTOR Invoice", 300, 300))
-                    .setMinMargins(PrintAttributes.Margins(300, 300, 300, 300))
+                    .setMinMargins(PrintAttributes.Margins(550, 550, 550, 550))
                     .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
                     .build()
                 printManager.print(invoice.invoiceNumber, adapter, attributes)
@@ -206,31 +241,16 @@ fun printFinancialReportPdf(
         if (BuildConfig.APP_KIND != "admin") Toast.makeText(context, "Layanan cetak tidak tersedia di perangkat ini.", Toast.LENGTH_LONG).show()
         return
     }
+    val printCss = sharedPrintCss(context)
     val html = """
         <!doctype html>
         <html lang="id">
-        <head><meta charset="utf-8"><style>
-          body { font-family: sans-serif; color: #17202a; padding: 28px; }
-          .brandrow { display: flex; align-items: center; gap: 14px; }
-          .logo { height: 34px; width: auto; flex: none; }
-          h1 { margin: 0; color: #C40023; font-size: 24px; }
-          h2 { margin: 24px 0 8px; font-size: 16px; }
-          .subtle { color: #59636e; font-size: 12px; }
-          .totals { display: flex; gap: 12px; margin: 20px 0; }
-          .totals div { flex: 1; padding: 12px; border: 1px solid #d9dee4; }
-          .totals span, .totals strong { display: block; }
-          .totals span { color: #59636e; font-size: 11px; }
-          table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-          th, td { padding: 7px 5px; border: 1px solid #d9dee4; text-align: left; font-size: 10px; }
-          th { background: #f2f4f6; }
-          .number { text-align: right; white-space: nowrap; }
-          tr { break-inside: avoid; }
-        </style></head>
+        <head><meta charset="utf-8"><style>$printCss</style></head>
         <body>
           <div class="brandrow"><img class="logo" src="$logoUri" alt="NEW RAJAWALI MOTOR"><div><h1>NEW RAJAWALI MOTOR · LAPORAN KEUANGAN</h1>
           <div class="subtle">Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia · WhatsApp 0812-1342-9736</div></div></div>
           <p class="subtle">Periode ${htmlEscape(formatDate(startDate))} – ${htmlEscape(formatDate(endDate))} · Asia/Jakarta</p>
-          <div class="totals">
+          <div class="summarycards">
             <div><span>Pemasukan tercatat</span><strong>${htmlEscape(formatRupiah(incomeTotal))}</strong></div>
             <div><span>Pengeluaran tercatat</span><strong>${htmlEscape(formatRupiah(expenseTotal))}</strong></div>
             <div><span>Arus kas bersih</span><strong>${htmlEscape(formatRupiah(incomeTotal - expenseTotal))}</strong></div>
@@ -241,7 +261,7 @@ fun printFinancialReportPdf(
           <table><thead><tr><th>Tanggal</th><th>Invoice</th><th>Pelanggan</th><th>Metode</th><th>Nominal</th></tr></thead><tbody>$incomeHtml</tbody></table>
           <h2>Rincian pengeluaran, gaji, dan belanja yang dicatat</h2>
           <table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Uraian</th><th>Metode</th><th>Nominal</th></tr></thead><tbody>$expenseHtml</tbody></table>
-          <p class="subtle">Gaji karyawan, pembelian, dan pengeluaran lain harus dicatat melalui formulir pengeluaran dengan kategori yang sesuai.</p>
+          <p class="footer-note">Gaji karyawan, pembelian, dan pengeluaran lain harus dicatat melalui formulir pengeluaran dengan kategori yang sesuai.</p>
         </body></html>
     """.trimIndent()
     val webView = WebView(context)
@@ -256,7 +276,7 @@ fun printFinancialReportPdf(
                 val attributes = PrintAttributes.Builder()
                     .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
                     .setResolution(PrintAttributes.Resolution("rajawali-motor-finance", "NEW RAJAWALI MOTOR Laporan Keuangan", 300, 300))
-                    .setMinMargins(PrintAttributes.Margins(250, 250, 250, 250))
+                    .setMinMargins(PrintAttributes.Margins(550, 550, 550, 550))
                     .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
                     .build()
                 printManager.print("Laporan Keuangan", adapter, attributes)

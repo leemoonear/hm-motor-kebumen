@@ -2811,6 +2811,10 @@ function AdminApp() {
     document.body.classList.add('print-financial-report')
     window.requestAnimationFrame(() => window.print())
   }
+  const printInvoice = () => {
+    document.body.classList.add('print-invoice')
+    window.requestAnimationFrame(() => window.print())
+  }
   const archiveCompletedHistory = async () => {
     if (staffRole !== 'super_admin' || archiveBusy) return
     if (!window.confirm('Arsipkan riwayat selesai? Booking, pembayaran final, bukti ditinjau, penawaran ditutup, pengeluaran, dan mutasi stok akan disembunyikan tetapi tetap dapat dipulihkan.')) return
@@ -2848,12 +2852,14 @@ function AdminApp() {
   useEffect(() => {
     const finishPrint = () => {
       document.body.classList.remove('print-financial-report')
+      document.body.classList.remove('print-invoice')
       setFinancePrint(false)
     }
     window.addEventListener('afterprint', finishPrint)
     return () => {
       window.removeEventListener('afterprint', finishPrint)
       document.body.classList.remove('print-financial-report')
+      document.body.classList.remove('print-invoice')
     }
   }, [])
   const draftTotal = invoiceLines.reduce((sum, item) => {
@@ -3833,7 +3839,7 @@ function AdminApp() {
                         Bagikan WhatsApp
                       </a>
                     )}
-                    <button className="primary-button" type="button" onClick={() => window.print()}><Printer size={16} /> Cetak / Simpan PDF</button>
+                    <button className="primary-button" type="button" onClick={printInvoice}><Printer size={16} /> Cetak / Simpan PDF</button>
                     <button className="secondary-button" type="button" onClick={() => setPreviewInvoiceId(null)}>Tutup</button>
                   </div>
                 </div>
@@ -3881,7 +3887,7 @@ function AdminApp() {
                     <div><span>Total tagihan</span><strong>{money(Number(selectedPreview.amount))}</strong></div>
                     <div><span>Uang muka</span><strong>{money(Number(selectedPreview.deposit_amount))}</strong></div>
                     <div><span>Sudah dibayar</span><strong>{money(paidForInvoice(selectedPreview))}</strong></div>
-                    <div><span>Sisa tagihan</span><strong>{money(Math.max(0, Number(selectedPreview.amount) - paidForInvoice(selectedPreview)))}</strong></div>
+                    <div className="grand"><span>Sisa tagihan</span><strong>{money(Math.max(0, Number(selectedPreview.amount) - paidForInvoice(selectedPreview)))}</strong></div>
                     <div><span>Status</span><strong>{selectedPreview.payment_status}</strong></div>
                   </div>
                   <div className="invoice-print-payments">
