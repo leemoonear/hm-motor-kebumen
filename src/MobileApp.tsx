@@ -342,8 +342,6 @@ const blankBooking: BookingForm = {
 
 function MobileApp() {
   const [screen, setScreen] = useState<Screen>(getInitialCustomerScreen)
-  // Home is paged (no long scroll): Beranda / Layanan / Tentang sub-pages.
-  const [homePage, setHomePage] = useState<'beranda' | 'layanan' | 'tentang'>('beranda')
   const [topbarHidden, setTopbarHidden] = useState(false)
   const mobileScreenRef = useRef<HTMLElement | null>(null)
   const topbarLastPos = useRef(0)
@@ -452,24 +450,15 @@ function MobileApp() {
   // up or near the top. Listens to the window scroll (narrow layout, where
   // the page scrolls) and to the .mobile-screen scroll (wide rail layout,
   // where that element scrolls internally) via the onScroll prop below.
-  const topbarPendingDelta = useRef(0)
   const handleTopbarScroll = useCallback((pos: number) => {
     if (topbarRaf.current !== null) return
     topbarRaf.current = window.requestAnimationFrame(() => {
       topbarRaf.current = null
-      // Accumulate per-frame movement so slow drags also hide/show the topbar.
-      topbarPendingDelta.current += pos - topbarLastPos.current
+      const delta = pos - topbarLastPos.current
       topbarLastPos.current = pos
-      if (pos < 120) {
-        topbarPendingDelta.current = 0
-        setTopbarHidden(false)
-      } else if (topbarPendingDelta.current > 24) {
-        topbarPendingDelta.current = 0
-        setTopbarHidden(true)
-      } else if (topbarPendingDelta.current < -24) {
-        topbarPendingDelta.current = 0
-        setTopbarHidden(false)
-      }
+      if (pos < 120) setTopbarHidden(false)
+      else if (delta > 5) setTopbarHidden(true)
+      else if (delta < -5) setTopbarHidden(false)
     })
   }, [])
 
@@ -1653,13 +1642,6 @@ function MobileApp() {
                     <div><span className="mobile-eyebrow">{t('BENGKEL ANDALAN ANDA')}</span><h1>{t('Halo,')} {userName} <span>✦</span></h1><p>{t('Siap buat kendaraanmu kembali prima?')}</p></div>
                   </div>
 
-                  <div className="mobile-home-tabs" role="tablist" aria-label={t('Beranda')}>
-                    <button type="button" role="tab" aria-selected={homePage === 'beranda'} className={homePage === 'beranda' ? 'active' : ''} onClick={() => { setHomePage('beranda'); window.scrollTo(0, 0) }}>{t('Beranda')}</button>
-                    <button type="button" role="tab" aria-selected={homePage === 'layanan'} className={homePage === 'layanan' ? 'active' : ''} onClick={() => { setHomePage('layanan'); window.scrollTo(0, 0) }}>{t('Layanan')}</button>
-                    <button type="button" role="tab" aria-selected={homePage === 'tentang'} className={homePage === 'tentang' ? 'active' : ''} onClick={() => { setHomePage('tentang'); window.scrollTo(0, 0) }}>{t('Tentang')}</button>
-                  </div>
-
-                  {homePage === 'beranda' && (<>
                   <motion.div className="mobile-hero-card" initial={{ opacity: 0, scale: .97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: .38 }}>
                     <div className="hero-glow hero-glow-one" />
                     <div className="hero-glow hero-glow-two" />
@@ -1736,9 +1718,7 @@ function MobileApp() {
                     </div>
                     <span className="hero-card-orbit" />
                   </motion.div>
-                  </>)}
 
-                  {homePage === 'layanan' && (<>
                   <div className="mobile-section-heading">
                     <div><span className="mobile-eyebrow">{t('PILIH KEBUTUHAN')}</span><h2>{t('Semua layanan')}</h2></div>
                   </div>
@@ -1764,9 +1744,7 @@ function MobileApp() {
                       )
                     })}
                   </div>
-                  </>)}
 
-                  {homePage === 'tentang' && (<>
                   <section className="mobile-about-card" aria-labelledby="mobile-about-heading">
                     <span className="mobile-eyebrow">{t('TENTANG KAMI')}</span>
                     <h2 id="mobile-about-heading">{t('Tentang NEW RAJAWALI MOTOR')}</h2>
@@ -1801,9 +1779,7 @@ function MobileApp() {
                     <PaymentSettingsView settings={paymentSettings} error={paymentSettingsError} language={language} methods={paymentMethodsRows} />
                     <a className="mobile-subtle-button" href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer">{t('Tanya admin')} <ArrowRight size={15} /></a>
                   </section>
-                  </>)}
 
-                  {homePage === 'beranda' && (<>
                   <div className="mobile-section-heading upcoming-heading">
                     <div><span className="mobile-eyebrow">{t('UPDATE TERBARU')}</span><h2>{t('Booking servis')}</h2></div>
                     <button className="subtle-link" onClick={() => changeScreen('history')}>{t('Lihat semua')} <ChevronRight size={16} /></button>
@@ -1820,7 +1796,6 @@ function MobileApp() {
                   <a className="mobile-contact" href={`https://wa.me/${customerServiceWhatsapp}`} target="_blank" rel="noreferrer">
                     <MessageCircle size={17} /> {t('Butuh bantuan? Chat NEW RAJAWALI MOTOR')}
                   </a>
-                  </>)}
                 </section>
               )}
 
