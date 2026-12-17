@@ -1,0 +1,101 @@
+# Rajawali Motor — iOS projects (XcodeGen spec)
+#
+# The .xcodeproj is GENERATED from this file; do not edit it by hand.
+# On a Mac (or the macos CI runner):  brew install xcodegen && xcodegen generate
+# See README.md in this folder for the full build walkthrough.
+name: RajawaliMotor
+
+options:
+  bundleIdPrefix: com.rajawalimotor
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+packages:
+  Supabase:
+    url: https://github.com/supabase/supabase-swift
+    from: "2.0.0"
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    from: "7.1.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+
+targets:
+  RajawaliMotorCustomer:
+    type: application
+    platform: iOS
+    sources:
+      - Shared
+      - Customer
+    dependencies:
+      - package: Supabase
+        product: Supabase
+      - package: GoogleSignIn
+        product: GoogleSignIn
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rajawalimotor.app
+        INFOPLIST_KEY_CFBundleDisplayName: "NEW RAJAWALI MOTOR"
+    infoPlist:
+      path: Customer/Info.plist
+      properties:
+        CFBundleDisplayName: "NEW RAJAWALI MOTOR"
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        NSPhotoLibraryUsageDescription: "Dipakai untuk mengunggah foto bukti pembayaran servis."
+        NSCameraUsageDescription: "Dipakai untuk memotret bukti pembayaran servis."
+
+  RajawaliMotorAdmin:
+    type: application
+    platform: iOS
+    sources:
+      - Shared
+      - Admin
+    dependencies:
+      - package: Supabase
+        product: Supabase
+      - package: GoogleSignIn
+        product: GoogleSignIn
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rajawalimotor.admin
+        INFOPLIST_KEY_CFBundleDisplayName: "Rajawali Admin"
+    infoPlist:
+      path: Admin/Info.plist
+      properties:
+        CFBundleDisplayName: "Rajawali Admin"
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        NSPhotoLibraryUsageDescription: "Dipakai untuk mengunggah lampiran penawaran tagihan."
+        NSCameraUsageDescription: "Dipakai untuk memotret lampiran penawaran tagihan."
+
+schemes:
+  RajawaliMotorCustomer:
+    build:
+      targets:
+        RajawaliMotorCustomer: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  RajawaliMotorAdmin:
+    build:
+      targets:
+        RajawaliMotorAdmin: all
+    run:
+      config: Debug
+    archive:
+      config: Release

@@ -1,0 +1,49 @@
+name: Build iOS (unsigned)
+#
+# Manual-only for now: the account's GitHub billing is locked, so any
+# run (push or manual) currently fails before a runner starts. Once
+# billing is cleared, run this from the Actions tab to compile-check
+# the SwiftUI app on a macOS runner without owning a Mac. The build
+# is unsigned (CODE_SIGNING_ALLOWED=NO): it proves the code compiles
+# and produces a simulator .app artifact; it is NOT distributable.
+# Signing/App Store export needs an Apple Developer account + Mac/Xcode.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: build-ios
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build Customer (unsigned, simulator)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project ios/RajawaliMotor.xcodeproj \
+            -scheme RajawaliMotorCustomer \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            | tail -40
+
+      - name: Build Admin (unsigned, simulator)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project ios/RajawaliMotor.xcodeproj \
+            -scheme RajawaliMotorAdmin \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            | tail -40

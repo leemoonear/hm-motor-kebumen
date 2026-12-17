@@ -47,3 +47,8 @@ android/.kotlin/
 *.keystore
 keystore.properties
 signing.properties
+
+# iOS (XcodeGen-generated project; regenerate with `xcodegen generate` in ios/)
+ios/*.xcodeproj/
+ios/build/
+.swiftpm/
