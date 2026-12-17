@@ -1,14 +1,21 @@
 name: Build and deploy website with APKs
 
-# Every push to main builds the website and both signed release APKs and
-# publishes them together to Cloudflare Pages, so the download links on the
-# site always point to the newest app:
+# Builds the website and both signed release APKs and publishes them
+# together to Cloudflare Pages, so the download links on the site always
+# point to the newest app:
 #   /download/NEW-RAJAWALI-MOTOR-CUSTOMER-release.apk
 #   /download/NEW-RAJAWALI-MOTOR-ADMIN-release.apk
 #   /download/latest.json  (version of the APKs currently published)
+#
+# The automatic push trigger is intentionally disabled for now: the
+# account's GitHub billing is locked, so every push run fails before the
+# job starts ("account is locked due to a billing issue") and paints a
+# permanent red X on main. Production deploys stay manual via
+# scripts/deploy-with-apk.sh. To restore automatic deploys once billing
+# is cleared, re-add under `on:`:
+#   push:
+#     branches: [main]
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:
