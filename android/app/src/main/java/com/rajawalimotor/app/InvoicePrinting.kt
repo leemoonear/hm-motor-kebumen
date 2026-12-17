@@ -35,10 +35,13 @@ private fun sharedPrintCss(context: Context): String {
     return fontFace + """
         *{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
         body{ font-family:'Manrope',Arial,sans-serif; color:#17202a; font-size:10.5pt; line-height:1.45; margin:0; padding:0; }
-        .brandrow{ display:flex; align-items:center; gap:14px; padding-bottom:14px; border-bottom:2px solid #17202a; }
-        .logo{ height:56px; width:auto; flex:none; }
-        h1{ margin:0; color:#C40023; font-size:20pt; font-weight:800; letter-spacing:.3px; line-height:1.1; }
-        h2{ margin:22px 0 8px; font-size:13pt; font-weight:800; color:#17202a; }
+        /* Kop: logo di kiri, teks tepat di tengah halaman (sama dengan web). */
+        .brandrow{ position:relative; display:flex; justify-content:center; align-items:center; width:100%; min-height:84px; box-sizing:border-box; padding-bottom:14px; border-bottom:3px solid #C40023; }
+        .logo{ position:absolute; left:0; top:0; height:80px; width:auto; }
+        .brandrow>div{ display:flex; flex-direction:column; align-items:center; text-align:center; width:100%; }
+        h1{ margin:0; color:#C40023; font-size:11pt; font-weight:800; letter-spacing:.3px; line-height:1.1; }
+        .brandrow .subtle{ font-size:7.5pt; }
+        h2{ margin:22px 0 8px; font-size:13pt; font-weight:800; color:#17202a; break-after:avoid; }
         p{ margin:10px 0; }
         .subtle{ color:#59636e; font-size:9.5pt; line-height:1.55; }
         .row{ display:flex; justify-content:space-between; gap:24px; margin:18px 0 6px; }
@@ -47,12 +50,16 @@ private fun sharedPrintCss(context: Context): String {
         .bignum{ font-size:12pt; font-weight:800; }
         table{ width:100%; border-collapse:collapse; margin:14px 0 18px; }
         th,td{ padding:7px 9px; border-bottom:1px solid #d9dee4; text-align:left; vertical-align:top; }
-        th{ background:#edf1f5; font-size:9pt; font-weight:800; letter-spacing:.4px; text-transform:uppercase; }
-        td{ font-size:10.5pt; }
+        th{ background:#17202a; color:#fff; font-size:9pt; font-weight:800; letter-spacing:.4px; text-transform:uppercase; }
+        td{ font-size:9.5pt; overflow-wrap:anywhere; }
+        tbody tr:nth-child(even) td{ background:#f5f6f8; }
         td .subtle{ display:block; font-size:9pt; margin-top:2px; }
         .number{ text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
         thead{ display:table-header-group; }
         tr{ break-inside:avoid; }
+        .totals,.payments,.summarycards,.signature{ break-inside:avoid; }
+        .signature{ display:flex; justify-content:space-between; margin-top:28px; font-size:10pt; color:#17202a; text-align:center; }
+        .signature span{ width:200px; padding-bottom:60px; border-bottom:1px solid #17202a; }
         .totals{ width:340px; max-width:60%; margin:16px 0 0 auto; }
         .totals>div{ display:flex; justify-content:space-between; padding:5px 0; font-size:11pt; }
         .totals>div.grand{ border-top:2px solid #17202a; margin-top:6px; padding-top:9px; font-size:13.5pt; font-weight:800; }
@@ -139,6 +146,7 @@ fun printInvoicePdf(
           ${if (bankLabel.isNotBlank()) "<p class=\"subtle\">Pembayaran: ${htmlEscape(bankLabel)}</p>" else ""}
           ${if (instructions.isNotBlank()) "<p class=\"subtle\">${htmlEscape(instructions)}</p>" else ""}
           ${if (issuerName.isNotBlank()) "<p class=\"subtle\">Diterbitkan oleh: ${htmlEscape(issuerName)}</p>" else ""}
+          <div class="signature"><span>Pelanggan</span><span>Hormat kami</span></div>
           <p class="footer-note">Terima kasih telah menggunakan layanan NEW RAJAWALI MOTOR. Hubungi WhatsApp 0812-1342-9736 untuk bantuan pembayaran.</p>
         </body></html>
     """.trimIndent()
@@ -185,12 +193,13 @@ fun printFinancialReportPdf(
     fun inRange(value: String): Boolean =
         reportDate(value)?.let { it >= startDate && it <= endDate } == true
 
-    val paidPayments = payments.filter { it.status == "paid" && inRange(it.paidAt ?: it.createdAt) }
+    // Basis kas sama dengan get_daily_financial_summary: created_at pembayaran.
+    val paidPayments = payments.filter { it.status == "paid" && inRange(it.createdAt) }
     val incomeRows = buildList {
         paidPayments.forEach { payment ->
             add(
                 Triple(
-                    (payment.paidAt ?: payment.createdAt),
+                    payment.createdAt,
                     invoices.firstOrNull { it.id == payment.invoiceId },
                     payment.amount to payment.paymentMethod
                 )
@@ -210,7 +219,9 @@ fun printFinancialReportPdf(
             )
         }
     }.sortedBy { it.first }
-    val expenseRows = expenses.filter { inRange(it.incurredAt) }.sortedBy { it.incurredAt }
+    val expenseRows = expenses
+        .filter { (it.status ?: "recorded") == "recorded" && (it.paymentStatus ?: "paid") == "paid" && inRange(it.incurredAt) }
+        .sortedBy { it.incurredAt }
     val incomeTotal = dailyRows.sumOf(DailyFinancialSummaryRecord::incomeTotal)
     val expenseTotal = dailyRows.sumOf(DailyFinancialSummaryRecord::expenseTotal)
     val incomeHtml = incomeRows.joinToString("") { (date, invoice, payment) ->
@@ -245,7 +256,7 @@ fun printFinancialReportPdf(
     val html = """
         <!doctype html>
         <html lang="id">
-        <head><meta charset="utf-8"><style>$printCss</style></head>
+        <head><meta charset="utf-8"><style>@page{size:A4 landscape;margin:12mm;}$printCss</style></head>
         <body>
           <div class="brandrow"><img class="logo" src="$logoUri" alt="NEW RAJAWALI MOTOR"><div><h1>NEW RAJAWALI MOTOR · LAPORAN KEUANGAN</h1>
           <div class="subtle">Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia · WhatsApp 0812-1342-9736</div></div></div>
@@ -261,6 +272,7 @@ fun printFinancialReportPdf(
           <table><thead><tr><th>Tanggal</th><th>Invoice</th><th>Pelanggan</th><th>Metode</th><th>Nominal</th></tr></thead><tbody>$incomeHtml</tbody></table>
           <h2>Rincian pengeluaran, gaji, dan belanja yang dicatat</h2>
           <table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Uraian</th><th>Metode</th><th>Nominal</th></tr></thead><tbody>$expenseHtml</tbody></table>
+          <div class="signature"><span>Dibuat oleh</span><span>Disetujui oleh</span></div>
           <p class="footer-note">Gaji karyawan, pembelian, dan pengeluaran lain harus dicatat melalui formulir pengeluaran dengan kategori yang sesuai.</p>
         </body></html>
     """.trimIndent()
@@ -273,8 +285,10 @@ fun printFinancialReportPdf(
             printStarted = true
             try {
                 val adapter = view.createPrintDocumentAdapter("Laporan Keuangan")
+                // A4 landscape (11693 x 8268 mils), sama dengan @page laporan di web.
+                val landscapeA4 = PrintAttributes.MediaSize("ISO_A4_LANDSCAPE", "ISO A4 Landscape", 11693, 8268)
                 val attributes = PrintAttributes.Builder()
-                    .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                    .setMediaSize(landscapeA4)
                     .setResolution(PrintAttributes.Resolution("rajawali-motor-finance", "NEW RAJAWALI MOTOR Laporan Keuangan", 300, 300))
                     .setMinMargins(PrintAttributes.Margins(550, 550, 550, 550))
                     .setColorMode(PrintAttributes.COLOR_MODE_COLOR)

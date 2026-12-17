@@ -32,7 +32,8 @@ object FinancialExcel {
         val lastCol = columnLetter(cols - 1)
         val headerRow = 6
         val firstDataRow = headerRow + 1
-        val lastDataRow = firstDataRow + rows.size - 1
+        // Periode tanpa transaksi: jangan hasilkan rentang SUMIF terbalik (A7:A6).
+        val lastDataRow = firstDataRow + maxOf(rows.size - 1, 0)
         val amountCol = columnLetter(amountColumnIndex)
         val incomeTotalRow = lastDataRow + 1
         val expenseTotalRow = lastDataRow + 2
@@ -50,8 +51,9 @@ object FinancialExcel {
             }
         }
 
-        fun formulaCell(ref: String, style: Int, formula: String): String =
-            "<c r=\"$ref\" s=\"$style\"><f>${esc(formula)}</f><v>0</v></c>"
+        // Cache ditulis sama dengan hasil formula agar benar sebelum recalc.
+        fun formulaCell(ref: String, style: Int, formula: String, cached: Double): String =
+            "<c r=\"$ref\" s=\"$style\"><f>${esc(formula)}</f><v>$cached</v></c>"
 
         val body = StringBuilder()
         // Title block (merged across all columns)
@@ -73,21 +75,31 @@ object FinancialExcel {
             body.append(rowXml(rn, 0, cells.joinToString("")))
         }
         // Total rows (amount in amount column, label merged over the rest)
-        fun totalRow(rn: Int, label: String, formula: String) {
+        val incomeCached = rows.sumOf { row ->
+            val value = row.getOrNull(amountColumnIndex)
+            if (row.firstOrNull() == incomeLabel && value is Number) value.toDouble() else 0.0
+        }
+        val expenseCached = rows.sumOf { row ->
+            val value = row.getOrNull(amountColumnIndex)
+            if (row.firstOrNull() == expenseLabel && value is Number) value.toDouble() else 0.0
+        }
+        fun totalRow(rn: Int, label: String, formula: String, cached: Double) {
             val cells = mutableListOf(cell("A$rn", 6, label))
             for (c in 1 until cols) cells += cell("${columnLetter(c)}$rn", 6, null)
-            cells[amountColumnIndex] = formulaCell("$amountCol$rn", 7, formula)
+            cells[amountColumnIndex] = formulaCell("$amountCol$rn", 7, formula, cached)
             body.append(rowXml(rn, 18, cells.joinToString("")))
         }
         totalRow(
             incomeTotalRow, incomeTotalLabel,
-            "SUMIF(\$A\$$firstDataRow:\$A\$$lastDataRow,\"$incomeLabel\",\$${amountCol}\$$firstDataRow:\$${amountCol}\$$lastDataRow)"
+            "SUMIF(\$A\$$firstDataRow:\$A\$$lastDataRow,\"$incomeLabel\",\$${amountCol}\$$firstDataRow:\$${amountCol}\$$lastDataRow)",
+            incomeCached
         )
         totalRow(
             expenseTotalRow, expenseTotalLabel,
-            "SUMIF(\$A\$$firstDataRow:\$A\$$lastDataRow,\"$expenseLabel\",\$${amountCol}\$$firstDataRow:\$${amountCol}\$$lastDataRow)"
+            "SUMIF(\$A\$$firstDataRow:\$A\$$lastDataRow,\"$expenseLabel\",\$${amountCol}\$$firstDataRow:\$${amountCol}\$$lastDataRow)",
+            expenseCached
         )
-        totalRow(balanceRow, balanceLabel, "${amountCol}$incomeTotalRow-${amountCol}$expenseTotalRow")
+        totalRow(balanceRow, balanceLabel, "${amountCol}$incomeTotalRow-${amountCol}$expenseTotalRow", incomeCached - expenseCached)
 
         val merges = (1..4).joinToString("") { n -> "<mergeCell ref=\"A$n:$lastCol$n\"/>" }
         val colsXml = WIDTHS.ifEmpty { List(cols) { 14 } }.take(cols).mapIndexed { i, w ->
@@ -120,11 +132,11 @@ object FinancialExcel {
             entry("_rels/.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""")
             entry("xl/workbook.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${esc(SHEET)}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="Print_Titles" localSheetId="0">'Laporan Keuangan'!${'$'}${headerRow}:${'$'}${headerRow}</definedName><definedName name="Print_Area" localSheetId="0">'Laporan Keuangan'!${'$'}A${'$'}1:${'$'}${lastCol}${'$'}${balanceRow}</definedName></definedNames></workbook>""")
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${esc(SHEET)}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="Print_Titles" localSheetId="0">'Laporan Keuangan'!${'$'}${headerRow}:${'$'}${headerRow}</definedName><definedName name="Print_Area" localSheetId="0">'Laporan Keuangan'!${'$'}A${'$'}1:${'$'}${lastCol}${'$'}${balanceRow}</definedName></definedNames><calcPr fullCalcOnLoad="1"/></workbook>""")
             entry("xl/_rels/workbook.xml.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>""")
             entry("xl/styles.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts><fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="16"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF595959"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF141414"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1677FF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"><color rgb="FFD9D9D9"/></left><right style="thin"><color rgb="FFD9D9D9"/></right><top style="thin"><color rgb="FFD9D9D9"/></top><bottom style="thin"><color rgb="FFD9D9D9"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="0" fontId="4" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="164" fontId="4" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>""")
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts><fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="16"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF595959"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF141414"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFC40023"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"><color rgb="FFD9D9D9"/></left><right style="thin"><color rgb="FFD9D9D9"/></right><top style="thin"><color rgb="FFD9D9D9"/></top><bottom style="thin"><color rgb="FFD9D9D9"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="0" fontId="4" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="164" fontId="4" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>""")
             entry("xl/worksheets/sheet1.xml", sheetXml)
         }
         return out.toByteArray()

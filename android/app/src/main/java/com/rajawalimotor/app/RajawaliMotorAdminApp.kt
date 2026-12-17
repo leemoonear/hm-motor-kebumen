@@ -1444,28 +1444,67 @@ private fun AdminDashboard(
         reportEndDate = range.second.toString()
     }
 
-    fun buildFinancialXlsx(): ByteArray {
-        val headers = listOf("Jenis", "Tanggal", "Nomor", "Invoice", "Kategori", "Metode", "Status", "Nominal", "Catatan")
-        val rows = mutableListOf<List<Any?>>()
-        invoicePayments
-            .filter { it.status == "paid" && ((it.paidAt ?: it.createdAt).take(10) in reportStartDate..reportEndDate) }
-            .forEach { payment ->
+    // Sumber baris sama untuk Excel, Word, dan tampilan cetak/PDF.
+    fun financialReportRows(): List<List<Any?>> {
+        val zone = ZoneId.of("Asia/Jakarta")
+        fun jakarta(iso: String): java.time.ZonedDateTime? = runCatching {
+            java.time.OffsetDateTime.parse(iso).atZoneSameInstant(zone)
+        }.recoverCatching {
+            LocalDate.parse(iso.take(10)).atStartOfDay(zone)
+        }.getOrNull()
+        // Format ISO agar kolom tanggal tetap bisa diurutkan/difilter di Excel.
+        fun whenLabel(iso: String): String =
+            jakarta(iso)?.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")) ?: iso
+        fun inRange(iso: String): Boolean =
+            jakarta(iso)?.toLocalDate()?.toString()?.let { it in reportStartDate..reportEndDate } == true
+        fun methodLabel(value: String): String = when (value) {
+            "cash" -> "Tunai"
+            "bank_transfer" -> "Transfer bank"
+            "qris" -> "QRIS"
+            "e_wallet" -> "E-wallet"
+            "credit_card" -> "Kartu kredit"
+            "other" -> "Lainnya"
+            else -> value
+        }
+        val paymentRows = invoicePayments
+            .filter { it.status == "paid" && inRange(it.createdAt) }
+            .map { payment ->
                 val invoice = invoices.firstOrNull { it.id == payment.invoiceId }
-                rows += listOf<Any?>("Pemasukan", payment.paidAt ?: payment.createdAt, payment.transactionNumber ?: "", invoice?.invoiceNumber ?: "", "", payment.paymentMethod, payment.status, payment.amount, payment.notes ?: payment.reference ?: "")
+                listOf<Any?>("Pemasukan", whenLabel(payment.createdAt), payment.transactionNumber ?: "", invoice?.invoiceNumber ?: "", "", methodLabel(payment.paymentMethod), "Lunas", payment.amount, payment.notes ?: payment.reference ?: "")
             }
-        expenses
-            .filter { it.status != "voided" && it.incurredAt.take(10) in reportStartDate..reportEndDate }
-            .forEach { expense ->
-                rows += listOf<Any?>("Pengeluaran", expense.incurredAt, expense.transactionNumber ?: "", "", expense.category, expense.paymentMethod, expense.paymentStatus ?: "paid", expense.amount, expense.notes ?: expense.description)
+        val legacyRows = invoices
+            .filter { invoice ->
+                invoicePayments.none { it.invoiceId == invoice.id && it.status == "paid" } &&
+                    inRange(invoice.createdAt) &&
+                    (if (invoice.paymentStatus == "Dibayar") invoice.amount else invoice.depositAmount) > 0
             }
-        return FinancialExcel.build(
-            headers = headers,
-            rows = rows,
-            amountColumnIndex = 7,
-            periodLabel = "$reportStartDate s/d $reportEndDate",
-            createdLabel = java.time.LocalDate.now().toString()
-        )
+            .map { invoice ->
+                listOf<Any?>("Pemasukan", whenLabel(invoice.createdAt), "", invoice.invoiceNumber, "", "Pembayaran historis", "Lunas", if (invoice.paymentStatus == "Dibayar") invoice.amount else invoice.depositAmount, "")
+            }
+        val incomeRows = (paymentRows + legacyRows).sortedBy { it[1].toString() }
+        val expenseRows = expenses
+            // Basis kas: sama dengan get_daily_financial_summary di database.
+            .filter { (it.status ?: "recorded") == "recorded" && (it.paymentStatus ?: "paid") == "paid" && inRange(it.incurredAt) }
+            .sortedBy { it.incurredAt }
+            .map { expense ->
+                listOf<Any?>("Pengeluaran", whenLabel(expense.incurredAt), expense.transactionNumber ?: "", "", expense.category, methodLabel(expense.paymentMethod), "Terbayar", expense.amount, expense.notes ?: expense.description)
+            }
+        return incomeRows + expenseRows
     }
+    val financialHeaders = listOf("Jenis", "Tanggal", "Nomor", "Invoice", "Kategori", "Metode", "Status", "Nominal", "Catatan")
+    fun buildFinancialXlsx(): ByteArray = FinancialExcel.build(
+        headers = financialHeaders,
+        rows = financialReportRows(),
+        amountColumnIndex = 7,
+        periodLabel = "$reportStartDate s/d $reportEndDate",
+        createdLabel = LocalDate.now(ZoneId.of("Asia/Jakarta")).toString()
+    )
+    fun buildFinancialDocx(): ByteArray = FinancialDocx.build(
+        headers = financialHeaders,
+        rows = financialReportRows(),
+        amountColumnIndex = 7,
+        periodLabel = "$reportStartDate s/d $reportEndDate"
+    )
 
     LaunchedEffect(canReadFinance, reportStartDate, reportEndDate, sessionReady) {
         if (!canReadFinance || !sessionReady) return@LaunchedEffect
@@ -1730,6 +1769,7 @@ private fun AdminDashboard(
                                         dashboardError = financialDashboardError,
                                         onPreset = { applyReportPreset(it) },
                                         onExportExcel = { buildFinancialXlsx() },
+                                        onExportWord = { buildFinancialDocx() },
                                         onPrint = {
                                             printFinancialReportPdf(
                                                 context = context,
@@ -3678,11 +3718,13 @@ private fun AdminDailyFinancialReport(
     dashboard: FinancialDashboardRecord? = null,
     dashboardError: String = "",
     onPreset: (String) -> Unit = {},
-    onExportExcel: () -> ByteArray = { ByteArray(0) }
+    onExportExcel: () -> ByteArray = { ByteArray(0) },
+    onExportWord: () -> ByteArray = { ByteArray(0) }
 ) {
     val reportContext = LocalContext.current
     val reportScope = rememberCoroutineScope()
     var pendingExport by rememberSaveable { mutableStateOf(false) }
+    var pendingWordExport by rememberSaveable { mutableStateOf(false) }
     val excelLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     ) { uri ->
@@ -3694,6 +3736,18 @@ private fun AdminDailyFinancialReport(
             }
         }
         pendingExport = false
+    }
+    val wordLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    ) { uri ->
+        if (uri != null && pendingWordExport) {
+            reportScope.launch {
+                runCatching {
+                    reportContext.contentResolver.openOutputStream(uri)?.use { it.write(onExportWord()) }
+                }
+            }
+        }
+        pendingWordExport = false
     }
     val incomeTotal = rows.sumOf(DailyFinancialSummaryRecord::incomeTotal)
     val expenseTotal = rows.sumOf(DailyFinancialSummaryRecord::expenseTotal)
@@ -3746,6 +3800,15 @@ private fun AdminDailyFinancialReport(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Ekspor Excel")
+                }
+                OutlinedButton(
+                    onClick = {
+                        pendingWordExport = true
+                        wordLauncher.launch("laporan-keuangan.docx")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Ekspor Word")
                 }
             }
             if (loading) {

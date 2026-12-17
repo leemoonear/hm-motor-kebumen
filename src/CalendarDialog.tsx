@@ -29,7 +29,7 @@ export default function CalendarDialog({
   onClose: () => void
 }) {
   const initial = parseKey(value >= min ? value : min)
-  const [month, setMonth] = useState(() => new Date(initial.getUTCFullYear(), initial.getUTCMonth(), 1))
+  const [month, setMonth] = useState(() => new Date(initial.getFullYear(), initial.getMonth(), 1))
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
