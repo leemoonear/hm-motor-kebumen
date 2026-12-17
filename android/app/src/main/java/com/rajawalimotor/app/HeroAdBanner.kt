@@ -74,7 +74,6 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 private val PoppinsTitle = FontFamily(Font(R.font.poppins_bold_italic, FontWeight.Bold, FontStyle.Italic))
 private val PoppinsBody = FontFamily(Font(R.font.poppins_medium, FontWeight.Medium))
@@ -271,14 +270,16 @@ private fun AdSlide(ad: ProductAd, onClick: () -> Unit) {
 private fun CarSlide(modifier: Modifier = Modifier) {
     val motionEnabled = RajawaliMotionEnabled
     // The car drives in from the left at its original full-stage size
-    // (pre-patch sizing: the 340x135 design space fills the slide), towing
-    // the welcome text behind it on the left. The whole group translates
-    // together, so the text reads as carried by the car, not separate.
+    // (pre-patch sizing: the 340x135 design space fills the slide) and
+    // stops. Only AFTER it has arrived does the welcome text reveal, with
+    // the same staggered reveal() motion (and delays) as the ad slides:
+    // the clock stays at 0 (text fully transparent) during the entrance,
+    // then runs 0->2 exactly like AdSlide's clock.
     val entrance = remember { Animatable(if (motionEnabled) -1f else 0f) }
     val clock = remember { Animatable(if (motionEnabled) 0f else 2f) }
     LaunchedEffect(motionEnabled) {
         if (motionEnabled) {
-            launch { entrance.animateTo(0f, tween(900, easing = FastOutSlowInEasing)) }
+            entrance.animateTo(0f, tween(900, easing = FastOutSlowInEasing))
             clock.animateTo(2f, tween(2000, easing = LinearEasing))
         }
     }
@@ -319,52 +320,47 @@ private fun CarSlide(modifier: Modifier = Modifier) {
                 drawHeroCar(wheel = if (motionEnabled) wheel else 0f, lift = lift, shine = if (motionEnabled) shine else .5f)
             }
         }
-        // Welcome text trailing behind the car (rear/left side), on a subtle
-        // dark scrim so it stays readable over the car artwork and backdrop.
+        // Welcome text trailing behind the car, settled at the bottom-left
+        // corner of the slide (just above the tagline row below it). Plain
+        // text only: no border, no scrim/background box behind it.
         Column(
             Modifier
-                .align(Alignment.CenterStart)
-                .width(208.dp)
-                .padding(start = 8.dp)
+                .align(Alignment.BottomStart)
+                .width(170.dp)
+                .padding(start = 8.dp, bottom = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Column(
+            Box(
                 Modifier
-                    .background(Color.Black.copy(alpha = .45f), RoundedCornerShape(14.dp))
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                    .reveal(time, .05f)
+                    .clip(RoundedCornerShape(50))
+                    .background(LogoBlue)
+                    .padding(horizontal = 7.dp, vertical = 1.dp)
             ) {
-                Box(
-                    Modifier
-                        .reveal(time, .05f)
-                        .clip(RoundedCornerShape(50))
-                        .background(LogoBlue)
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text("SIAP MELAYANI", color = Color.White, fontFamily = PoppinsBody, fontSize = 8.sp, lineHeight = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = .8.sp)
-                }
-                Text(
-                    "Selamat datang di Rajawali Motor",
-                    modifier = Modifier.reveal(time, .2f),
-                    color = Color.White,
-                    fontFamily = PoppinsTitle,
-                    fontStyle = FontStyle.Italic,
-                    fontSize = 16.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
-                // Speed line under the title, echoing the logo (same as the ad slides).
-                Box(
-                    Modifier
-                        .size(width = 72.dp, height = 3.dp)
-                        .graphicsLayer {
-                            scaleX = FastOutSlowInEasing.transform(((time() - .4f) / .5f).coerceIn(0f, 1f))
-                            transformOrigin = TransformOrigin(0f, .5f)
-                        }
-                        .background(Brush.horizontalGradient(listOf(LogoRed, LogoRed, Color.Transparent)))
-                )
+                Text("SIAP MELAYANI", color = Color.White, fontFamily = PoppinsBody, fontSize = 7.sp, lineHeight = 9.sp, fontWeight = FontWeight.Medium, letterSpacing = .7.sp)
             }
+            Text(
+                "Selamat datang di Rajawali Motor",
+                modifier = Modifier.reveal(time, .2f),
+                color = Color.White,
+                fontFamily = PoppinsTitle,
+                fontStyle = FontStyle.Italic,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            // Speed line under the title, echoing the logo (same as the ad slides).
+            Box(
+                Modifier
+                    .size(width = 56.dp, height = 2.dp)
+                    .graphicsLayer {
+                        scaleX = FastOutSlowInEasing.transform(((time() - .4f) / .5f).coerceIn(0f, 1f))
+                        transformOrigin = TransformOrigin(0f, .5f)
+                    }
+                    .background(Brush.horizontalGradient(listOf(LogoRed, LogoRed, Color.Transparent)))
+            )
         }
     }
 }

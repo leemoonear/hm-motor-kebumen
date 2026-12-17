@@ -1030,8 +1030,18 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .app .process-section,
   .app .faq-section { background: var(--surface-soft); }
   .app .payment-method-card > span { color: var(--accent-text); }
-  .app .payment-account-button { color: var(--copy); }
-  .app .payment-account-button:hover { color: var(--on-accent); }
+  /* The base rule hard-codes a white card; with the dark theme's light ink
+     that made the card text white on white. Follow the theme instead. */
+  .app .payment-method-card {
+    background: var(--surface);
+    border-color: var(--line);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .12);
+  }
+  /* Base rule paints this button var(--ink), which is pale/white in the dark
+     theme — so it only turned accent-red on hover. Keep it accent like the
+     other primary buttons instead. */
+  .app .payment-account-button { color: var(--on-accent); background: var(--rajawali-accent); }
+  .app .payment-account-button:hover { color: var(--on-accent); background: color-mix(in srgb, var(--rajawali-accent) 86%, var(--rajawali-pale)); }
   .app .contact-card { background: var(--surface-soft); }
   .app .gallery-section,
   .app .trust-bar,
@@ -2336,9 +2346,6 @@ main[data-landing-page="layanan"] .vehicle-copy h2 { font-size: 27px; }
 .gallery-card { height: 200px; }
 footer { min-height: 72px; padding-top: 16px; padding-bottom: 16px; }
 /* Download (Aplikasi) section: one compact row on desktop. */
-#aplikasi { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 40px; padding-top: 28px; padding-bottom: 28px; }
-#aplikasi .section-heading { margin: 0; flex: 1 1 340px; }
-#aplikasi .section-intro { flex: 2 1 420px; margin: 0; max-width: 900px; }
 @media (max-width: 640px) {
   .app .hero { padding: 32px 0 26px; }
   .app .hero h1 { font-size: 30px; }
@@ -2355,7 +2362,6 @@ footer { min-height: 72px; padding-top: 16px; padding-bottom: 16px; }
 /* Fit round 3: measured compaction so Beranda/Layanan/Tentang fit 900px. */
 .app .hero { padding-top: 36px; padding-bottom: 28px; }
 .trust-bar { padding-top: 10px; padding-bottom: 10px; }
-#aplikasi { padding-top: 20px; padding-bottom: 20px; }
 main[data-landing-page="layanan"] .vehicle-banner { padding: 20px 4%; }
 main[data-landing-page] .section { padding-top: 28px; padding-bottom: 28px; }
 .section-heading { margin-bottom: 20px; }
@@ -2375,8 +2381,6 @@ footer { min-height: 64px; padding-top: 12px; padding-bottom: 12px; }
   .hero-actions .primary-button, .hero-actions .secondary-button { min-height: 44px; }
   .trust-bar { padding-top: 8px; padding-bottom: 8px; }
   .trust-bar span { padding-top: 6px; padding-bottom: 6px; font-size: 12px; }
-  #aplikasi { padding-top: 20px; padding-bottom: 20px; }
-  #aplikasi .section-intro { font-size: 13px; line-height: 1.5; }
   .vehicle-types div { padding: 10px 12px; }
   .about-image img { height: 150px; }
   .process-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -2422,7 +2426,6 @@ html, body { overflow-x: hidden; overflow-x: clip; }
 .admin-main { padding-top: 0; }
 .admin-header { margin-bottom: 24px; }
 .app .hero { padding-top: 28px; padding-bottom: 20px; }
-#aplikasi { padding-top: 16px; padding-bottom: 16px; }
 main[data-landing-page="layanan"] .vehicle-banner { margin-top: 8px; padding: 16px 4%; }
 .app .service-card { min-height: 104px; }
 
@@ -2434,7 +2437,6 @@ main[data-landing-page="layanan"] .vehicle-banner { margin-top: 8px; padding: 16
 .app .hero { padding-top: 20px; padding-bottom: 14px; }
 .app .hero h1 { font-size: clamp(32px, 3.8vw, 50px); }
 .trust-bar { padding-top: 6px; padding-bottom: 6px; }
-#aplikasi { padding-top: 12px; padding-bottom: 12px; }
 footer { min-height: 56px; padding-top: 10px; padding-bottom: 10px; }
 .app .service-card p { -webkit-line-clamp: 1; }
 .about-image img { height: 180px; }
@@ -2487,3 +2489,284 @@ main[data-landing-page="layanan"] .vehicle-banner { padding-top: 8px; padding-bo
 
 /* Header CTA: modest pill-sized booking button instead of a full-height block. */
 .app .header .header-cta { min-height: 36px; height: 36px; padding: 0 14px; font-size: 13px; border-radius: 999px; }
+
+/* Header lockup: bigger logo with the tagline BESIDE it (same row), and a
+   clear 28px gap between the floating pill and the content below. */
+.app .header .brand-lockup { display: flex; flex-direction: row; align-items: center; gap: 10px; height: 54px; width: auto; }
+.app .header .brand-mark img { height: 44px; }
+.app .header .brand-tagline { margin-top: 0; font-size: 10px; letter-spacing: 2px; line-height: 1.25; white-space: nowrap; }
+.app .header { margin-bottom: 28px; }
+@media (max-width: 640px) {
+  .app .header .brand-mark img { height: 34px; }
+  .app .header .brand-tagline { font-size: 8px; letter-spacing: 1.4px; }
+  .app .header { gap: 8px; }
+}
+
+/* Header lockup, correctly: logo inline-sized, tagline static beside it. */
+.app .header .brand { flex: none; }
+.app .header .brand-lockup { display: flex; flex-direction: row; align-items: center; gap: 12px; height: 54px; width: auto; }
+.app .header .brand-mark { width: auto; height: auto; flex: none; display: block; }
+.app .header .brand-mark img { height: 44px; width: auto; display: block; }
+.app .header .brand-tagline { position: static; margin-top: 0; font-size: 10px; letter-spacing: 2px; line-height: 1.25; white-space: nowrap; }
+@media (max-width: 640px) {
+  .app .header .brand { gap: 8px; }
+  .app .header .brand-mark img { height: 28px; }
+  .app .header .brand-tagline { font-size: 7px; letter-spacing: 1px; }
+  .app .header .brand-lockup { gap: 8px; }
+  .app .header .header-cta { font-size: 0; padding: 0 12px; }
+  .app .header .header-cta svg { flex: none; }
+}
+
+/* Lockup must size to its content: an older container-type:inline-size rule
+   collapsed it to 0 width and pushed the logo outside the pill. Tagline is
+   also kept small and unshrinkable so it never touches neighbours. */
+.app .header .brand-lockup { container-type: normal; justify-content: flex-start; width: auto; }
+.app .header .brand-tagline { flex: none; font-size: 8.5px; letter-spacing: 1.4px; }
+@media (max-width: 640px) {
+  .app .header .brand-tagline { font-size: 6.5px; letter-spacing: 1px; }
+}
+
+/* ===== Responsive repair (FINAL layer — wins by source order) =====
+   The "fit" rounds above were appended without media scoping, so several
+   desktop values silently overrode the earlier phone/tablet rules (equal
+   specificity, later wins — media queries add no specificity). This layer
+   re-states the per-width values inside the correct breakpoints, adds a
+   mid-laptop band (981–1240px) where hero + proof box used to collide,
+   makes fixed image heights fluid, floors the admin table scroll region
+   on short screens, and gives touch devices :active states to match the
+   hover styles. */
+body { min-width: 0; }
+
+/* Fluid media heights (replace the fixed 180/220/300px + 200px rounds) */
+.about-image img { height: clamp(150px, 38vw, 300px); }
+.gallery-card { height: clamp(140px, 24vw, 200px); }
+
+/* Mid laptops: proof strip used to overlap the 64%-wide hero content, and
+   the three hero buttons wrapped their labels onto two lines. Hide the
+   strip in this band (as ≤980px already does) and keep buttons one-line. */
+@media (max-width: 1240px) and (min-width: 981px) {
+  .hero-proof { display: none; }
+  .hero-content { width: min(660px, 64%); }
+  .hero-actions { gap: 10px; }
+  .hero-actions .primary-button,
+  .hero-actions .secondary-button { padding-inline: 16px; font-size: 13px; white-space: nowrap; }
+}
+/* Small laptops: full nav + brand tagline + toggle + 2 CTAs overflow the
+   pill (Booking CTA was clipped out at 1024px). Drop the tagline and
+   tighten nav spacing in this band; hamburger takes over below 981px. */
+@media (max-width: 1180px) and (min-width: 981px) {
+  .app .header .brand-tagline { display: none; }
+  .app .header .nav { gap: 0; }
+  .app .header .nav button { padding: 0 6px; font-size: 13px; }
+  .app .header .header-cta { white-space: nowrap; font-size: 12.5px; }
+}
+/* Headline tracking was a fixed -5px, which merges word spacing at
+   smaller sizes (39px font at 1024px wide). Scale it with the font. */
+.app main h1,
+.app main h2 { letter-spacing: -0.03em; }
+
+/* Tablet / small laptop: restate values the unscoped fit rounds overrode */
+@media (max-width: 980px) {
+  .hero-content { width: min(640px, 88%); margin-left: 5.5%; margin-right: auto; }
+  .app .hero h1 { font-size: clamp(34px, 6vw, 52px); }
+  .about-image img { height: clamp(200px, 42vw, 300px); }
+  .app .service-card { min-height: 0; }
+  .service-grid { grid-template-columns: repeat(2, 1fr); }
+  main[data-landing-page] .section { padding-top: 36px; padding-bottom: 36px; }
+}
+
+/* Short screens (small laptop windows, landscape phones): the admin
+   table region must never collapse below a usable height. */
+@media (min-width: 981px) {
+  .admin-table-wrap { max-height: max(320px, calc(100dvh - 340px)); }
+}
+@media (max-width: 980px) {
+  .admin-table-wrap { max-height: max(300px, calc(100dvh - 340px)); }
+}
+
+/* Phone: restate phone values the fit rounds overrode */
+@media (max-width: 640px) {
+  .app .hero { min-height: 0; padding: 24px 0 20px; }
+  .hero-content { width: auto; margin: 0; padding: 0 20px 24px; }
+  .app .hero h1 { font-size: clamp(27px, 8.4vw, 34px); letter-spacing: -1.6px; }
+  .hero-actions { grid-template-columns: 1fr; max-width: 300px; }
+  .about-image img { height: clamp(140px, 44vw, 180px); }
+  .gallery-card { height: clamp(120px, 38vw, 160px); }
+  .app .service-card { min-height: 0; }
+  .section-heading { flex-wrap: wrap; }
+  .admin-table-wrap { max-height: max(260px, calc(100dvh - 300px)); }
+  .app .header .brand { min-width: 0; }
+  .app .header .brand-tagline { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+}
+/* Very narrow phones: header runs out of room first — hide the tagline
+   there (logo + CTA + menu still fit) instead of squeezing everything. */
+@media (max-width: 400px) {
+  .app .header .brand-tagline { display: none; }
+}
+
+/* Touch feedback matching the hover styles (phones have no hover) */
+.app .primary-button:active,
+.app .header-cta:active,
+.app .payment-account-button:active { background: color-mix(in srgb, var(--rajawali-accent) 86%, var(--rajawali-pale)); }
+.app .secondary-button:active,
+.app.theme-light .secondary-button:active { color: var(--on-accent); background: var(--rajawali-accent); border-color: var(--rajawali-accent); }
+.app .nav button:active { color: var(--red); }
+
+/* Floating header: full red-to-blue gradient border rotating as one.
+   The ring is a masked conic gradient anchored to the registered
+   --header-glow-angle custom property; ::after is the same ring blurred
+   for the halo. Both pseudos are pointer-transparent edge decorations. */
+@property --header-glow-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+.app .header {
+  border: 1px solid color-mix(in srgb, var(--rajawali-accent) 55%, transparent);
+  box-shadow: 0 10px 30px rgba(0,0,0,.35),
+    0 0 22px color-mix(in srgb, var(--rajawali-accent) 28%, transparent);
+}
+.app .header::before,
+.app .header::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 2px;
+  pointer-events: none;
+  background: conic-gradient(from var(--header-glow-angle),
+    var(--rajawali-accent) 0deg,
+    var(--rajawali-blue) 180deg,
+    var(--rajawali-accent) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+          mask-composite: exclude;
+  animation: header-glow-spin 3.5s linear infinite;
+}
+.app .header::after { filter: blur(6px); opacity: .5; }
+@keyframes header-glow-spin { to { --header-glow-angle: 360deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .app .header::before,
+  .app .header::after { animation: none; }
+}
+
+/* ===== Red + blue logo theme (FINAL layer) =====
+   Logo colours are red (#E00027) and blue (#1677FF). Red stays the primary
+   accent; blue becomes the secondary accent and tints the dark surfaces
+   navy so the whole site reads red-and-blue instead of neutral black. */
+:root {
+  --rajawali-abyss: #05080F;
+  --rajawali-forest: #0C1424;
+  --rajawali-evergreen: #121E35;
+  --rajawali-border: #26385E;
+  --rajawali-text-muted: #9FB4D8;
+}
+.app {
+  --surface: #121E35;
+  --surface-soft: #0C1424;
+  --line: #26385E;
+  --rule: #26385E;
+  --copy-muted: color-mix(in srgb, #9FB4D8 78%, transparent);
+}
+.app.theme-light {
+  --surface: #EDF3FF;
+  --surface-soft: #DCE7FD;
+  --line: rgba(11, 61, 145, .18);
+  --rule: rgba(11, 61, 145, .16);
+  --copy-muted: color-mix(in srgb, var(--rajawali-blue-deep) 74%, transparent);
+}
+/* Secondary buttons carry the blue; primary buttons stay red */
+.app .secondary-button {
+  background: color-mix(in srgb, var(--rajawali-blue) 26%, var(--rajawali-forest));
+  border-color: color-mix(in srgb, var(--rajawali-blue) 60%, transparent);
+}
+.app .secondary-button:hover,
+.app .secondary-button:active {
+  background: var(--rajawali-blue);
+  border-color: var(--rajawali-blue);
+  color: #FFFFFF;
+}
+.app.theme-light .secondary-button {
+  background: color-mix(in srgb, var(--rajawali-blue) 14%, white);
+  border-color: color-mix(in srgb, var(--rajawali-blue) 45%, transparent);
+  color: var(--rajawali-blue-deep);
+}
+.app.theme-light .secondary-button:hover,
+.app.theme-light .secondary-button:active {
+  background: var(--rajawali-blue);
+  border-color: var(--rajawali-blue);
+  color: #FFFFFF;
+}
+/* Blue supporting accents: check-list, alternating trust icons, gallery
+   tags, process numbers, contact icons, text-button underline */
+.app .check-list svg { color: var(--rajawali-blue); }
+.app .trust-bar span:nth-child(even) svg { color: var(--rajawali-blue); }
+.app .text-button { border-bottom-color: var(--rajawali-blue); }
+.app .gallery-tag { color: var(--rajawali-blue); }
+.app .process-step > span { color: var(--rajawali-blue); }
+.app .contact-icon {
+  color: var(--rajawali-blue);
+  background: color-mix(in srgb, var(--rajawali-blue) 16%, transparent);
+}
+.app .service-icon { background: color-mix(in srgb, var(--rajawali-blue) 16%, transparent); }
+/* Hero headline pairing: red "bengkel." + blue "Anda." (logo combo) */
+.app .hero h1 .hero-accent-blue { color: var(--rajawali-blue-secondary); }
+::selection { background: var(--rajawali-blue); color: #FFFFFF; }
+
+/* ===== Slimmer, denser landing (FINAL layer) =====
+   Cut the empty vertical space: tighter section/hero padding, shorter
+   cards and media, no fixed-height trust bar. Footer logo forced to the
+   white-text variant (footer bg is dark in BOTH themes; the old switch
+   showed black text on dark in dark mode) and enlarged for clarity. */
+main[data-landing-page] .section { padding-top: 20px; padding-bottom: 20px; }
+.section-heading { margin-bottom: 14px; }
+.app .header { margin-bottom: 8px; }
+.app .hero { padding-top: 14px; padding-bottom: 10px; }
+.hero-content { padding-bottom: 24px; }
+.app .hero h1 { margin: 16px 0 16px; }
+.hero-actions { margin-top: 20px; }
+.app .primary-button,
+.app .secondary-button { min-height: 44px; }
+.trust-bar { height: auto; padding-top: 5px; padding-bottom: 5px; }
+.vehicle-banner { min-height: 0; padding: 28px 4%; }
+.vehicle-copy h2 { margin-top: 8px; }
+.vehicle-types div { min-height: 76px; padding: 12px 14px; }
+.payment-method-card { min-height: 112px; padding: 16px; gap: 8px; }
+.contact-card { padding: 30px; }
+.gallery-grid { gap: 10px; }
+.gallery-card { height: clamp(135px, 22vw, 180px); padding: 18px; }
+.about-image img { height: clamp(145px, 30vw, 240px); }
+.experience-card { width: 150px; height: auto; min-height: 104px; padding: 16px; }
+.app .service-card { min-height: 92px; padding: 10px 12px; }
+.process-grid { margin-top: 26px; gap: 14px; }
+footer { min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
+footer .brand-logo-dark { display: block !important; }
+footer .brand-logo-light { display: none !important; }
+footer .brand-mark img { height: 52px; }
+/* Footer logo sits bare on the footer: no box/background/border/shadow
+   (the generic .app .brand-mark rule painted an evergreen rounded tile
+   behind it, which won over the older footer transparency rules). */
+footer .brand-footer .brand-mark {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  overflow: visible;
+}
+footer .brand-footer .brand-mark::after { content: none; display: none; }
+@media (max-width: 980px) {
+  main[data-landing-page] .section { padding-top: 24px; padding-bottom: 24px; }
+  .vehicle-banner { gap: 20px; }
+  .contact-card { padding: 24px; gap: 24px; }
+}
+@media (max-width: 640px) {
+  main[data-landing-page] .section { padding-top: 20px; padding-bottom: 20px; }
+  .app .hero h1 { margin: 12px 0 12px; }
+  .hero-actions { margin-top: 16px; gap: 8px; }
+  .vehicle-types div { min-height: 64px; padding: 10px 12px; }
+  .contact-card { padding: 20px; }
+  .about-image img { height: clamp(130px, 40vw, 170px); }
+  footer .brand-mark img { height: 44px; }
+}

@@ -506,7 +506,7 @@ private val serviceOptions = listOf(
             "Sumber gangguan listrik ditemukan lebih tepat",
             "Sistem pengisian diperiksa menyeluruh",
             "Risiko mogok berkurang",
-            "Perbaikan tidak sekadar menebak",
+            "Perbaikan tidak sekedar menebak",
         ),
         procedures = listOf(
             "Wawancara gejala dan riwayat kelistrikan",

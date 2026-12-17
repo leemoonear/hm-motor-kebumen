@@ -748,7 +748,7 @@ const translations: Record<string, string> = {
   'Sumber gangguan listrik ditemukan lebih tepat': 'Electrical faults are located more precisely',
   'Sistem pengisian diperiksa menyeluruh': 'The charging system is fully inspected',
   'Risiko mogok berkurang': 'The risk of breakdown is reduced',
-  'Perbaikan tidak sekadar menebak': 'Repairs are not based on guesswork',
+  'Perbaikan tidak sekedar menebak': 'Repairs are not based on guesswork',
   'Wawancara gejala dan riwayat kelistrikan': 'Discuss symptoms and electrical history',
   'Pemeriksaan aki, pengisian, dan starter': 'Inspect the battery, charging, and starter',
   'Pengukuran dan penelusuran rangkaian': 'Measure and trace the circuits',

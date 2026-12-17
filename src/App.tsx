@@ -1045,8 +1045,8 @@ function App() {
           <div className="hero-image" />
           <div className="hero-overlay" />
           <motion.div className="hero-content" initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .7, ease: 'easeOut' }}>
-            <div className="eyebrow"><span /> Bengkel profesional · Kebumen</div>
-            <h1>Lebih dari sekadar <em>bengkel.</em><br />Partner perjalanan Anda.</h1>
+            <div className="eyebrow">Bengkel profesional · Kebumen</div>
+            <h1>Lebih dari sekedar <em>bengkel.</em><br />Partner perjalanan <span className="hero-accent-blue">Anda.</span></h1>
             <p>
               Perawatan presisi untuk mobil, truk, bus, dan armada niaga. Diagnosa jujur,
               teknisi berpengalaman, dan pengerjaan yang bisa Anda percaya.
@@ -1075,22 +1075,6 @@ function App() {
           <span><Zap size={18} /> Diagnosa akurat</span>
           <span><CircleGauge size={18} /> Peralatan profesional</span>
           <span><Clock3 size={18} /> Pelayanan tepat waktu</span>
-        </section>
-
-        <section className="section" id="aplikasi" data-page="beranda">
-          <div className="section-heading">
-            <div><div className="section-label">Aplikasi Android</div><h2>NEW RAJAWALI MOTOR di <em>genggaman Anda.</em></h2></div>
-          </div>
-          <p className="section-intro">
-            Unduh aplikasi customer untuk booking servis, melihat status, tagihan, dan invoice
-            langsung dari HP. Versi {APP_RELEASE.versionName} (build {APP_RELEASE.versionCode}) ·
-            diperbarui {APP_RELEASE.updatedAt}. Setelah file terunduh, izinkan pemasangan dari
-            browser bila diminta Android — pembaruan berikutnya bisa dipasang langsung di atas
-            versi sebelumnya tanpa menghapus data aplikasi.
-          </p>
-          <a className="primary-button" href={APP_RELEASE.customerApkUrl} download>
-            <Smartphone size={18} /> Unduh Aplikasi Customer (Android)
-          </a>
         </section>
 
         <section className="vehicle-banner" data-page="layanan">
@@ -1259,7 +1243,7 @@ function App() {
           <div className="gallery-grid">
             <motion.article className="gallery-card gallery-wide" initial={{ opacity: 0, scale: .98 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} transition={{ duration: .5 }}>
               <img loading="lazy" src="https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=1200&q=80" alt="Pemeriksaan mesin kendaraan di bengkel" />
-              <span className="gallery-tag">INSPEKSI MENYELURUH</span><strong>Temukan sumber masalah, bukan sekadar gejalanya.</strong>
+              <span className="gallery-tag">INSPEKSI MENYELURUH</span><strong>Temukan sumber masalah, bukan sekedar gejalanya.</strong>
             </motion.article>
             <motion.article className="gallery-card" initial={{ opacity: 0, scale: .98 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} transition={{ duration: .5, delay: .08 }}>
               <img loading="lazy" src="https://images.unsplash.com/photo-1487754180451-c456f719a1fc?auto=format&fit=crop&w=900&q=80" alt="Teknisi melakukan perawatan kendaraan" />

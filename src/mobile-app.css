@@ -1627,3 +1627,71 @@ img, svg, video { max-width: 100%; }
 .app .header .brand-mark::after, .app.theme-light .header .brand-mark::after {
   content: none !important; display: none !important; animation: none !important;
 }
+
+/* ===== Scroll mode (FINAL layer): /app flows as one normal page at EVERY
+   width. The framed shell (700px+) and the rail-grid internal scroll pane
+   (1000px+) are removed; the <700px presentation — centered 520px column,
+   floating topbar, floating bottom tabbar, window scroll — now applies
+   everywhere, exactly as on phones. */
+@media (min-width: 700px) {
+  .mobile-app { padding: 0; background-color: var(--mobile-bg); }
+  .mobile-app-content {
+    width: min(100%, 520px);
+    min-height: 100vh;
+    margin: 0 auto;
+    padding-bottom: calc(104px + env(safe-area-inset-bottom));
+    border: 0; border-radius: 0; box-shadow: none;
+    background: transparent;
+    display: block;
+  }
+  .mobile-app .mobile-screen {
+    min-height: 0; max-height: none; overflow-y: visible;
+    padding: calc(78px + env(safe-area-inset-top)) 20px 34px;
+    transition: none;
+  }
+  .mobile-app-content.topbar-hidden .mobile-screen { max-height: none; }
+  .mobile-app .mobile-tabbar {
+    position: fixed; left: 50%; right: auto; transform: translateX(-50%);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+    width: min(calc(100% - 24px), 520px);
+    border-radius: 20px;
+  }
+}
+@media screen and (min-width: 1000px) {
+  .mobile-app { padding: 0; }
+  .mobile-app-content {
+    width: min(100%, 520px); min-height: 100vh; margin: 0 auto;
+    display: block;
+    padding-bottom: calc(104px + env(safe-area-inset-bottom));
+    border: 0; border-radius: 0; box-shadow: none; background: transparent;
+  }
+  .mobile-app .mobile-topbar {
+    position: absolute; top: calc(8px + env(safe-area-inset-top)); left: 10px; right: 10px;
+    height: 60px; min-height: 60px; margin: 0; padding: 5px 14px;
+    overflow: visible;
+    transition: transform .32s cubic-bezier(.4,0,.2,1);
+  }
+  .mobile-app .mobile-topbar.topbar-hidden {
+    transform: translateY(calc(-100% - 14px));
+    height: 60px; min-height: 60px; margin: 0; padding: 5px 14px;
+    opacity: 1; border-width: 1px;
+  }
+  .mobile-app .mobile-screen {
+    min-height: 0; max-height: none; overflow-y: visible;
+    padding: calc(78px + env(safe-area-inset-top)) 20px 34px;
+    transition: none;
+  }
+  .mobile-app-content.topbar-hidden .mobile-screen { max-height: none; }
+  .mobile-app .mobile-app-content > .mobile-tabbar {
+    position: fixed; left: 50%; right: auto; transform: translateX(-50%);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+    width: min(calc(100% - 24px), 520px); height: auto; min-height: unset;
+    padding: 6px 8px; flex-direction: row;
+    background: #141414; border: 1px solid #292929; border-radius: 20px;
+  }
+  .mobile-app .mobile-app-content > .mobile-tabbar .mobile-tab {
+    flex-direction: column; justify-content: center; align-items: center;
+    gap: 2px; min-height: unset; padding: 5px 0 4px; border-radius: 12px;
+  }
+  .mobile-app .mobile-app-content > .mobile-tabbar .mobile-tab small { font-size: 9.5px; }
+}

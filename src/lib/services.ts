@@ -175,7 +175,7 @@ export const services: ServiceDefinition[] = [
       'Sumber gangguan listrik ditemukan lebih tepat',
       'Sistem pengisian diperiksa menyeluruh',
       'Risiko mogok berkurang',
-      'Perbaikan tidak sekadar menebak',
+      'Perbaikan tidak sekedar menebak',
     ],
     procedures: [
       'Wawancara gejala dan riwayat kelistrikan',

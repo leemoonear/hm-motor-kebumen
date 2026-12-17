@@ -572,7 +572,7 @@ private val englishTranslations = mapOf(
     "Perawatan rutin" to "Routine maintenance",
     "Perbaikan atau penggantian sesuai persetujuan" to "Repair or replace as approved",
     "Perbaikan dan penyetelan sesuai persetujuan" to "Repair and adjust as approved",
-    "Perbaikan tidak sekadar menebak" to "Repairs are not based on guesswork",
+    "Perbaikan tidak sekedar menebak" to "Repairs are not based on guesswork",
     "Performa dan respons mesin kembali normal" to "Engine performance and response return to normal",
     "Performa prima" to "Peak performance",
     "Perpindahan gigi lebih halus" to "Smoother gear changes",
