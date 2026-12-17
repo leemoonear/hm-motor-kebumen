@@ -109,9 +109,15 @@ class UploadSelections(context: Context) {
     @Composable
     fun rememberSelection(key: String): State<String?> = observe(key).collectAsState()
 
-    private companion object {
-        const val PREFS_NAME = "upload_picker_selections"
-        const val PENDING_KEY = "__pending_key"
+    companion object {
+        private const val PREFS_NAME = "upload_picker_selections"
+        private const val PENDING_KEY = "__pending_key"
+
+        /** True while a picker launch is waiting for its result. */
+        fun hasPendingPicker(context: Context): Boolean =
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(PENDING_KEY, null) != null
     }
 }
 

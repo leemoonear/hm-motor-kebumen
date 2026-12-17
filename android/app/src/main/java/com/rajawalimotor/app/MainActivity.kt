@@ -34,10 +34,18 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
-        super.onCreate(savedInstanceState)
+        // Fresh launch (null state) right after a picker was open: some
+        // phones remove the whole task meanwhile. Restore the UI state we
+        // copied to disk so dialogs/forms come back. Consumed once.
+        val restoredFromDisk = if (savedInstanceState == null) UiStateSnapshot.load(this) else null
+        val stateRestored = savedInstanceState != null || restoredFromDisk != null
+        super.onCreate(savedInstanceState ?: restoredFromDisk)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.setBackgroundDrawableResource(R.color.window_background)
-        Log.i("RajawaliLifecycle", "MainActivity.onCreate recreated=${savedInstanceState != null}")
+        Log.i(
+            "RajawaliLifecycle",
+            "MainActivity.onCreate recreated=${savedInstanceState != null} restoredFromDisk=${restoredFromDisk != null}"
+        )
         PickerDiagnostics.describeInterruptedPick(this)?.let { message ->
             Log.w("RajawaliLifecycle", message)
             // Admin flavor never displays warnings (owner instruction).
@@ -73,6 +81,8 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.StartActivityForResult()
         ) { result ->
             PickerDiagnostics.onPickerResult(applicationContext)
+            // Result arrived normally: the disk copy is no longer needed.
+            UiStateSnapshot.clear(applicationContext)
             val key = uploadSelections.pendingKey()
             try {
                 if (result.resultCode == Activity.RESULT_OK && key != null) {
@@ -143,7 +153,7 @@ class MainActivity : ComponentActivity() {
             // work is not delayed; the overlay fades out after a short brand
             // moment. Its black background matches the system splash, which
             // hands over to it seamlessly.
-            var showLoading by remember { mutableStateOf(savedInstanceState == null) }
+            var showLoading by remember { mutableStateOf(!stateRestored) }
             // System-wide animator scale: 0 means animations are turned off.
             val systemMotionEnabled = remember {
                 runCatching {
@@ -179,6 +189,15 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // Only while a picker is open: keep a disk copy so the screen can be
+        // restored if the system removes the whole task in the meantime.
+        if (UploadSelections.hasPendingPicker(applicationContext)) {
+            UiStateSnapshot.save(applicationContext, outState)
         }
     }
 
