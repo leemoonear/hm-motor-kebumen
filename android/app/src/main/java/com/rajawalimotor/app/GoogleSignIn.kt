@@ -66,13 +66,20 @@ object GoogleSignIn {
     }
 
     private fun signInBrowser(activity: Activity) {
-        val url = SupabaseBackend.client.auth.getOAuthUrl(
+        val generated = SupabaseBackend.client.auth.getOAuthUrl(
             Google,
             "${BuildConfig.OAUTH_SCHEME}://auth/callback",
             ""
         ) {
             automaticallyOpenUrl = false
         }
+        // supabase-kt 3.2.6 builds ".../auth/v1/?provider=..." (missing the
+        // "/authorize" segment), which GoTrue rejects with 401. Restore it;
+        // the PKCE verifier was already stored by the library, so only the
+        // path needs fixing. No-op if the library ever returns a valid URL.
+        val url = generated
+            .replace("/auth/v1/?", "/auth/v1/authorize?")
+            .replace("/auth/v1?", "/auth/v1/authorize?")
         activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
 }
