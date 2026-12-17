@@ -149,6 +149,7 @@ type Expense = {
   amount: number
   payment_method: string
   incurred_at: string
+  paid_at?: string | null
   transaction_number?: string | null
   supplier_id?: string | null
   recipient_name?: string | null
@@ -173,6 +174,9 @@ type FinancialDashboard = {
   income_by_method: Record<string, number>
   revenue_by_category: Record<string, number>
   expense_by_category: Record<string, number>
+  opening_balance_total: number
+  closing_balance_total: number
+  unpaid_expense_period: number
 }
 
 const EXPENSE_CATEGORIES = [
@@ -274,6 +278,27 @@ const paymentMethods = [
   ['credit_card', 'Kartu kredit'],
   ['other', 'Lainnya'],
 ] as const
+
+const jakartaParts = (value: string | Date) => {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(value)).map((part) => [part.type, part.value]))
+  return parts as Record<string, string>
+}
+const toJakartaDay = (value: string | Date) => {
+  const parts = jakartaParts(value)
+  return `${parts.year}-${parts.month}-${parts.day}`
+}
+const toJakartaDateTime = (value: string | Date) => {
+  const parts = jakartaParts(value)
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`
+}
+const NON_REVENUE_INVOICE_STATUSES = ['Draft', 'Dibatalkan', 'Gagal', 'Refund']
+// Kas keluar dicatat pada tanggal bayar; utang yang belum lunas memakai tanggal tagihan.
+const invoiceCustomerName = (invoice: { customer_name_snapshot?: string | null; booking_id?: string | null } | undefined, bookings: { id: string; name?: string | null }[]) =>
+  invoice?.customer_name_snapshot?.trim() || bookings.find((booking) => booking.id === invoice?.booking_id)?.name?.trim() || '-'
+const expenseCashAt = (expense: { paid_at?: string | null; incurred_at: string }) => expense.paid_at || expense.incurred_at
 
 const getJakartaDateInput = () => {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -641,6 +666,11 @@ function AdminApp() {
   const [dailyReportError, setDailyReportError] = useState('')
   const [financialDashboard, setFinancialDashboard] = useState<FinancialDashboard | null>(null)
   const [financialDashboardError, setFinancialDashboardError] = useState('')
+  const [openingBalances, setOpeningBalances] = useState<Record<string, number>>({})
+  const [openingBusy, setOpeningBusy] = useState(false)
+  const [openingNotice, setOpeningNotice] = useState('')
+  const [settleMethods, setSettleMethods] = useState<Record<string, string>>({})
+  const [settlingExpenseId, setSettlingExpenseId] = useState<string | null>(null)
   const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(null)
   const [financePrint, setFinancePrint] = useState(false)
   const [adminRefreshToken, setAdminRefreshToken] = useState(0)
@@ -936,7 +966,7 @@ function AdminApp() {
           .order('created_at', { ascending: false }),
         supabase
           .from('expenses')
-          .select('id, category, description, amount, payment_method, incurred_at, transaction_number, supplier_id, recipient_name, attachment_path, status, payment_status, notes, void_reason')
+          .select('id, category, description, amount, payment_method, incurred_at, paid_at, transaction_number, supplier_id, recipient_name, attachment_path, status, payment_status, notes, void_reason')
           .order('incurred_at', { ascending: false }),
         supabase
           .from('inventory_items')
@@ -1139,14 +1169,18 @@ function AdminApp() {
           if (!active) return
           if (dashError) {
             setFinancialDashboard(null)
-            setFinancialDashboardError('Dashboard keuangan v2 belum tersedia sampai migration keuangan diterapkan.')
+            setFinancialDashboardError('Dashboard keuangan belum tersedia. Terapkan migration 20261218130000_finance_integrity.sql.')
           } else {
             const row = (Array.isArray(dashData) ? dashData[0] : dashData) as FinancialDashboard | null
             setFinancialDashboard(row ?? null)
             setFinancialDashboardError('')
+            const { data: openingData } = await supabase.from('finance_opening_balances').select('account, amount')
+            if (active && Array.isArray(openingData)) {
+              setOpeningBalances(Object.fromEntries(openingData.map((entry) => [String(entry.account), Number(entry.amount)])))
+            }
           }
         } catch {
-          if (active) setFinancialDashboardError('Dashboard keuangan v2 belum tersedia sampai migration keuangan diterapkan.')
+          if (active) setFinancialDashboardError('Dashboard keuangan belum tersedia. Terapkan migration 20261218130000_finance_integrity.sql.')
         }
       } catch (error) {
         if (active) {
@@ -1176,6 +1210,53 @@ function AdminApp() {
     setDailyRange(range)
     setDailyReportRange(range)
     setDailyReportRefresh((current) => current + 1)
+  }
+
+  // Sumber baris sama untuk Excel dan Word.
+  const financialExportRows = () => {
+    const headers = ['Jenis', 'Tanggal (WIB)', 'Nomor', 'Invoice', 'Pelanggan', 'Kategori', 'Metode', 'Status', 'Nominal', 'Catatan']
+    const rows: FinancialCell[][] = []
+    const inRange = (iso: string) => {
+      const date = toJakartaDay(iso)
+      return date >= dailyReportRange.start && date <= dailyReportRange.end
+    }
+    const methodName = (method: string) => paymentMethods.find(([value]) => value === method)?.[1] ?? method
+    invoicePayments
+      .filter((payment) => payment.status === 'paid' && inRange(payment.paid_at || payment.created_at))
+      .sort((left, right) => (left.paid_at || left.created_at).localeCompare(right.paid_at || right.created_at))
+      .forEach((payment) => rows.push(['Pemasukan', toJakartaDateTime(payment.paid_at || payment.created_at), payment.transaction_number || '', adminInvoices.find((i) => i.id === payment.invoice_id)?.invoice_number || '', invoiceCustomerName(adminInvoices.find((i) => i.id === payment.invoice_id), adminBookings), '', methodName(payment.payment_method), 'Terbayar', Number(payment.amount), payment.notes || payment.reference || '']))
+    expenses
+      .filter((expense) => expense.status !== 'voided' && inRange(expense.payment_status === 'unpaid' ? expense.incurred_at : expenseCashAt(expense)))
+      .sort((left, right) => (left.payment_status === 'unpaid' ? left.incurred_at : expenseCashAt(left)).localeCompare(right.payment_status === 'unpaid' ? right.incurred_at : expenseCashAt(right)))
+      .forEach((expense) => {
+        const unpaid = expense.payment_status === 'unpaid'
+        // Utang memakai jenis berbeda supaya tidak ikut total "Pengeluaran" (kas keluar) di Excel.
+        rows.push([unpaid ? 'Utang belum dibayar' : 'Pengeluaran', toJakartaDateTime(unpaid ? expense.incurred_at : expenseCashAt(expense)), expense.transaction_number || '', '', expense.recipient_name || '', expense.category, methodName(expense.payment_method), unpaid ? 'Belum dibayar' : 'Terbayar', Number(expense.amount), [expense.description, expense.notes].filter(Boolean).join(' · ')])
+      })
+    return { headers, rows, amountColumn: 8 }
+  }
+  const exportPeriodLabel = () => `${dailyReportRange.start} s/d ${dailyReportRange.end}`
+  const saveFile = (bytes: Uint8Array, type: string, extension: string) => {
+    const url = URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `laporan-keuangan-${dailyReportRange.start}-${dailyReportRange.end}.${extension}`
+    document.body.append(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  const exportFinancialExcel = () => {
+    const { headers, rows, amountColumn } = financialExportRows()
+    saveFile(
+      buildFinancialXlsx(headers, rows, amountColumn, exportPeriodLabel(), getJakartaDateInput()),
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx')
+  }
+  const exportFinancialWord = () => {
+    const { headers, rows, amountColumn } = financialExportRows()
+    saveFile(
+      buildFinancialDocx(headers, rows, amountColumn, exportPeriodLabel()),
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx')
   }
 
   const showDailyReport = (event: FormEvent<HTMLFormElement>) => {
@@ -2471,6 +2552,48 @@ function AdminApp() {
     }
   }
 
+  const settleExpense = async (expense: Expense) => {
+    const method = settleMethods[expense.id] || expense.payment_method
+    if (!window.confirm(`Tandai utang "${expense.description}" sebesar ${money(Number(expense.amount))} sebagai LUNAS via ${paymentMethods.find(([value]) => value === method)?.[1] ?? method}? Kas keluar akan dicatat hari ini.`)) return
+    setSettlingExpenseId(expense.id)
+    setAdminError('')
+    const { error } = await supabase.rpc('settle_expense', { p_expense_id: expense.id, p_payment_method: method })
+    setSettlingExpenseId(null)
+    if (error) {
+      setAdminError(error.message)
+      return
+    }
+    const paidAt = new Date().toISOString()
+    setExpenses((current) => current.map((item) => item.id === expense.id ? { ...item, payment_status: 'paid', payment_method: method, paid_at: paidAt } : item))
+    setDailyReportRefresh((current) => current + 1)
+  }
+
+  const saveOpeningBalances = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const accounts = ['cash', 'bank', 'qris', 'ewallet', 'other']
+    const values = accounts.map((account) => [account, Number(form.get(`opening_${account}`) || 0)] as const)
+    if (values.some(([, amount]) => !Number.isSafeInteger(amount) || amount < 0)) {
+      setOpeningNotice('Saldo awal harus berupa rupiah utuh dan tidak boleh negatif.')
+      return
+    }
+    if (!window.confirm('Simpan saldo awal? Angka ini menjadi dasar seluruh saldo kas, bank, QRIS, dan e-wallet pada laporan.')) return
+    setOpeningBusy(true)
+    setOpeningNotice('')
+    for (const [account, amount] of values) {
+      const { error } = await supabase.rpc('set_opening_balance', { p_account: account, p_amount: amount })
+      if (error) {
+        setOpeningNotice(error.message)
+        setOpeningBusy(false)
+        return
+      }
+    }
+    setOpeningBalances(Object.fromEntries(values))
+    setOpeningNotice('Saldo awal tersimpan.')
+    setOpeningBusy(false)
+    setDailyReportRefresh((current) => current + 1)
+  }
+
   const voidExpense = async (expense: Expense) => {
     const reason = window.prompt('Alasan void pengeluaran ini wajib diisi:')
     if (!reason?.trim()) return
@@ -2502,6 +2625,10 @@ function AdminApp() {
       !Number.isSafeInteger(amount) || amount <= 0 ||
       !paymentMethods.some(([value]) => value === paymentMethod)) {
       setAdminError('Periksa kategori, uraian, nominal, dan metode pembayaran pengeluaran.')
+      return
+    }
+    if (incurredAt && incurredAt > getJakartaDateInput() && paymentStatus !== 'unpaid') {
+      setAdminError('Tanggal pengeluaran yang sudah dibayar tidak boleh di masa depan.')
       return
     }
     setExpenseBusy(true)
@@ -2540,7 +2667,7 @@ function AdminApp() {
       attachment_path: attachmentPath,
       payment_status: paymentStatus === 'unpaid' ? 'unpaid' : 'paid',
       notes: notes || null,
-    }).select('id, category, description, amount, payment_method, incurred_at, transaction_number, supplier_id, recipient_name, attachment_path, status, payment_status, notes, void_reason').single()
+    }).select('id, category, description, amount, payment_method, incurred_at, paid_at, transaction_number, supplier_id, recipient_name, attachment_path, status, payment_status, notes, void_reason').single()
     if (error) {
       if (attachmentPath) void supabase.storage.from('expense-receipts').remove([attachmentPath])
       setAdminError(error.message)
@@ -2696,32 +2823,23 @@ function AdminApp() {
   const printTax = selectedPreviewItems
     .filter((item) => item.item_type === 'tax')
     .reduce((sum, item) => sum + Number(item.line_total), 0)
-  const monthlyRevenue = adminInvoices.reduce((sum, invoice) => {
-    const thisMonth = invoicePayments.filter((payment) =>
-      payment.invoice_id === invoice.id &&
-      payment.status === 'paid' &&
-      new Date(payment.created_at).getMonth() === new Date().getMonth() &&
-      new Date(payment.created_at).getFullYear() === new Date().getFullYear(),
-    ).reduce((paymentSum, payment) => paymentSum + Number(payment.amount), 0)
-    const hasPaidLedgerPayment = invoicePayments.some((payment) =>
-      payment.invoice_id === invoice.id && payment.status === 'paid',
-    )
-    const legacyPaid = !hasPaidLedgerPayment && invoice.payment_status === 'Dibayar' &&
-      new Date(invoice.created_at).getMonth() === new Date().getMonth() &&
-      new Date(invoice.created_at).getFullYear() === new Date().getFullYear()
-      ? Number(invoice.amount)
-      : !hasPaidLedgerPayment && new Date(invoice.created_at).getMonth() === new Date().getMonth() &&
-        new Date(invoice.created_at).getFullYear() === new Date().getFullYear()
-        ? Number(invoice.deposit_amount)
-        : 0
-    return sum + thisMonth + legacyPaid
-  }, 0)
-  const monthlyExpenses = expenses.reduce((sum, expense) => {
-    const date = new Date(expense.incurred_at)
-    return sum + (date.getMonth() === new Date().getMonth() && date.getFullYear() === new Date().getFullYear()
-      ? Number(expense.amount)
-      : 0)
-  }, 0)
+  const currentMonthKey = getJakartaDateInput().slice(0, 7)
+  const inCurrentMonth = (value: string) => toJakartaDay(value).slice(0, 7) === currentMonthKey
+  const monthlyRevenue =
+    invoicePayments
+      .filter((payment) => payment.status === 'paid' && inCurrentMonth(payment.paid_at || payment.created_at))
+      .reduce((sum, payment) => sum + Number(payment.amount), 0) +
+    adminInvoices
+      .filter((invoice) =>
+        !NON_REVENUE_INVOICE_STATUSES.includes(invoice.payment_status) &&
+        !invoicePayments.some((payment) => payment.invoice_id === invoice.id && payment.status === 'paid') &&
+        inCurrentMonth(invoice.created_at),
+      )
+      .reduce((sum, invoice) => sum + (invoice.payment_status === 'Dibayar' ? Number(invoice.amount) : Number(invoice.deposit_amount)), 0)
+  // Hanya kas keluar: pengeluaran void dan utang (belum dibayar) tidak dihitung.
+  const monthlyExpenses = expenses
+    .filter((expense) => expense.status !== 'voided' && (expense.payment_status ?? 'paid') === 'paid' && inCurrentMonth(expenseCashAt(expense)))
+    .reduce((sum, expense) => sum + Number(expense.amount), 0)
   const dailyReportTotals = dailyReport.reduce((totals, row) => ({
     income: totals.income + row.income_total,
     expenses: totals.expenses + row.expense_total,
@@ -2738,20 +2856,22 @@ function AdminApp() {
     }).format(new Date(value))
     return date >= dailyReportRange.start && date <= dailyReportRange.end
   }
+  const signedMoney = (value: number) => (value < 0 ? `(${money(Math.abs(value))})` : money(value))
+  const methodLabel = (method: string) => paymentMethods.find(([value]) => value === method)?.[1] ?? method
   const paidReportPayments = invoicePayments.filter((payment) =>
-    payment.status === 'paid' && inReportRange(payment.created_at),
+    payment.status === 'paid' && inReportRange(payment.paid_at || payment.created_at),
   )
   const reportPayments = [
     ...paidReportPayments.map((payment) => ({
       id: payment.id,
-      date: payment.created_at,
+      date: payment.paid_at || payment.created_at,
       invoice: adminInvoices.find((invoice) => invoice.id === payment.invoice_id),
-      amount: Number(payment.amount),
-      method: paymentMethods.find(([value]) => value === payment.payment_method)?.[1] ?? payment.payment_method,
       transactionNumber: payment.transaction_number || '',
-      note: payment.notes || payment.reference || '',
+      amount: Number(payment.amount),
+      method: methodLabel(payment.payment_method),
     })),
     ...adminInvoices.filter((invoice) =>
+      !NON_REVENUE_INVOICE_STATUSES.includes(invoice.payment_status) &&
       !invoicePayments.some((payment) => payment.invoice_id === invoice.id && payment.status === 'paid') &&
       inReportRange(invoice.created_at) &&
       (invoice.payment_status === 'Dibayar' ? Number(invoice.amount) : Number(invoice.deposit_amount)) > 0,
@@ -2759,20 +2879,42 @@ function AdminApp() {
       id: `legacy-${invoice.id}`,
       date: invoice.created_at,
       invoice,
+      transactionNumber: '',
       amount: invoice.payment_status === 'Dibayar' ? Number(invoice.amount) : Number(invoice.deposit_amount),
       method: 'Pembayaran historis',
-      transactionNumber: '',
-      note: '',
     })),
   ].sort((left, right) => left.date.localeCompare(right.date))
   const reportExpenses = expenses
-    // Basis kas: sama dengan get_daily_financial_summary di database.
-    .filter((expense) => expense.status === 'recorded' && expense.payment_status === 'paid' && inReportRange(expense.incurred_at))
+    .filter((expense) => expense.status !== 'voided' && (expense.payment_status ?? 'paid') === 'paid' && inReportRange(expenseCashAt(expense)))
+    .sort((left, right) => expenseCashAt(left).localeCompare(expenseCashAt(right)))
+  const reportUnpaidExpenses = expenses
+    .filter((expense) => expense.status !== 'voided' && expense.payment_status === 'unpaid' && inReportRange(expense.incurred_at))
     .sort((left, right) => left.incurred_at.localeCompare(right.incurred_at))
-  const reportExpenseCategories = reportExpenses.reduce<Record<string, number>>((totals, expense) => {
-    totals[expense.category] = (totals[expense.category] ?? 0) + Number(expense.amount)
+  const reportIncomeTotal = reportPayments.reduce((sum, row) => sum + row.amount, 0)
+  const reportExpenseTotal = reportExpenses.reduce((sum, row) => sum + Number(row.amount), 0)
+  const reportUnpaidTotal = reportUnpaidExpenses.reduce((sum, row) => sum + Number(row.amount), 0)
+  const reportNetTotal = reportIncomeTotal - reportExpenseTotal
+  const reportExpenseCategories = reportExpenses.reduce<Record<string, { count: number; amount: number }>>((totals, expense) => {
+    const current = totals[expense.category] ?? { count: 0, amount: 0 }
+    totals[expense.category] = { count: current.count + 1, amount: current.amount + Number(expense.amount) }
     return totals
   }, {})
+  const reportIncomeMethods = reportPayments.reduce<Record<string, { count: number; amount: number }>>((totals, row) => {
+    const current = totals[row.method] ?? { count: 0, amount: 0 }
+    totals[row.method] = { count: current.count + 1, amount: current.amount + row.amount }
+    return totals
+  }, {})
+  const reportJakartaDay = (value: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value))
+  const reportDailyRows = Array.from(new Set([
+    ...reportPayments.map((row) => reportJakartaDay(row.date)),
+    ...reportExpenses.map((row) => reportJakartaDay(expenseCashAt(row))),
+  ])).sort().map((day) => {
+    const income = reportPayments.filter((row) => reportJakartaDay(row.date) === day)
+    const spent = reportExpenses.filter((row) => reportJakartaDay(expenseCashAt(row)) === day)
+    const incomeSum = income.reduce((sum, row) => sum + row.amount, 0)
+    const expenseSum = spent.reduce((sum, row) => sum + Number(row.amount), 0)
+    return { day, incomeSum, incomeCount: income.length, expenseSum, expenseCount: spent.length, net: incomeSum - expenseSum }
+  })
   const reportStockPurchases = inventoryMovements
     .filter((movement) => movement.movement_type === 'receipt' && inReportRange(movement.created_at))
     .map((movement) => {
@@ -2783,34 +2925,31 @@ function AdminApp() {
         estimatedCost: Math.abs(Number(movement.quantity_delta)) * Number(item?.cost_price ?? 0),
       }
     })
-  // Excel dan Word memakai data yang sama dengan tampilan cetak/PDF.
-  const financialRows = (): FinancialCell[][] => {
-    // Format ISO agar kolom tanggal tetap bisa diurutkan/difilter di Excel.
-    const when = (iso: string) => new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta', hourCycle: 'h23' })
-    const rows: FinancialCell[][] = []
-    reportPayments.forEach((payment) => rows.push(['Pemasukan', when(payment.date), payment.transactionNumber, payment.invoice?.invoice_number || '', '', payment.method, 'Lunas', payment.amount, payment.note]))
-    reportExpenses.forEach((expense) => rows.push(['Pengeluaran', when(expense.incurred_at), expense.transaction_number || '', '', expense.category, paymentMethods.find(([value]) => value === expense.payment_method)?.[1] ?? expense.payment_method, 'Terbayar', Number(expense.amount), expense.notes || expense.description]))
-    return rows
-  }
-  const financialHeaders = ['Jenis', 'Tanggal', 'Nomor', 'Invoice', 'Kategori', 'Metode', 'Status', 'Nominal', 'Catatan']
-  const periodLabel = () => `${dailyReportRange.start} s/d ${dailyReportRange.end}`
-  const saveFile = (bytes: Uint8Array, type: string, extension: string) => {
-    const url = URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `laporan-keuangan-${dailyReportRange.start}-${dailyReportRange.end}.${extension}`
-    document.body.append(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
-  const exportFinancialExcel = () => saveFile(
-    buildFinancialXlsx(financialHeaders, financialRows(), 7, periodLabel(), new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' })),
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx')
-  const exportFinancialWord = () => saveFile(
-    buildFinancialDocx(financialHeaders, financialRows(), 7, periodLabel()),
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx')
-
+  const plain = (value: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Math.round(value))
+  const plainSigned = (value: number) => (value < 0 ? `(${plain(Math.abs(value))})` : plain(value))
+  const plainCell = (value: number) => (value === 0 ? <span className="zero">-</span> : plain(value))
+  const reportSections = (() => {
+    const order: [string, string, boolean][] = [
+      ['daily', 'Ringkasan harian', true],
+      ['income', 'Rincian pemasukan terverifikasi', true],
+      ['expense', 'Rincian pengeluaran, gaji, dan belanja', true],
+      ['unpaid', 'Pengeluaran belum dibayar (utang, tidak masuk arus kas)', reportUnpaidExpenses.length > 0],
+      ['category', 'Rekap pengeluaran per kategori', true],
+      ['method', 'Rekap pemasukan per metode pembayaran', true],
+      ['reconcile', 'Rekonsiliasi saldo kas', Boolean(financialDashboard)],
+      ['position', `Posisi keuangan per ${formatReportDate(dailyReportRange.end, locale)}`, Boolean(financialDashboard)],
+      ['stock', 'Barang masuk inventaris (nilai modal estimasi)', reportStockPurchases.length > 0],
+    ]
+    const titles: Record<string, string> = {}
+    let index = 0
+    for (const [key, title, shown] of order) {
+      if (shown) titles[key] = `${String.fromCharCode(65 + index++)}. ${title}`
+    }
+    return titles
+  })()
+  const reconcileGap = financialDashboard
+    ? Math.round(Number(financialDashboard.opening_balance_total) + reportNetTotal - Number(financialDashboard.closing_balance_total))
+    : 0
   const printFinancialReport = () => {
     setFinancePrint(true)
     document.body.classList.add('print-financial-report')
@@ -3153,10 +3292,12 @@ function AdminApp() {
                   {financialDashboard && (
                     <>
                       <div className="daily-report-totals finance-dashboard-totals">
+                        <article><span>Saldo awal periode</span><strong>{money(Number(financialDashboard.opening_balance_total))}</strong></article>
                         <article><span>Pemasukan kas</span><strong>{money(Number(financialDashboard.income_cash))}</strong></article>
-                        <article><span>Net kas periode</span><strong>{money(Number(financialDashboard.net_total))}</strong></article>
+                        <article><span>Pengeluaran terbayar</span><strong>{money(Number(financialDashboard.expense_total))}</strong></article>
+                        <article><span>Saldo akhir periode</span><strong>{money(Number(financialDashboard.closing_balance_total))}</strong></article>
                         <article><span>Piutang pelanggan</span><strong>{money(Number(financialDashboard.receivable_total))}</strong></article>
-                        <article><span>Utang supplier</span><strong>{money(Number(financialDashboard.payable_total))}</strong></article>
+                        <article><span>Utang belum dibayar</span><strong>{money(Number(financialDashboard.payable_total))}</strong></article>
                         <article><span>Saldo kas</span><strong>{money(Number(financialDashboard.cash_balance))}</strong></article>
                         <article><span>Saldo bank</span><strong>{money(Number(financialDashboard.bank_balance))}</strong></article>
                         <article><span>Saldo QRIS</span><strong>{money(Number(financialDashboard.qris_balance))}</strong></article>
@@ -3183,6 +3324,18 @@ function AdminApp() {
                         )
                       })}
                     </>
+                  )}
+                  {['super_admin', 'owner'].includes(staffRole ?? '') && (
+                    <form className="daily-report-filters" onSubmit={saveOpeningBalances} key={JSON.stringify(openingBalances)}>
+                      <strong>Saldo awal (sebelum transaksi pertama dicatat)</strong>
+                      {([['cash', 'Kas tunai'], ['bank', 'Bank'], ['qris', 'QRIS'], ['ewallet', 'E-wallet'], ['other', 'Lainnya']] as const).map(([account, label]) => (
+                        <label key={account}>{label}
+                          <input name={`opening_${account}`} type="number" min={0} step={1} defaultValue={openingBalances[account] ?? 0} />
+                        </label>
+                      ))}
+                      <button className="secondary-button" type="submit" disabled={openingBusy}>{openingBusy ? 'Menyimpan...' : 'Simpan saldo awal'}</button>
+                      {openingNotice && <small role="status">{openingNotice}</small>}
+                    </form>
                   )}
                   <button
                     className="secondary-button"
@@ -3217,76 +3370,200 @@ function AdminApp() {
                   )}
                   {financePrint && (
                     <section className="finance-print-view" aria-label="Laporan keuangan untuk dicetak">
-                      <div className="invoice-print-brand">
-                        <img className="invoice-print-logo" src="/logo/rajawali-logo.png" alt="NEW RAJAWALI MOTOR" />
-                        <div>
-                          <h1>NEW RAJAWALI MOTOR · LAPORAN KEUANGAN</h1>
-                          <p>Periode {formatReportDate(dailyReportRange.start, locale)} – {formatReportDate(dailyReportRange.end, locale)} · Zona waktu Asia/Jakarta</p>
+                      <div className="lh">
+                        <div className="lh-brand">
+                          <img className="lh-logo" src="/logo/rajawali-logo-animated.svg" alt="NEW RAJAWALI MOTOR" />
+                          <div className="lh-co"><strong>NEW RAJAWALI MOTOR</strong><span>Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia</span><span>WhatsApp 0812-1342-9736</span></div>
                         </div>
+                        <div className="lh-doc"><span className="lh-kind">LAPORAN KEUANGAN</span><span>No. Dokumen: LK/{dailyReportRange.start.replaceAll('-', '')}-{dailyReportRange.end.replaceAll('-', '')}</span><span>Mata uang: Rupiah (IDR)</span></div>
                       </div>
-                      <div className="finance-print-summary">
-                        <div><span>Pemasukan tercatat</span><strong>{money(dailyReportTotals.income)}</strong></div>
-                        <div><span>Pengeluaran tercatat</span><strong>{money(dailyReportTotals.expenses)}</strong></div>
-                        <div><span>Arus kas bersih</span><strong>{money(dailyReportTotals.net)}</strong></div>
-                        {financialDashboard && <div><span>Piutang pelanggan</span><strong>{money(Number(financialDashboard.receivable_total))}</strong></div>}
-                        {financialDashboard && <div><span>Utang supplier</span><strong>{money(Number(financialDashboard.payable_total))}</strong></div>}
-                        <div><span>Jumlah transaksi periode</span><strong>{reportPayments.length + reportExpenses.length}</strong></div>
+                      <div className="lh-rule" />
+                      <table className="meta">
+                        <tbody>
+                          <tr><td>Periode laporan</td><td>:</td><td><strong>{formatReportDate(dailyReportRange.start, locale)} s/d {formatReportDate(dailyReportRange.end, locale)}</strong></td></tr>
+                          <tr><td>Dasar pencatatan</td><td>:</td><td>Kas (pembayaran terverifikasi dan pengeluaran yang sudah dibayar)</td></tr>
+                          <tr><td>Zona waktu</td><td>:</td><td>Asia/Jakarta (WIB)</td></tr>
+                          <tr><td>Dicetak pada</td><td>:</td><td>{formatReportDate(getJakartaDateInput(), locale)}</td></tr>
+                        </tbody>
+                      </table>
+                      <div className="kpi">
+                        <div className="pos"><span>Total pemasukan</span><strong>{money(reportIncomeTotal)}</strong></div>
+                        <div className="neg"><span>Total pengeluaran</span><strong>{money(reportExpenseTotal)}</strong></div>
+                        <div className={reportNetTotal >= 0 ? 'pos' : 'neg'}><span>{reportNetTotal >= 0 ? 'Laba kas periode' : 'Rugi kas periode'}</span><strong>{signedMoney(reportNetTotal)}</strong></div>
                       </div>
-                      <h2>Rincian pemasukan</h2>
-                      <table>
-                        <thead><tr><th>Tanggal</th><th>Invoice</th><th>Metode</th><th>Nominal</th></tr></thead>
-                        <tbody>{reportPayments.map((payment) => (
-                          <tr key={payment.id}>
-                            <td>{new Date(payment.date).toLocaleString(locale, { timeZone: 'Asia/Jakarta' })}</td>
-                            <td>{payment.invoice?.invoice_number ?? payment.invoice?.description ?? 'Pembayaran historis'}</td>
-                            <td>{payment.method}</td>
-                            <td>{money(payment.amount)}</td>
-                          </tr>
-                        ))}</tbody>
+
+                      <h2>{reportSections.daily}</h2>
+                      <table className="rpt">
+                        <colgroup><col style={{ width: '22%' }} /><col style={{ width: '20%' }} /><col style={{ width: '8%' }} /><col style={{ width: '20%' }} /><col style={{ width: '8%' }} /><col style={{ width: '22%' }} /></colgroup>
+                        <thead><tr><th>Tanggal</th><th>Pemasukan (Rp)</th><th>Trx</th><th>Pengeluaran (Rp)</th><th>Trx</th><th>Bersih (Rp)</th></tr></thead>
+                        <tbody>
+                          {reportDailyRows.length === 0 && <tr><td className="empty" colSpan={6}>Tidak ada transaksi pada periode ini.</td></tr>}
+                          {reportDailyRows.map((row) => (
+                            <tr key={row.day}>
+                              <td className="c">{formatReportDate(row.day, locale)}</td>
+                              <td className="num">{plainCell(row.incomeSum)}</td><td className="c">{plainCell(row.incomeCount)}</td>
+                              <td className="num">{plainCell(row.expenseSum)}</td><td className="c">{plainCell(row.expenseCount)}</td>
+                              <td className="num"><strong>{plainSigned(row.net)}</strong></td>
+                            </tr>
+                          ))}
+                          <tr className="total"><td className="c">TOTAL</td><td className="num">{plain(reportIncomeTotal)}</td><td className="c">{reportPayments.length}</td><td className="num">{plain(reportExpenseTotal)}</td><td className="c">{reportExpenses.length}</td><td className="num">{plainSigned(reportNetTotal)}</td></tr>
+                        </tbody>
                       </table>
-                      <h2>Rincian pengeluaran, gaji, dan belanja</h2>
-                      <table>
-                        <thead><tr><th>Tanggal</th><th>Kode</th><th>Kategori</th><th>Uraian</th><th>Penerima</th><th>Metode</th><th>Status</th><th>Nominal</th></tr></thead>
-                        <tbody>{reportExpenses.map((expense) => (
-                          <tr key={expense.id}>
-                            <td>{new Date(expense.incurred_at).toLocaleString(locale, { timeZone: 'Asia/Jakarta' })}</td>
-                            <td>{expense.transaction_number || '—'}</td>
-                            <td>{expense.category}</td>
-                            <td>{expense.description}</td>
-                            <td>{expense.recipient_name || '—'}</td>
-                            <td>{paymentMethods.find(([value]) => value === expense.payment_method)?.[1] ?? expense.payment_method}</td>
-                            <td>{expense.payment_status === 'unpaid' ? 'Belum dibayar' : 'Terbayar'}</td>
-                            <td>{money(Number(expense.amount))}</td>
-                          </tr>
-                        ))}</tbody>
+
+                      <h2>{reportSections.income}</h2>
+                      <table className="rpt">
+                        <colgroup><col style={{ width: '5%' }} /><col style={{ width: '18%' }} /><col style={{ width: '22%' }} /><col style={{ width: '20%' }} /><col style={{ width: '13%' }} /><col style={{ width: '22%' }} /></colgroup>
+                        <thead><tr><th>No</th><th>Tanggal</th><th>Invoice / No. transaksi</th><th>Pelanggan</th><th>Metode</th><th>Nominal (Rp)</th></tr></thead>
+                        <tbody>
+                          {reportPayments.length === 0 && <tr><td className="empty" colSpan={6}>Tidak ada pemasukan terverifikasi pada periode ini.</td></tr>}
+                          {reportPayments.map((payment, index) => (
+                            <tr key={payment.id}>
+                              <td className="c">{index + 1}</td>
+                              <td className="c">{formatReportDate(reportJakartaDay(payment.date), locale)}</td>
+                              <td>{payment.invoice?.invoice_number ?? payment.invoice?.description ?? '-'}{payment.transactionNumber && <small>{payment.transactionNumber}</small>}</td>
+                              <td>{invoiceCustomerName(payment.invoice, adminBookings)}</td>
+                              <td className="c">{payment.method}</td>
+                              <td className="num">{plain(payment.amount)}</td>
+                            </tr>
+                          ))}
+                          {reportPayments.length > 0 && <tr className="total"><td className="lbl" colSpan={5}>TOTAL PEMASUKAN</td><td className="num">{plain(reportIncomeTotal)}</td></tr>}
+                        </tbody>
                       </table>
-                      <h2>Rekap kategori pengeluaran</h2>
-                      <table>
-                        <thead><tr><th>Kategori (termasuk gaji/belanja yang dicatat)</th><th>Nominal</th></tr></thead>
-                        <tbody>{Object.entries(reportExpenseCategories).map(([category, amount]) => (
-                          <tr key={category}><td>{category}</td><td>{money(amount)}</td></tr>
-                        ))}</tbody>
+
+                      <h2>{reportSections.expense}</h2>
+                      <table className="rpt">
+                        <colgroup><col style={{ width: '5%' }} /><col style={{ width: '18%' }} /><col style={{ width: '16%' }} /><col style={{ width: '27%' }} /><col style={{ width: '13%' }} /><col style={{ width: '21%' }} /></colgroup>
+                        <thead><tr><th>No</th><th>Tanggal bayar</th><th>Kategori</th><th>Uraian / Penerima</th><th>Metode</th><th>Nominal (Rp)</th></tr></thead>
+                        <tbody>
+                          {reportExpenses.length === 0 && <tr><td className="empty" colSpan={6}>Tidak ada pengeluaran terbayar pada periode ini.</td></tr>}
+                          {reportExpenses.map((expense, index) => (
+                            <tr key={expense.id}>
+                              <td className="c">{index + 1}</td>
+                              <td className="c">{formatReportDate(reportJakartaDay(expenseCashAt(expense)), locale)}</td>
+                              <td>{expense.category}</td>
+                              <td>{expense.description}{(expense.recipient_name || expense.transaction_number) && <small>{[expense.recipient_name, expense.transaction_number].filter(Boolean).join(' · ')}</small>}</td>
+                              <td className="c">{methodLabel(expense.payment_method)}</td>
+                              <td className="num">{plain(Number(expense.amount))}</td>
+                            </tr>
+                          ))}
+                          {reportExpenses.length > 0 && <tr className="total"><td className="lbl" colSpan={5}>TOTAL PENGELUARAN</td><td className="num">{plain(reportExpenseTotal)}</td></tr>}
+                        </tbody>
                       </table>
+
+                      {reportUnpaidExpenses.length > 0 && (
+                        <>
+                          <h2>{reportSections.unpaid}</h2>
+                          <table className="rpt keep">
+                            <colgroup><col style={{ width: '5%' }} /><col style={{ width: '18%' }} /><col style={{ width: '16%' }} /><col style={{ width: '27%' }} /><col style={{ width: '13%' }} /><col style={{ width: '21%' }} /></colgroup>
+                            <thead><tr><th>No</th><th>Tanggal tagihan</th><th>Kategori</th><th>Uraian / Penerima</th><th>Metode rencana</th><th>Nominal (Rp)</th></tr></thead>
+                            <tbody>
+                              {reportUnpaidExpenses.map((expense, index) => (
+                                <tr key={expense.id}>
+                                  <td className="c">{index + 1}</td>
+                                  <td className="c">{formatReportDate(reportJakartaDay(expense.incurred_at), locale)}</td>
+                                  <td>{expense.category}</td>
+                                  <td>{expense.description}{(expense.recipient_name || expense.transaction_number) && <small>{[expense.recipient_name, expense.transaction_number].filter(Boolean).join(' · ')}</small>}</td>
+                                  <td className="c">{methodLabel(expense.payment_method)}</td>
+                                  <td className="num">{plain(Number(expense.amount))}</td>
+                                </tr>
+                              ))}
+                              <tr className="total"><td className="lbl" colSpan={5}>TOTAL BELUM DIBAYAR</td><td className="num">{plain(reportUnpaidTotal)}</td></tr>
+                            </tbody>
+                          </table>
+                        </>
+                      )}
+
+                      <h2>{reportSections.category}</h2>
+                      <table className="rpt keep">
+                        <colgroup><col style={{ width: '46%' }} /><col style={{ width: '12%' }} /><col style={{ width: '26%' }} /><col style={{ width: '16%' }} /></colgroup>
+                        <thead><tr><th>Kategori</th><th>Trx</th><th>Nominal (Rp)</th><th>Porsi</th></tr></thead>
+                        <tbody>
+                          {Object.keys(reportExpenseCategories).length === 0 && <tr><td className="empty" colSpan={4}>Belum ada pengeluaran terbayar.</td></tr>}
+                          {(Object.entries(reportExpenseCategories) as [string, { count: number; amount: number }][]).sort((a, b) => b[1].amount - a[1].amount).map(([category, row]) => (
+                            <tr key={category}>
+                              <td>{category}</td><td className="c">{row.count}</td><td className="num">{plain(row.amount)}</td>
+                              <td className="c">{reportExpenseTotal > 0 ? ((row.amount / reportExpenseTotal) * 100).toFixed(1) : '0.0'}%</td>
+                            </tr>
+                          ))}
+                          <tr className="total"><td>TOTAL</td><td className="c">{reportExpenses.length}</td><td className="num">{plain(reportExpenseTotal)}</td><td className="c">{reportExpenses.length > 0 ? '100.0%' : '0.0%'}</td></tr>
+                        </tbody>
+                      </table>
+
+                      <h2>{reportSections.method}</h2>
+                      <table className="rpt keep">
+                        <colgroup><col style={{ width: '52%' }} /><col style={{ width: '14%' }} /><col style={{ width: '34%' }} /></colgroup>
+                        <thead><tr><th>Metode</th><th>Trx</th><th>Nominal (Rp)</th></tr></thead>
+                        <tbody>
+                          {Object.keys(reportIncomeMethods).length === 0 && <tr><td className="empty" colSpan={3}>Belum ada pemasukan.</td></tr>}
+                          {(Object.entries(reportIncomeMethods) as [string, { count: number; amount: number }][]).sort((a, b) => b[1].amount - a[1].amount).map(([method, row]) => (
+                            <tr key={method}><td>{method}</td><td className="c">{row.count}</td><td className="num">{plain(row.amount)}</td></tr>
+                          ))}
+                          <tr className="total"><td>TOTAL</td><td className="c">{reportPayments.length}</td><td className="num">{plain(reportIncomeTotal)}</td></tr>
+                        </tbody>
+                      </table>
+
+                      {financialDashboard && (
+                        <>
+                          <h2>{reportSections.reconcile}</h2>
+                          <table className="rpt keep">
+                            <colgroup><col style={{ width: '66%' }} /><col style={{ width: '34%' }} /></colgroup>
+                            <thead><tr><th>Uraian</th><th>Nominal (Rp)</th></tr></thead>
+                            <tbody>
+                              <tr><td>Saldo awal periode ({formatReportDate(dailyReportRange.start, locale)})</td><td className="num">{plainSigned(Number(financialDashboard.opening_balance_total))}</td></tr>
+                              <tr><td>Ditambah: total pemasukan</td><td className="num">{plain(reportIncomeTotal)}</td></tr>
+                              <tr><td>Dikurangi: total pengeluaran terbayar</td><td className="num">{plainSigned(-reportExpenseTotal)}</td></tr>
+                              <tr className="total"><td>SALDO AKHIR PERIODE ({formatReportDate(dailyReportRange.end, locale)})</td><td className="num">{plainSigned(Number(financialDashboard.closing_balance_total))}</td></tr>
+                              {reconcileGap !== 0 && <tr><td className="neg-text">Selisih rekonsiliasi (perlu diperiksa)</td><td className="num neg-text">{plainSigned(reconcileGap)}</td></tr>}
+                            </tbody>
+                          </table>
+
+                          <h2>{reportSections.position}</h2>
+                          <table className="rpt keep">
+                            <colgroup><col style={{ width: '66%' }} /><col style={{ width: '34%' }} /></colgroup>
+                            <thead><tr><th>Pos</th><th>Nominal (Rp)</th></tr></thead>
+                            <tbody>
+                              <tr><td>Saldo kas (tunai)</td><td className="num">{plainSigned(Number(financialDashboard.cash_balance))}</td></tr>
+                              <tr><td>Saldo bank (transfer / kartu)</td><td className="num">{plainSigned(Number(financialDashboard.bank_balance))}</td></tr>
+                              <tr><td>Saldo QRIS</td><td className="num">{plainSigned(Number(financialDashboard.qris_balance))}</td></tr>
+                              <tr><td>Saldo e-wallet</td><td className="num">{plainSigned(Number(financialDashboard.ewallet_balance))}</td></tr>
+                              <tr><td>Saldo lainnya</td><td className="num">{plainSigned(Number(financialDashboard.other_balance))}</td></tr>
+                              <tr className="total"><td>TOTAL SALDO</td><td className="num">{plainSigned(Number(financialDashboard.closing_balance_total))}</td></tr>
+                              <tr><td>Piutang pelanggan (tagihan belum lunas)</td><td className="num">{plain(Number(financialDashboard.receivable_total))}</td></tr>
+                              <tr><td>Utang belum dibayar</td><td className="num">{plain(Number(financialDashboard.payable_total))}</td></tr>
+                            </tbody>
+                          </table>
+                        </>
+                      )}
+
                       {reportStockPurchases.length > 0 && (
                         <>
-                          <h2>Barang masuk inventaris (nilai modal estimasi)</h2>
-                          <table>
-                            <thead><tr><th>Tanggal</th><th>Barang</th><th>Jumlah</th><th>Referensi</th><th>Nilai estimasi</th></tr></thead>
+                          <h2>{reportSections.stock}</h2>
+                          <table className="rpt">
+                            <colgroup><col style={{ width: '15%' }} /><col style={{ width: '33%' }} /><col style={{ width: '10%' }} /><col style={{ width: '20%' }} /><col style={{ width: '22%' }} /></colgroup>
+                            <thead><tr><th>Tanggal</th><th>Barang</th><th>Jumlah</th><th>Referensi</th><th>Nilai estimasi (Rp)</th></tr></thead>
                             <tbody>{reportStockPurchases.map((purchase) => (
                               <tr key={purchase.id}>
-                                <td>{new Date(purchase.created_at).toLocaleString(locale, { timeZone: 'Asia/Jakarta' })}</td>
+                                <td className="c">{formatReportDate(reportJakartaDay(purchase.created_at), locale)}</td>
                                 <td>{purchase.itemName}</td>
-                                <td>{Math.abs(Number(purchase.quantity_delta))}</td>
+                                <td className="c">{Math.abs(Number(purchase.quantity_delta))}</td>
                                 <td>{purchase.reference || purchase.reason}</td>
-                                <td>{money(purchase.estimatedCost)}</td>
+                                <td className="num">{plain(purchase.estimatedCost)}</td>
                               </tr>
                             ))}</tbody>
                           </table>
-                          <p>Nilai barang masuk adalah estimasi berdasarkan harga modal inventaris saat ini; tidak dijumlahkan lagi ke pengeluaran kas untuk mencegah hitung ganda.</p>
+                          <p className="finance-print-note">Nilai barang masuk adalah estimasi berdasarkan harga modal inventaris saat ini; tidak dijumlahkan lagi ke pengeluaran kas untuk mencegah hitung ganda.</p>
                         </>
                       )}
-                      <div className="print-signature"><span>Dibuat oleh</span><span>Disetujui oleh</span></div>
-                      <p className="finance-print-note">Laporan merangkum pembayaran terverifikasi dan pengeluaran yang dicatat pada periode terpilih. Catat gaji karyawan dan belanja operasional melalui kategori pengeluaran yang sesuai.</p>
+
+                      <div className="endblock">
+                        <div className="signplace">Kebumen, {formatReportDate(getJakartaDateInput(), locale)}</div>
+                        <div className="signrow">
+                          <div><span>Dibuat oleh</span><i /><strong>Nama / Jabatan</strong></div>
+                          <div><span>Diperiksa oleh</span><i /><strong>Nama / Jabatan</strong></div>
+                          <div><span>Disetujui oleh</span><i /><strong>Nama / Jabatan</strong></div>
+                        </div>
+                        <div className="repfoot">Dokumen dihasilkan otomatis oleh sistem NEW RAJAWALI MOTOR. Nilai dalam Rupiah (IDR); angka dalam kurung bernilai negatif. Pengeluaran void tidak dihitung; pengeluaran belum dibayar disajikan terpisah sebagai utang dan baru masuk arus kas pada tanggal pelunasan.</div>
+                      </div>
                     </section>
                   )}
                 </div>
@@ -4134,7 +4411,7 @@ function AdminApp() {
                 {expenses.length > 0 && (
                   <div className="admin-table-wrap">
                     <table className="admin-table">
-                      <thead><tr><th>Tanggal</th><th>Kategori</th><th>Uraian</th><th>Metode</th><th>Nominal</th></tr></thead>
+                      <thead><tr><th>Tanggal</th><th>Kode</th><th>Kategori</th><th>Uraian</th><th>Penerima</th><th>Metode</th><th>Status</th><th>Nominal</th><th>Aksi</th></tr></thead>
                       <tbody>{expenses.map((expense) => (
                         <tr key={expense.id}>
                           <td>{new Date(expense.incurred_at).toLocaleDateString(locale)}</td>
@@ -4143,9 +4420,17 @@ function AdminApp() {
                           <td>{expense.description}{expense.notes ? <small>{expense.notes}</small> : null}</td>
                           <td>{expense.recipient_name || suppliers.find((supplier) => supplier.id === expense.supplier_id)?.name || '—'}</td>
                           <td>{paymentMethods.find(([value]) => value === expense.payment_method)?.[1] ?? expense.payment_method}</td>
-                          <td>{expense.status === 'voided' ? `Void: ${expense.void_reason || ''}` : expense.payment_status === 'unpaid' ? 'Belum dibayar' : 'Lunas'}</td>
+                          <td>{expense.status === 'voided' ? `Void: ${expense.void_reason || ''}` : expense.payment_status === 'unpaid' ? 'Belum dibayar' : <>Lunas<small>{formatReportDate(toJakartaDay(expenseCashAt(expense)), locale)}</small></>}</td>
                           <td>{money(Number(expense.amount))}</td>
                           <td>
+                            {expense.status !== 'voided' && expense.payment_status === 'unpaid' && ['super_admin', 'owner', 'manager', 'admin'].includes(staffRole) && (
+                              <>
+                                <select aria-label="Metode pelunasan" value={settleMethods[expense.id] || expense.payment_method} onChange={(event) => setSettleMethods((current) => ({ ...current, [expense.id]: event.target.value }))}>
+                                  {paymentMethods.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                                </select>
+                                <button type="button" className="secondary-button" disabled={settlingExpenseId === expense.id} onClick={() => { void settleExpense(expense) }}>{settlingExpenseId === expense.id ? 'Memproses...' : 'Lunasi'}</button>
+                              </>
+                            )}
                             {expense.status !== 'voided' && ['super_admin', 'owner', 'manager', 'admin'].includes(staffRole) && (
                               <button type="button" className="secondary-button" onClick={() => { void voidExpense(expense) }}>Void</button>
                             )}

@@ -797,8 +797,6 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .invoice-print-brand strong { font-size: 20pt !important; font-weight: 800 !important; color: #C40023 !important; letter-spacing: .3px !important; line-height: 1.1 !important; }
   .invoice-print-brand span { font-size: 9pt !important; font-weight: 800 !important; letter-spacing: 1.2px !important; color: #17202a !important; text-transform: uppercase !important; }
   .invoice-print-brand small { font-size: 10pt !important; color: #59636e !important; line-height: 1.5 !important; }
-  .finance-print-view h1 { margin: 0 !important; font-size: 20pt !important; font-weight: 800 !important; color: #C40023 !important; letter-spacing: .3px !important; line-height: 1.1 !important; }
-  .finance-print-view p { color: #59636e !important; font-size: 10pt !important; margin: 4px 0 0 !important; }
 
   .invoice-print-meta { grid-template-columns: repeat(4, 1fr) !important; margin: 18px 0 6px !important; }
   .invoice-print-meta span, .invoice-print-customer > span:first-child { color: #7a828c !important; font-size: 8.5pt !important; font-weight: 700 !important; letter-spacing: .8px !important; }
@@ -807,15 +805,13 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .invoice-print-customer strong { font-size: 11pt !important; }
   .invoice-print-content > p { font-size: 10.5pt !important; line-height: 1.55 !important; }
 
-  .invoice-print-table, .finance-print-view table { width: 100% !important; border-collapse: collapse !important; margin: 14px 0 18px !important; }
-  .invoice-print-table th, .invoice-print-table td,
-  .finance-print-view th, .finance-print-view td { padding: 7px 9px !important; border: 0 !important; border-bottom: 1px solid #d9dee4 !important; text-align: left !important; vertical-align: top !important; }
-  .invoice-print-table th, .finance-print-view th { background: #edf1f5 !important; font-size: 9pt !important; font-weight: 800 !important; letter-spacing: .4px !important; text-transform: uppercase !important; color: #17202a !important; }
-  .invoice-print-table td, .finance-print-view td { font-size: 10.5pt !important; color: #17202a !important; }
+  .invoice-print-table { width: 100% !important; border-collapse: collapse !important; margin: 14px 0 18px !important; }
+  .invoice-print-table th, .invoice-print-table td { padding: 7px 9px !important; border: 0 !important; border-bottom: 1px solid #d9dee4 !important; text-align: left !important; vertical-align: top !important; }
+  .invoice-print-table th { background: #edf1f5 !important; font-size: 9pt !important; font-weight: 800 !important; letter-spacing: .4px !important; text-transform: uppercase !important; color: #17202a !important; }
+  .invoice-print-table td { font-size: 10.5pt !important; color: #17202a !important; }
   .invoice-print-table td small { display: block !important; color: #7a828c !important; font-size: 9pt !important; margin-top: 2px !important; }
   .invoice-print-table th:nth-child(4), .invoice-print-table th:nth-child(5), .invoice-print-table th:nth-child(6),
-  .invoice-print-table td:nth-child(4), .invoice-print-table td:nth-child(5), .invoice-print-table td:nth-child(6),
-  .finance-print-view th:last-child, .finance-print-view td:last-child { text-align: right !important; font-variant-numeric: tabular-nums !important; }
+  .invoice-print-table td:nth-child(4), .invoice-print-table td:nth-child(5), .invoice-print-table td:nth-child(6) { text-align: right !important; font-variant-numeric: tabular-nums !important; }
   .invoice-print-table thead, .finance-print-view thead { display: table-header-group !important; }
   .invoice-print-table tr, .finance-print-view tr { break-inside: avoid !important; }
 
@@ -826,11 +822,60 @@ footer { background: #0c0d10; padding: 24px max(5.5%, calc((100% - 1480px)/2)); 
   .invoice-print-payments strong { font-size: 10.5pt !important; font-weight: 800 !important; }
   .invoice-print-footer, .finance-print-note { margin-top: 22px !important; padding-top: 12px !important; border-top: 1px solid #d9dee4 !important; color: #59636e !important; font-size: 9.5pt !important; line-height: 1.55 !important; text-align: left !important; }
 
-  .finance-print-view h2 { margin: 22px 0 8px !important; font-size: 13pt !important; font-weight: 800 !important; color: #17202a !important; }
-  .finance-print-summary { display: flex !important; flex-wrap: wrap !important; gap: 12px !important; margin: 16px 0 !important; }
-  .finance-print-summary div { flex: 1 1 150px !important; gap: 3px !important; padding: 10px 12px !important; border: 1px solid #d9dee4 !important; border-radius: 8px !important; }
-  .finance-print-summary span { color: #59636e !important; font-size: 8.5pt !important; font-weight: 700 !important; letter-spacing: .6px !important; text-transform: uppercase !important; }
-  .finance-print-summary strong { font-size: 14pt !important; font-weight: 800 !important; color: #17202a !important; }
+
+  /* ===== Laporan keuangan: kop surat, tipografi, dan tabel ===== */
+  .finance-print-view { page: finance; font-family: Arial, Helvetica, 'Liberation Sans', sans-serif !important; font-size: 9pt !important; line-height: 1.4 !important; color: #17202a !important; font-kerning: normal !important; word-spacing: .08em !important; }
+  .finance-print-view * { font-family: inherit !important; }
+  .finance-print-view .lh { display: flex !important; justify-content: space-between !important; align-items: center !important; gap: 18px !important; }
+  .finance-print-view .lh-brand { display: flex !important; align-items: center !important; gap: 14px !important; }
+  .finance-print-view .lh-logo { height: 46px !important; width: auto !important; flex: none !important; object-fit: contain !important; padding-right: 14px !important; border-right: 1px solid #b6bec8 !important; }
+  .finance-print-view .lh-co strong { display: block !important; font-size: 13pt !important; font-weight: 700 !important; letter-spacing: .3px !important; color: #17202a !important; line-height: 1.2 !important; margin-bottom: 2px !important; }
+  .finance-print-view .lh-co span, .finance-print-view .lh-doc span { display: block !important; font-size: 8pt !important; color: #4a5560 !important; line-height: 1.45 !important; }
+  .finance-print-view .lh-doc { text-align: right !important; flex: none !important; white-space: nowrap !important; }
+  .finance-print-view .lh-co { min-width: 0 !important; }
+  .finance-print-view .lh-doc .lh-kind { font-size: 14pt !important; font-weight: 700 !important; color: #C40023 !important; letter-spacing: .6px !important; line-height: 1.2 !important; margin-bottom: 2px !important; }
+  .finance-print-view .lh-rule { height: 0 !important; border-top: 2pt solid #17202a !important; border-bottom: .75pt solid #C40023 !important; padding-top: 1.5pt !important; margin: 9px 0 10px !important; }
+  .finance-print-view table.meta { width: 100% !important; border-collapse: collapse !important; margin: 0 0 10px !important; table-layout: fixed !important; }
+  .finance-print-view table.meta td { border: 0 !important; padding: 1.5px 0 !important; font-size: 8.5pt !important; vertical-align: top !important; text-align: left !important; background: none !important; color: #17202a !important; }
+  .finance-print-view table.meta td:first-child { width: 20% !important; color: #4a5560 !important; }
+  .finance-print-view table.meta td:nth-child(2) { width: 2% !important; color: #4a5560 !important; text-align: center !important; }
+  .finance-print-view .kpi { display: flex !important; gap: 8px !important; margin: 0 0 4px !important; }
+  .finance-print-view .kpi > div { flex: 1 !important; border: .75pt solid #b6bec8 !important; border-left: 3pt solid #17202a !important; padding: 6px 9px !important; break-inside: avoid !important; display: block !important; }
+  .finance-print-view .kpi > div.pos { border-left-color: #1b7f4b !important; }
+  .finance-print-view .kpi > div.neg { border-left-color: #C40023 !important; }
+  .finance-print-view .kpi span { display: block !important; font-size: 7pt !important; font-weight: 600 !important; letter-spacing: .5px !important; text-transform: uppercase !important; color: #4a5560 !important; margin-bottom: 2px !important; }
+  .finance-print-view .kpi strong { display: block !important; font-size: 12pt !important; font-weight: 700 !important; color: #17202a !important; font-variant-numeric: tabular-nums !important; }
+  .finance-print-view h2 { margin: 14px 0 5px !important; padding: 0 0 3px 7px !important; border-left: 3pt solid #C40023 !important; border-bottom: .5pt solid #b6bec8 !important; font-size: 9.5pt !important; font-weight: 700 !important; letter-spacing: .4px !important; text-transform: uppercase !important; color: #17202a !important; line-height: 1.3 !important; break-after: avoid !important; }
+  .finance-print-view .keep { break-inside: avoid !important; }
+  .finance-print-view .endblock { break-inside: avoid !important; margin-top: 18px !important; }
+  .finance-print-view .signplace { text-align: right !important; font-size: 8.5pt !important; color: #17202a !important; break-after: avoid !important; }
+  .finance-print-view .signrow { display: flex !important; justify-content: space-between !important; gap: 26px !important; margin-top: 6px !important; break-inside: avoid !important; }
+  .finance-print-view .signrow > div { flex: 1 !important; text-align: center !important; }
+  .finance-print-view .signrow span { display: block !important; font-size: 8.5pt !important; font-weight: 700 !important; color: #17202a !important; }
+  .finance-print-view .signrow i { display: block !important; height: 46px !important; border-bottom: .75pt solid #17202a !important; }
+  .finance-print-view .signrow strong { display: block !important; margin-top: 3px !important; font-size: 7.5pt !important; font-weight: 400 !important; color: #4a5560 !important; }
+  .finance-print-view .repfoot { margin-top: 12px !important; padding-top: 6px !important; border-top: .5pt solid #b6bec8 !important; color: #4a5560 !important; font-size: 7pt !important; line-height: 1.5 !important; }
+  /* Tabel: satu ketebalan garis (0,5pt dalam, 1pt luar), header ramping rata tengah, isi sejajar tengah vertikal */
+  .finance-print-view table.rpt { table-layout: fixed !important; width: 100% !important; border-collapse: collapse !important; border: 1pt solid #1f2d3d !important; margin: 0 0 8px !important; }
+  .finance-print-view table.rpt th, .finance-print-view table.rpt td { border: .5pt solid #b6bec8 !important; padding: 4px 6px !important; vertical-align: middle !important; text-align: left !important; font-size: 8.5pt !important; font-weight: 400 !important; line-height: 1.3 !important; overflow-wrap: anywhere !important; color: #17202a !important; }
+  .finance-print-view table.rpt th { background: #1f2d3d !important; border-color: #3b4b5d !important; color: #fff !important; font-size: 7pt !important; font-weight: 600 !important; letter-spacing: .5px !important; text-transform: uppercase !important; text-align: center !important; padding: 5px 4px !important; line-height: 1.25 !important; }
+  .finance-print-view table.rpt thead { display: table-header-group !important; }
+  .finance-print-view table.rpt tr { break-inside: avoid !important; }
+  .finance-print-view table.rpt tbody tr:nth-child(even) { background: #f5f7f9 !important; }
+  .finance-print-view table.rpt tr.total td { background: #e6eaee !important; font-weight: 700 !important; border-top: 1pt solid #1f2d3d !important; border-bottom: 1pt solid #1f2d3d !important; }
+  .finance-print-view table.rpt tr.total td.lbl { text-align: right !important; letter-spacing: .3px !important; }
+  .finance-print-view table.rpt td.empty { text-align: center !important; color: #4a5560 !important; font-style: italic !important; padding: 10px 8px !important; }
+  .finance-print-view table.rpt .num { text-align: right !important; white-space: nowrap !important; font-variant-numeric: tabular-nums !important; }
+  .finance-print-view table.rpt th.num { text-align: center !important; }
+  .finance-print-view table.rpt .c { text-align: center !important; white-space: nowrap !important; }
+  .finance-print-view table.rpt small { display: block !important; color: #4a5560 !important; font-size: 7pt !important; margin-top: 1px !important; line-height: 1.3 !important; }
+  .finance-print-view .neg-text { color: #B00020 !important; }
+  .finance-print-view .zero { color: #8a949e !important; }
+  @page finance {
+    size: A4; margin: 12mm 14mm 16mm;
+    @bottom-left { content: 'NEW RAJAWALI MOTOR · Laporan Keuangan'; font: 7pt Arial, Helvetica, sans-serif; color: #59636e; }
+    @bottom-right { content: 'Halaman ' counter(page) ' dari ' counter(pages); font: 7pt Arial, Helvetica, sans-serif; color: #59636e; }
+  }
 }
 
 .admin-theme-toggle {
@@ -2832,8 +2877,7 @@ footer .brand-footer .brand-mark::after { content: none; display: none; }
 /* Perapian cetak/PDF: laporan keuangan dan invoice */
 .print-signature { display: none; }
 @media print {
-  @page laporan { size: A4 landscape; margin: 12mm; }
-  .finance-print-view { page: laporan; }
+  /* Halaman laporan memakai @page finance (A4 portrait) dari blok v4 di atas. */
 
   /* Bingkai hitam: latar gelap kartu laporan ikut tercetak karena print-color-adjust: exact */
   body.print-financial-report .daily-report-card,

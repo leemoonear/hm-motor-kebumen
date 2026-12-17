@@ -13,7 +13,8 @@ import java.util.zip.ZipOutputStream
  * Values pass through unchanged.
  */
 object FinancialDocx {
-    private val WIDTHS = listOf(1400, 1900, 1900, 1600, 1500, 1500, 1100, 1600, 2898)
+    // Lebar kolom (twips) berjumlah 15398 = lebar isi A4 landscape dikurangi margin 720+720.
+    private val WIDTHS = listOf(1100, 1500, 1500, 1500, 1700, 1500, 1300, 1200, 1400, 2698)
     private val CONTROL_CHARS = Regex("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]")
 
     private fun esc(value: String): String = value

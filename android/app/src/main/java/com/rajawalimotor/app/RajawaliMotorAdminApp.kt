@@ -1444,67 +1444,56 @@ private fun AdminDashboard(
         reportEndDate = range.second.toString()
     }
 
-    // Sumber baris sama untuk Excel, Word, dan tampilan cetak/PDF.
-    fun financialReportRows(): List<List<Any?>> {
-        val zone = ZoneId.of("Asia/Jakarta")
-        fun jakarta(iso: String): java.time.ZonedDateTime? = runCatching {
-            java.time.OffsetDateTime.parse(iso).atZoneSameInstant(zone)
-        }.recoverCatching {
-            LocalDate.parse(iso.take(10)).atStartOfDay(zone)
-        }.getOrNull()
-        // Format ISO agar kolom tanggal tetap bisa diurutkan/difilter di Excel.
-        fun whenLabel(iso: String): String =
-            jakarta(iso)?.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")) ?: iso
-        fun inRange(iso: String): Boolean =
-            jakarta(iso)?.toLocalDate()?.toString()?.let { it in reportStartDate..reportEndDate } == true
-        fun methodLabel(value: String): String = when (value) {
-            "cash" -> "Tunai"
-            "bank_transfer" -> "Transfer bank"
-            "qris" -> "QRIS"
-            "e_wallet" -> "E-wallet"
-            "credit_card" -> "Kartu kredit"
-            "other" -> "Lainnya"
-            else -> value
+    // Sumber baris sama untuk Excel dan Word.
+    fun financialReportRows(): Triple<List<String>, List<List<Any?>>, Int> {
+        val headers = listOf("Jenis", "Tanggal (WIB)", "Nomor", "Invoice", "Pelanggan", "Kategori", "Metode", "Status", "Nominal", "Catatan")
+        val rows = mutableListOf<List<Any?>>()
+        val wib = java.time.ZoneId.of("Asia/Jakarta")
+        val stampFormat = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+        fun wibDay(value: String): String? =
+            runCatching { java.time.OffsetDateTime.parse(value).atZoneSameInstant(wib).toLocalDate().toString() }.getOrNull()
+        fun wibStamp(value: String): String =
+            runCatching { java.time.OffsetDateTime.parse(value).atZoneSameInstant(wib).format(stampFormat) }.getOrDefault(value)
+        fun methodName(method: String) = when (method) {
+            "cash" -> "Tunai"; "bank_transfer" -> "Transfer bank"; "credit_card" -> "Kartu kredit"
+            "qris" -> "QRIS"; "e_wallet" -> "E-wallet"; "other" -> "Lainnya"; else -> method
         }
-        val paymentRows = invoicePayments
-            .filter { it.status == "paid" && inRange(it.createdAt) }
-            .map { payment ->
+        invoicePayments
+            .filter { it.status == "paid" && (wibDay(it.paidAt ?: it.createdAt)?.let { d -> d in reportStartDate..reportEndDate } == true) }
+            .sortedBy { it.paidAt ?: it.createdAt }
+            .forEach { payment ->
                 val invoice = invoices.firstOrNull { it.id == payment.invoiceId }
-                listOf<Any?>("Pemasukan", whenLabel(payment.createdAt), payment.transactionNumber ?: "", invoice?.invoiceNumber ?: "", "", methodLabel(payment.paymentMethod), "Lunas", payment.amount, payment.notes ?: payment.reference ?: "")
+                rows += listOf<Any?>("Pemasukan", wibStamp(payment.paidAt ?: payment.createdAt), payment.transactionNumber ?: "", invoice?.invoiceNumber ?: "", (invoice?.customerNameSnapshot?.takeIf { it.isNotBlank() } ?: invoice?.bookingId?.let { id -> bookings.firstOrNull { it.id == id }?.name } ?: ""), "", methodName(payment.paymentMethod), "Terbayar", payment.amount, payment.notes ?: payment.reference ?: "")
             }
-        val legacyRows = invoices
-            .filter { invoice ->
-                invoicePayments.none { it.invoiceId == invoice.id && it.status == "paid" } &&
-                    inRange(invoice.createdAt) &&
-                    (if (invoice.paymentStatus == "Dibayar") invoice.amount else invoice.depositAmount) > 0
+        expenses
+            .filter { it.status != "voided" && (wibDay(if (it.paymentStatus == "unpaid") it.incurredAt else (it.paidAt ?: it.incurredAt))?.let { d -> d in reportStartDate..reportEndDate } == true) }
+            .sortedBy { if (it.paymentStatus == "unpaid") it.incurredAt else (it.paidAt ?: it.incurredAt) }
+            .forEach { expense ->
+                val unpaid = expense.paymentStatus == "unpaid"
+                // Utang memakai jenis berbeda agar tidak ikut total "Pengeluaran" (kas keluar).
+                rows += listOf<Any?>(if (unpaid) "Utang belum dibayar" else "Pengeluaran", wibStamp(if (unpaid) expense.incurredAt else (expense.paidAt ?: expense.incurredAt)), expense.transactionNumber ?: "", "", expense.recipientName.orEmpty(), expense.category, methodName(expense.paymentMethod), if (unpaid) "Belum dibayar" else "Terbayar", expense.amount, listOfNotNull(expense.description, expense.notes).filter { it.isNotBlank() }.joinToString(" · "))
             }
-            .map { invoice ->
-                listOf<Any?>("Pemasukan", whenLabel(invoice.createdAt), "", invoice.invoiceNumber, "", "Pembayaran historis", "Lunas", if (invoice.paymentStatus == "Dibayar") invoice.amount else invoice.depositAmount, "")
-            }
-        val incomeRows = (paymentRows + legacyRows).sortedBy { it[1].toString() }
-        val expenseRows = expenses
-            // Basis kas: sama dengan get_daily_financial_summary di database.
-            .filter { (it.status ?: "recorded") == "recorded" && (it.paymentStatus ?: "paid") == "paid" && inRange(it.incurredAt) }
-            .sortedBy { it.incurredAt }
-            .map { expense ->
-                listOf<Any?>("Pengeluaran", whenLabel(expense.incurredAt), expense.transactionNumber ?: "", "", expense.category, methodLabel(expense.paymentMethod), "Terbayar", expense.amount, expense.notes ?: expense.description)
-            }
-        return incomeRows + expenseRows
+        return Triple(headers, rows, 8)
     }
-    val financialHeaders = listOf("Jenis", "Tanggal", "Nomor", "Invoice", "Kategori", "Metode", "Status", "Nominal", "Catatan")
-    fun buildFinancialXlsx(): ByteArray = FinancialExcel.build(
-        headers = financialHeaders,
-        rows = financialReportRows(),
-        amountColumnIndex = 7,
-        periodLabel = "$reportStartDate s/d $reportEndDate",
-        createdLabel = LocalDate.now(ZoneId.of("Asia/Jakarta")).toString()
-    )
-    fun buildFinancialDocx(): ByteArray = FinancialDocx.build(
-        headers = financialHeaders,
-        rows = financialReportRows(),
-        amountColumnIndex = 7,
-        periodLabel = "$reportStartDate s/d $reportEndDate"
-    )
+    fun buildFinancialXlsx(): ByteArray {
+        val (headers, rows, amountColumn) = financialReportRows()
+        return FinancialExcel.build(
+            headers = headers,
+            rows = rows,
+            amountColumnIndex = amountColumn,
+            periodLabel = "$reportStartDate s/d $reportEndDate",
+            createdLabel = LocalDate.now(ZoneId.of("Asia/Jakarta")).toString()
+        )
+    }
+    fun buildFinancialDocx(): ByteArray {
+        val (headers, rows, amountColumn) = financialReportRows()
+        return FinancialDocx.build(
+            headers = headers,
+            rows = rows,
+            amountColumnIndex = amountColumn,
+            periodLabel = "$reportStartDate s/d $reportEndDate"
+        )
+    }
 
     LaunchedEffect(canReadFinance, reportStartDate, reportEndDate, sessionReady) {
         if (!canReadFinance || !sessionReady) return@LaunchedEffect
@@ -1775,11 +1764,11 @@ private fun AdminDashboard(
                                                 context = context,
                                                 startDate = reportStartDate,
                                                 endDate = reportEndDate,
-                                                dailyRows = dailyReport,
                                                 payments = invoicePayments,
                                                 invoices = invoices,
                                                 bookings = bookings,
-                                                expenses = expenses
+                                                expenses = expenses,
+                                                dashboard = financialDashboard
                                             )
                                         }
                                     )

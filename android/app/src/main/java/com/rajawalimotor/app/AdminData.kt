@@ -91,6 +91,7 @@ data class ExpenseRecord(
     @SerialName("payment_method") val paymentMethod: String,
     val reference: String? = null,
     @SerialName("incurred_at") val incurredAt: String,
+    @SerialName("paid_at") val paidAt: String? = null,
     @SerialName("transaction_number") val transactionNumber: String? = null,
     @SerialName("supplier_id") val supplierId: String? = null,
     @SerialName("recipient_name") val recipientName: String? = null,
@@ -115,7 +116,10 @@ data class FinancialDashboardRecord(
     @SerialName("other_balance") val otherBalance: Double,
     @SerialName("income_by_method") val incomeByMethod: JsonObject,
     @SerialName("revenue_by_category") val revenueByCategory: JsonObject,
-    @SerialName("expense_by_category") val expenseByCategory: JsonObject
+    @SerialName("expense_by_category") val expenseByCategory: JsonObject,
+    @SerialName("opening_balance_total") val openingBalanceTotal: Double = 0.0,
+    @SerialName("closing_balance_total") val closingBalanceTotal: Double = 0.0,
+    @SerialName("unpaid_expense_period") val unpaidExpensePeriod: Double = 0.0
 )
 
 @Serializable
