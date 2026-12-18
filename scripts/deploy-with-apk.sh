@@ -22,3 +22,13 @@ else
 fi
 
 npx wrangler pages deploy dist --project-name rajawali-motor-app --branch master
+
+# Setelah deploy berhasil, dorong commit lokal ke GitHub (permintaan pemilik, 2026-12-18).
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  branch="$(git rev-parse --abbrev-ref HEAD)"
+  if [[ -n "$(git status --porcelain)" ]]; then
+    echo "WARNING: ada perubahan belum di-commit; GitHub tidak menerima perubahan itu." >&2
+  else
+    git push origin "$branch" || echo "WARNING: git push gagal; deploy web tetap berhasil." >&2
+  fi
+fi
