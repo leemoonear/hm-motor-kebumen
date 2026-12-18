@@ -56,8 +56,9 @@ class MainActivity : ComponentActivity() {
         // Only on a real launch. After recreation (e.g. returning from the
         // system file picker) the original launch intent is still attached;
         // replaying it re-navigates to the home/first tab and re-runs the
-        // OAuth deep link handler.
-        if (savedInstanceState == null) {
+        // OAuth deep link handler. The disk-restore path is also a resume,
+        // not a launch, even though it arrives with a null bundle.
+        if (savedInstanceState == null && restoredFromDisk == null) {
             handleAuthLink(intent)
             handlePushIntent(intent)
         }
@@ -72,10 +73,11 @@ class MainActivity : ComponentActivity() {
         // UploadSelections' SharedPreferences; the persistable permission
         // is taken centrally so the uri stays readable after restore.
         val uploadSelections = UploadSelections(applicationContext)
-        // A fresh launch has no restored ActivityResultRegistry state, so a
-        // pending key left by a killed task can never get its result. Drop
-        // it, otherwise every later picker launch is ignored as "in flight".
-        if (savedInstanceState == null) uploadSelections.setPendingKey(null)
+        // The pending key is deliberately NOT cleared on a fresh launch:
+        // when the system recreates the activity to deliver a picker result,
+        // the key is what attributes that result to its upload slot. A key
+        // left by a killed process is detected as stale by the launcher
+        // below (process token) and replaced on the next launch.
         val uploadLauncherHolder = UploadPickerLauncherHolder()
         val uploadLauncher = registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
@@ -115,11 +117,13 @@ class MainActivity : ComponentActivity() {
             }
         }
         uploadLauncherHolder.launchAction = launchAction@{ key, mimeTypes ->
-            // In-flight guard (also survives process death via the
-            // committed pending key): never overwrite a pending key while
-            // a picker result is still expected.
-            val pending = uploadSelections.pendingKey()
-            if (pending != null) {
+            // In-flight guard for THIS process: never overwrite a pending key
+            // while its result is still expected. A pending key written by an
+            // earlier process lifetime cannot receive a result anymore (its
+            // task was removed), so it is replaced instead of blocking every
+            // future launch.
+            if (uploadSelections.isPendingFromThisProcess()) {
+                val pending = uploadSelections.pendingKey()
                 Log.w(
                     "UploadPicker",
                     "Picker launch for key=$key ignored; key=$pending is still pending."

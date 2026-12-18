@@ -1875,12 +1875,6 @@ private fun AdminDashboard(
                                                 items = invoiceItems.filter { it.invoiceId == invoice.id },
                                                 paidAmount = paidForInvoice(invoice, invoicePayments.filter { it.invoiceId == invoice.id }),
                                                 payments = invoicePayments.filter { it.invoiceId == invoice.id },
-                                                bankLabel = listOfNotNull(
-                                                    paymentSettings.bankName.takeIf(String::isNotBlank),
-                                                    paymentSettings.bankAccountNumber.takeIf(String::isNotBlank),
-                                                    paymentSettings.bankAccountName.takeIf(String::isNotBlank)?.let { "a.n. $it" }
-                                                ).joinToString(" "),
-                                                instructions = paymentSettings.instructions,
                                                 issuerName = profile?.fullName?.takeIf(String::isNotBlank) ?: email
                                             )
                                         },

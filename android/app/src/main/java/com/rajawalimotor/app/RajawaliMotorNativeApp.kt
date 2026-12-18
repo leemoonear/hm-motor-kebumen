@@ -724,17 +724,36 @@ fun RajawaliMotorNativeApp(activity: Activity) {
     // session during a transient token-refresh failure (e.g. right after
     // returning from the system file picker) instead of dropping to guest.
     var lastAuthenticatedSession by remember { mutableStateOf<UserSession?>(null) }
+    // The in-memory guard above dies with the composition, so also persist
+    // the last identity: after a process kill (picker foreground) the UI can
+    // keep rendering the signed-in screen while supabase-kt re-initializes.
+    val cachedUserId = remember { themePreferences.getString("customer_last_user_id", null) }
+    val cachedEmail = remember { themePreferences.getString("customer_last_email", null).orEmpty() }
     LaunchedEffect(authStatus) {
         when (val status = authStatus) {
-            is SessionStatus.Authenticated -> lastAuthenticatedSession = status.session
-            is SessionStatus.NotAuthenticated -> lastAuthenticatedSession = null
+            is SessionStatus.Authenticated -> {
+                lastAuthenticatedSession = status.session
+                themePreferences.edit()
+                    .putString("customer_last_user_id", status.session.user?.id)
+                    .putString("customer_last_email", status.session.user?.email.orEmpty())
+                    .commit()
+            }
+            is SessionStatus.NotAuthenticated -> {
+                lastAuthenticatedSession = null
+                themePreferences.edit()
+                    .remove("customer_last_user_id")
+                    .remove("customer_last_email")
+                    .commit()
+            }
             else -> Unit
         }
     }
     val session = (authStatus as? SessionStatus.Authenticated)?.session
         ?: if (authStatus is SessionStatus.RefreshFailure) lastAuthenticatedSession else null
-    val customerId = session?.user?.id
-    val email = session?.user?.email.orEmpty()
+    val sessionLoading = authStatus is SessionStatus.Initializing || authStatus is SessionStatus.RefreshFailure
+    val sessionReady = authStatus is SessionStatus.Authenticated
+    val customerId = session?.user?.id ?: if (sessionLoading) cachedUserId else null
+    val email = session?.user?.email ?: if (sessionLoading) cachedEmail else ""
 
     var tab by rememberSaveable {
         mutableStateOf(
@@ -862,7 +881,13 @@ fun RajawaliMotorNativeApp(activity: Activity) {
         }
     }
 
-    LaunchedEffect(customerId, dataRefreshToken) {
+    LaunchedEffect(customerId, dataRefreshToken, sessionReady) {
+        if (customerId != null && !sessionReady) {
+            // Identity restored from cache while the session refreshes:
+            // wait for a usable token instead of firing requests that 401.
+            dataLoading = false
+            return@LaunchedEffect
+        }
         dataLoading = customerId != null
         paymentSettingsError = ""
         val loadedPaymentSettings = runCustomerRequest({ paymentSettingsError = it }) {
@@ -943,7 +968,8 @@ fun RajawaliMotorNativeApp(activity: Activity) {
         dataLoading = false
     }
 
-    LaunchedEffect(customerId) {
+    LaunchedEffect(customerId, sessionReady) {
+        if (!sessionReady) return@LaunchedEffect
         val activeCustomerId = customerId ?: return@LaunchedEffect
         val channel = SupabaseBackend.client.channel("customer-payment-sync-$activeCustomerId") {}
         val paymentChanges = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
@@ -1328,7 +1354,6 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                         billingProposals = billingProposals,
                         paymentSettings = paymentSettings,
                         paymentMethods = paymentMethods,
-                        paymentSettingsError = paymentSettingsError,
                         payingInvoiceId = payingInvoiceId,
                         submittingProposalId = submittingProposalId,
                         error = accountError,
@@ -3069,7 +3094,6 @@ private fun AccountScreen(
     billingProposals: List<BillingProposalRecord>,
     paymentSettings: PaymentSettingsRecord,
     paymentMethods: List<PaymentMethodRecord> = emptyList(),
-    paymentSettingsError: String,
     payingInvoiceId: String,
     submittingProposalId: String,
     error: String,
@@ -3390,7 +3414,6 @@ private fun AccountScreen(
             item {
                 SectionHeading("Tagihan & invoice", "PEMBAYARAN")
             }
-            item { PaymentMethodsCard(paymentSettings, paymentSettingsError, paymentMethods) }
             item { SectionHeading("Penawaran tagihan", "MENUNGGU PERSETUJUAN") }
             if (visibleBillingProposals.isEmpty()) {
                 item {
@@ -4084,12 +4107,6 @@ private fun InvoiceCard(
                 )
             }
             if (remainder > 0 && !manualPaymentPending && paymentMethods.isNotEmpty()) {
-                if (availableMethods.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Metode pembayaran tersedia", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        PaymentMethodRows(availableMethods)
-                    }
-                }
                 Box {
                     OutlinedButton(
                         onClick = { methodMenuExpanded = true },

@@ -73,6 +73,9 @@ internal fun CameraCaptureButton(
     ) { success ->
         val captured = pendingCaptureUri
         pendingCaptureUri = null
+        // The capture is over: release the pending marker that makes
+        // MainActivity keep a disk snapshot of the UI state.
+        selections.setPendingKey(null)
         if (success && captured != null) {
             val capturedUri = Uri.parse(captured)
             scope.launch {
@@ -108,11 +111,16 @@ internal fun CameraCaptureButton(
             return
         }
         pendingCaptureUri = uri.toString()
+        // Same pending marker as the SAF picker: while the camera is
+        // foreground MainActivity's onSaveInstanceState keeps a disk copy
+        // of the UI state, so a system kill does not lose the screen.
+        selections.setPendingKey(selectionKey)
         try {
             takePictureLauncher.launch(uri)
         } catch (error: Exception) {
             Log.w("CameraCapture", "Could not launch camera app.", error)
             pendingCaptureUri = null
+            selections.setPendingKey(null)
             unavailableMessage =
                 "Kamera tidak tersedia di perangkat ini. Silakan pilih foto dari galeri/file."
         }

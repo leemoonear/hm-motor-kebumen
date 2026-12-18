@@ -3085,8 +3085,6 @@ function AdminApp() {
         date: payment.paid_at || payment.created_at, number: payment.transaction_number, amount: Number(payment.amount),
         method: payment.payment_method, reference: payment.reference, notes: payment.notes,
       })),
-      bank: [paymentSettings.bank_name, paymentSettings.bank_account_number, paymentSettings.bank_account_name].filter(Boolean).join(' '),
-      instructions: paymentSettings.instructions,
     })
   }
   const archiveCompletedHistory = async () => {
@@ -4416,10 +4414,6 @@ function AdminApp() {
                   </div>
                   <div className="print-signature"><span>Pelanggan</span><span>Hormat kami</span></div>
                   <p className="invoice-print-footer">
-                    {paymentSettings.bank_name || paymentSettings.qris_image_url
-                      ? `Pembayaran: ${[paymentSettings.bank_name, paymentSettings.bank_account_number, paymentSettings.bank_account_name].filter(Boolean).join(' ')}${paymentSettings.qris_image_url ? ' · QRIS tersedia di aplikasi' : ''}. `
-                      : ''}
-                    {paymentSettings.instructions ? `${paymentSettings.instructions} ` : ''}
                     Terima kasih telah mempercayakan perawatan kendaraan kepada NEW RAJAWALI MOTOR. Hubungi kami via WhatsApp {CUSTOMER_SERVICE_DISPLAY_NUMBER} untuk bantuan pembayaran.
                   </p>
                 </div>

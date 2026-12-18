@@ -1566,36 +1566,6 @@ function App() {
                   <article key={booking.id}><div><strong>{booking.brand} {booking.model}</strong><small>{booking.plate} · {booking.service}</small></div><span className="booking-status">{booking.status}</span><small>{new Date(booking.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} · {booking.time}</small></article>
                 ))}</div> : <div className="account-empty">Belum ada booking terhubung ke akun ini. Booking berikutnya akan otomatis muncul di sini.</div>}
                 <div className="account-section-title"><strong>Tagihan & invoice</strong></div>
-                <div className="customer-payment-panel">
-                  <strong>Informasi pembayaran dari admin</strong>
-                  {paymentSettingsError && <small role="alert">{paymentSettingsError}</small>}
-                  {!paymentSettingsError && paymentSettings.enabled_methods.length === 0 && (
-                    <small>Admin belum memasukkan rekening atau QRIS.</small>
-                  )}
-                  {paymentSettings.enabled_methods.includes('bank_transfer') && paymentSettings.bank_account_number && (
-                    <div className="customer-payment-bank">
-                      <b>{paymentSettings.bank_name}</b>
-                      <span>{paymentSettings.bank_account_number}</span>
-                      <small>Atas nama {paymentSettings.bank_account_name}</small>
-                    </div>
-                  )}
-                  {paymentSettings.enabled_methods.includes('qris') && paymentSettings.qris_image_url && (
-                    <>
-                      <img className="customer-payment-qris" src={paymentSettings.qris_image_url} alt="QRIS pembayaran NEW RAJAWALI MOTOR" />
-                      <PaymentFileActions
-                        fileName="QRIS pembayaran"
-                        contentType="image/jpeg"
-                        language="id"
-                        resolveUrl={() => paymentSettings.qris_image_url}
-                      />
-                    </>
-                  )}
-                  {paymentSettings.enabled_methods.includes('midtrans') && (
-                    <small>Pembayaran online tersedia melalui checkout Midtrans.</small>
-                  )}
-                  {paymentSettings.instructions && <small>{paymentSettings.instructions}</small>}
-                  <small>Admin akan memverifikasi pembayaran dan mencatatnya di aplikasi admin. Invoice resmi muncul setelah lunas.</small>
-                </div>
                 {customerInvoices.length ? <div className="customer-bookings">{customerInvoices.map((invoice) => (
                   <article key={invoice.id}>
                     <div>

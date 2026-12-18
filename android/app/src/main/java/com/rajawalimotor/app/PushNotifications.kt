@@ -120,8 +120,11 @@ object PushNotifications {
     private data class DeviceTokenRecord(
         @SerialName("user_id") val userId: String,
         val token: String,
-        val platform: String = "android",
-        @SerialName("app_kind") val appKind: String = BuildConfig.APP_KIND
+        // No default values: supabase-kt's Json omits defaults, and
+        // app_kind has no DB default (NOT NULL) so an omitted field made
+        // every registration fail with 400.
+        val platform: String,
+        @SerialName("app_kind") val appKind: String
     )
 
     fun ensureChannels(context: Context) {
@@ -200,8 +203,18 @@ object PushNotifications {
                 ?.takeIf { it.isNotBlank() }
                 ?: return false
             SupabaseBackend.client.from("device_tokens").upsert(
-                DeviceTokenRecord(userId = userId, token = token)
-            )
+                DeviceTokenRecord(
+                    userId = userId,
+                    token = token,
+                    platform = "android",
+                    appKind = BuildConfig.APP_KIND
+                )
+            ) {
+                // The token, not the generated id, identifies the row: a
+                // re-login must update the existing registration instead of
+                // violating the unique constraint.
+                onConflict = "token"
+            }
             clearPendingToken(context)
             true
         } catch (error: CancellationException) {

@@ -97,9 +97,22 @@ class UploadSelections(context: Context) {
 
     fun pendingKey(): String? = prefs.getString(PENDING_KEY, null)
 
+    /**
+     * True when the pending key was written by THIS process lifetime, i.e. a
+     * picker result may still be delivered to it. A key left behind by a
+     * process the system killed can never get its result once the task was
+     * removed, so it must not block the next launch.
+     */
+    fun isPendingFromThisProcess(): Boolean =
+        pendingKey() != null && prefs.getString(PENDING_PROCESS_KEY, null) == processToken
+
     fun setPendingKey(key: String?) {
         val editor = prefs.edit()
-        if (key == null) editor.remove(PENDING_KEY) else editor.putString(PENDING_KEY, key)
+        if (key == null) {
+            editor.remove(PENDING_KEY).remove(PENDING_PROCESS_KEY)
+        } else {
+            editor.putString(PENDING_KEY, key).putString(PENDING_PROCESS_KEY, processToken)
+        }
         // commit(): the pending key must be on disk before the picker
         // launches, otherwise a process death in between loses which
         // upload slot the returning result belongs to.
@@ -112,6 +125,11 @@ class UploadSelections(context: Context) {
     companion object {
         private const val PREFS_NAME = "upload_picker_selections"
         private const val PENDING_KEY = "__pending_key"
+        private const val PENDING_PROCESS_KEY = "__pending_process"
+
+        // Identifies this process lifetime: a kill + restart gives a new
+        // token, so a pending key from a dead process is recognisable.
+        private val processToken: String = java.util.UUID.randomUUID().toString()
 
         /** True while a picker launch is waiting for its result. */
         fun hasPendingPicker(context: Context): Boolean =
