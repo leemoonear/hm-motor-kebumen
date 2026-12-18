@@ -45,13 +45,16 @@ table{font:inherit;color:inherit}
 .sheet{width:100%;border-collapse:collapse;table-layout:fixed}
 .sheet>thead>tr>td,.sheet>tfoot>tr>td{height:14mm}
 .sheet>tbody>tr>td{padding:0 14mm;vertical-align:top}
-.head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6mm;padding-bottom:10px;border-bottom:2px solid #17202a}
-.head .shop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2mm;min-width:0;text-align:center;font-size:7pt;line-height:1.4;color:#59636e}
+.head{display:block;padding:0 0 1.5mm;border-bottom:2px solid #17202a}
+.head .shop{display:flex;justify-content:center;margin-bottom:2mm}
 .head .shop img{height:52px;width:auto}
-.head .kop{justify-self:center;text-align:center}
-.head .kop strong{display:block;font-size:13pt;line-height:1.15;letter-spacing:.3px;color:#C40023}
-.head .kop span{display:block;margin-top:1px;font-size:8pt;font-weight:800;letter-spacing:2px;color:#17202a}
-.head .kop small{display:block;margin-top:2px;font-size:7pt;line-height:1.4;color:#59636e}
+.head .kop{text-align:center}
+.head .kop-line{font-size:12pt;line-height:1.2;white-space:nowrap}
+.head .kop-line strong{color:#C40023;font-weight:800}
+.head .kop-line b{color:#17202a;font-weight:800}
+.head .kop-meta{display:flex;justify-content:center;flex-wrap:wrap;gap:0 5px;margin-top:2px;font-size:7pt;line-height:1.4;color:#59636e}
+.head .kop-meta span + span::before{content:'·';margin-right:5px}
+.head .contact{margin-top:8mm;font-size:7pt;line-height:1.4;color:#59636e}
 .meta{margin:10px 0;display:grid;grid-template-columns:38mm 1fr;row-gap:2px}
 .meta span{color:#59636e}
 .cards{display:flex;gap:8px;margin:10px 0}
@@ -90,8 +93,10 @@ const table = (columns, rows, emptyText, foot) => `<table class="data">
     : `<tr><td class="empty" colspan="${columns.length}">${emptyText}</td></tr>`}</tbody></table>`
 
 const header = (logoUrl, title, lines) => `<div class="head">
-<div class="shop"><img src="${esc(logoUrl)}" alt=""><div>${SHOP.address}<br>${SHOP.phone}</div></div>
-<div class="kop"><strong>${title}</strong><span>RAJAWALI MOTOR KEBUMEN</span>${lines.map((line) => `<small>${line}</small>`).join('')}</div>
+<div class="shop"><img src="${esc(logoUrl)}" alt=""></div>
+<div class="kop"><div class="kop-line"><strong>${title}</strong> <b>RAJAWALI MOTOR KEBUMEN</b></div>
+<div class="kop-meta">${lines.map((line) => `<span>${line}</span>`).join('')}</div></div>
+<div class="contact">${SHOP.address} · ${SHOP.phone}</div>
 </div>`
 
 const group = (rows, key) => {
