@@ -46,13 +46,12 @@ table{font:inherit;color:inherit}
 .sheet>thead>tr>td,.sheet>tfoot>tr>td{height:14mm}
 .sheet>tbody>tr>td{padding:0 14mm;vertical-align:top}
 .head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6mm;padding-bottom:10px;border-bottom:2px solid #17202a}
-.head .shop{display:flex;align-items:center;gap:2.5mm;min-width:0;font-size:7pt;line-height:1.4;color:#59636e}
-.head .shop img{height:38px;width:auto;flex:0 0 auto}
-.head .shop strong{display:block;font-size:10pt;line-height:1.2;color:#17202a}
-.head .kop{justify-self:center;text-align:center;white-space:nowrap}
+.head .shop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2mm;min-width:0;text-align:center;font-size:7pt;line-height:1.4;color:#59636e}
+.head .shop img{height:52px;width:auto}
+.head .kop{justify-self:center;text-align:center}
 .head .kop strong{display:block;font-size:13pt;line-height:1.15;letter-spacing:.3px;color:#C40023}
 .head .kop span{display:block;margin-top:1px;font-size:8pt;font-weight:800;letter-spacing:2px;color:#17202a}
-.head .title{justify-self:end;text-align:right;font-size:7.5pt;line-height:1.45;color:#59636e}
+.head .kop small{display:block;margin-top:2px;font-size:7pt;line-height:1.4;color:#59636e}
 .meta{margin:10px 0;display:grid;grid-template-columns:38mm 1fr;row-gap:2px}
 .meta span{color:#59636e}
 .cards{display:flex;gap:8px;margin:10px 0}
@@ -92,8 +91,8 @@ const table = (columns, rows, emptyText, foot) => `<table class="data">
 
 const header = (logoUrl, title, lines) => `<div class="head">
 <div class="shop"><img src="${esc(logoUrl)}" alt=""><div>${SHOP.address}<br>${SHOP.phone}</div></div>
-<div class="kop"><strong>${title}</strong><span>RAJAWALI MOTOR KEBUMEN</span></div>
-<div class="title">${lines.join('<br>')}</div></div>`
+<div class="kop"><strong>${title}</strong><span>RAJAWALI MOTOR KEBUMEN</span>${lines.map((line) => `<small>${line}</small>`).join('')}</div>
+</div>`
 
 const group = (rows, key) => {
   const map = new Map()
