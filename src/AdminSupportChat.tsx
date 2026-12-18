@@ -16,12 +16,13 @@ type Props = {
   staffId: string
   t: (text: string) => string
   locale: string
+  onWaitingCountChange?: (count: number) => void
 }
 
 const conversationPollMs = 8000
 const messagePollMs = 5000
 
-function AdminSupportChat({ staffId, t, locale }: Props) {
+function AdminSupportChat({ staffId, t, locale, onWaitingCountChange }: Props) {
   const [conversations, setConversations] = useState<SupportConversation[]>([])
   const [selectedId, setSelectedId] = useState('')
   const [messages, setMessages] = useState<SupportMessage[]>([])
@@ -39,8 +40,12 @@ function AdminSupportChat({ staffId, t, locale }: Props) {
   const conversationsRequestRef = useRef(0)
   const messagesRequestRef = useRef(0)
   const nearBottomRef = useRef(true)
+  // Keep the callback in a ref: the parent passes a state setter today, but
+  // this keeps polling effects stable for any callback identity.
+  const waitingCountRef = useRef(onWaitingCountChange)
 
   useEffect(() => { translateRef.current = t })
+  useEffect(() => { waitingCountRef.current = onWaitingCountChange })
 
   const selected = conversations.find((conversation) => conversation.id === selectedId) ?? null
 
@@ -51,6 +56,7 @@ function AdminSupportChat({ staffId, t, locale }: Props) {
       const next = await fetchSupportConversations()
       if (!mounted.current || token !== conversationsRequestRef.current) return
       setConversations(next)
+      waitingCountRef.current?.(next.filter((conversation) => conversation.last_message_sender_id === conversation.customer_id).length)
       // Keep the current selection only while it still exists in the list.
       setSelectedId((current) => next.some((conversation) => conversation.id === current) ? current : next[0]?.id || '')
       setError('')

@@ -2768,3 +2768,198 @@ footer .brand-footer .brand-mark::after { content: none; display: none; }
 /* Perapian cetak/PDF: laporan keuangan dan invoice */
 .print-signature { display: none; }
 
+
+/* ===== Admin mobile shell (phone <=640px) =====
+   Mirrors the native Kotlin admin dashboard on phones: a floating dark
+   header pill (logo + OPERASIONAL BENGKEL), horizontally scrollable primary
+   tabs, and chip sub-tabs for tabs that group several web sections. Scoped
+   to the phone breakpoint so desktop/tablet keep the existing sidebar. */
+.admin-mobile-nav { display: none; }
+
+@media (max-width: 640px) {
+  /* One scroll container only (.admin-main), so the pill header stays
+     anchored while the sticky tab bar follows the content. */
+  .admin-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    background: #000000;
+  }
+  .admin-shell.theme-light { background: #f4f3ef; }
+  /* Native dark palette on phones: page #000, panel #141414, panelSoft
+     #1C1C1C, border #292929, muted #A3A3A3. Light theme keeps its tokens. */
+  .admin-shell:not(.theme-light) {
+    --surface: #141414;
+    --surface-soft: #1C1C1C;
+    --rule: #292929;
+    --copy: #FFFFFF;
+    --copy-muted: #A3A3A3;
+  }
+  .admin-shell .admin-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    height: auto;
+    padding-top: 0;
+    overflow-y: auto;
+  }
+  .admin-shell .admin-login { min-height: 100%; }
+  /* The desktop sidebar list is replaced by the tab bar below. */
+  .admin-shell .admin-nav { display: none; }
+
+  /* Floating header pill: logo + tagline lockup, website link on the right. */
+  .admin-shell .admin-sidebar {
+    display: flex;
+    position: relative;
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: auto;
+    height: auto;
+    margin: 10px 12px 6px;
+    padding: 6px 12px;
+    overflow: visible;
+    border: 1px solid #292929;
+    border-radius: 18px;
+    color: #FFFFFF;
+    background: linear-gradient(180deg, #141414, #1C1C1C);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
+  }
+  .admin-shell.theme-light .admin-sidebar {
+    color: #202227;
+    background: #FFFFFF;
+    border-color: #e3e2dd;
+    box-shadow: 0 12px 30px rgba(20, 20, 20, .08);
+  }
+  .admin-shell .admin-brand {
+    width: 130px;
+    height: auto;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    background: transparent;
+  }
+  .admin-shell .admin-brand .brand-mark,
+  .admin-shell .admin-brand .brand-mark img { height: 40px; }
+  .admin-shell .admin-brand .brand-tagline {
+    display: block;
+    position: static;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    text-align: left;
+    color: #8FB6FF;
+    font-size: 7.5px;
+    font-weight: 800;
+    letter-spacing: 1.6px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .admin-shell.theme-light .admin-brand .brand-logo-dark { display: none !important; }
+  .admin-shell.theme-light .admin-brand .brand-logo-light { display: block !important; }
+  .admin-shell .admin-back {
+    position: static;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #292929;
+    border-radius: 12px;
+    color: #A3A3A3;
+    background: #1C1C1C;
+    font-size: 0;
+  }
+  .admin-shell.theme-light .admin-back { color: #555860; background: #FFFFFF; border-color: #d9d9d4; }
+
+  /* Compact action strip (title hidden): horizontally scrollable pills. */
+  .admin-shell .admin-header {
+    position: static;
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 0;
+    margin: 0 12px 8px;
+    padding: 6px 10px;
+    gap: 6px;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    border-radius: 16px;
+    scrollbar-width: none;
+  }
+  .admin-shell .admin-header::-webkit-scrollbar { display: none; }
+  .admin-shell .admin-header > div:first-child { display: none; }
+  .admin-shell .admin-header > * { flex: 0 0 auto; }
+  .admin-shell .admin-header .admin-theme-toggle,
+  .admin-shell .admin-header .admin-logout,
+  .admin-shell .admin-header .admin-language-select,
+  .admin-shell .admin-header .admin-header-profile,
+  .admin-shell .admin-header .header-apk-button { height: 36px; min-height: 36px; }
+  .admin-shell .admin-header.admin-header-hidden { transform: none; }
+
+  /* Primary tabs + chips: native pill buttons (blue filled when active). */
+  .admin-mobile-nav {
+    display: grid;
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    z-index: 16;
+    padding: 8px 0 10px;
+    background: #000000;
+    border-bottom: 1px solid rgba(255, 255, 255, .06);
+  }
+  .admin-shell.theme-light .admin-mobile-nav { background: #f4f3ef; border-bottom-color: rgba(20, 22, 25, .08); }
+  .admin-mobile-tabs,
+  .admin-mobile-chips {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .admin-mobile-tabs::-webkit-scrollbar,
+  .admin-mobile-chips::-webkit-scrollbar { display: none; }
+  .admin-mobile-tab,
+  .admin-mobile-chip {
+    flex: 0 0 auto;
+    min-height: 34px;
+    padding: 0 13px;
+    border: 1px solid #292929;
+    border-radius: 999px;
+    color: #A3A3A3;
+    background: transparent;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .admin-mobile-tab:active,
+  .admin-mobile-chip:active { transform: scale(.96); }
+  .admin-mobile-tab.active,
+  .admin-mobile-chip.active {
+    color: #FFFFFF;
+    background: #1677FF;
+    border-color: #1677FF;
+    box-shadow: 0 6px 18px rgba(22, 119, 255, .32);
+  }
+  .admin-mobile-chip { min-height: 30px; padding: 0 11px; }
+  .admin-shell.theme-light .admin-mobile-tab,
+  .admin-shell.theme-light .admin-mobile-chip { color: #555860; border-color: #d9d9d4; }
+  .admin-shell.theme-light .admin-mobile-tab.active,
+  .admin-shell.theme-light .admin-mobile-chip.active { color: #FFFFFF; background: #1677FF; border-color: #1677FF; }
+
+  /* Native card language: 18px radius, 16px content gutters. */
+  .admin-table-card,
+  .admin-stats article,
+  .admin-login-card { border-radius: 18px; }
+  .admin-table-card { margin-inline: 16px; }
+  .admin-main .admin-stats { padding-inline: 16px; }
+  .admin-error { margin: 0 16px 12px; border-radius: 14px; }
+}

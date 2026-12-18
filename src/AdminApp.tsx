@@ -355,6 +355,121 @@ const formatReportDate = (date: string, locale = 'id-ID') =>
     year: 'numeric',
   })
 
+type AdminMobileTab = {
+  id: string
+  label: string
+  sections: { id: string; label: string }[]
+}
+
+// Phone-only navigation mirroring the native Kotlin admin shell: a
+// horizontally scrollable tab row (Booking, Chat, Keuangan, Stok, Staf) with
+// chips for tabs that group several web sections. Hidden above 640px by CSS,
+// so the desktop sidebar stays the only navigation there.
+function AdminMobileNav({
+  activeSection,
+  chatWaitingCount,
+  staffRole,
+  t,
+  onSelect,
+}: {
+  activeSection: string
+  chatWaitingCount: number
+  staffRole: string
+  t: (text: string) => string
+  onSelect: (section: string) => void
+}) {
+  const lastSectionByTab = useRef<Record<string, string>>({})
+  const canReadFinance = isFinanceStaffRole(staffRole)
+  const canManageCustomerPayments = ['super_admin', 'owner', 'manager', 'admin'].includes(staffRole)
+  const canManageData = staffRole === 'super_admin' || staffRole === 'owner'
+  const tabs: AdminMobileTab[] = [
+    {
+      id: 'booking',
+      label: t('Booking'),
+      sections: [
+        { id: 'overview', label: t('Ringkasan') },
+        { id: 'admin-bookings', label: t('Booking') },
+      ],
+    },
+    {
+      id: 'chat',
+      label: chatWaitingCount > 0 ? `${t('Chat')} ${chatWaitingCount}` : t('Chat'),
+      sections: [{ id: 'admin-support-chat', label: t('Chat pelanggan') }],
+    },
+    {
+      id: 'keuangan',
+      label: t('Keuangan'),
+      sections: [
+        ...(canReadFinance ? [
+          { id: 'admin-finance', label: t('Ringkasan') },
+          { id: 'admin-billing-proposals', label: t('Penawaran') },
+        ] : []),
+        { id: 'admin-invoices', label: t('Invoice') },
+        { id: 'admin-payments', label: t('Pembayaran') },
+        { id: 'admin-expenses', label: t('Pengeluaran') },
+        ...(canManageCustomerPayments ? [{ id: 'admin-customer-payments', label: t('Customer') }] : []),
+      ],
+    },
+    {
+      id: 'inventaris',
+      label: t('Stok'),
+      sections: [{ id: 'admin-inventory', label: t('Stok') }],
+    },
+    ...(staffRole === 'super_admin' || staffRole === 'owner'
+      ? [{
+          id: 'staf',
+          label: t('Staf'),
+          sections: [
+            ...(staffRole === 'super_admin' ? [{ id: 'admin-staff', label: t('Staf') }] : []),
+            ...(canManageData ? [{ id: 'admin-data-management', label: t('Data') }] : []),
+          ],
+        }]
+      : []),
+  ]
+  const activeTab = tabs.find((tab) => tab.sections.some((section) => section.id === activeSection)) ?? tabs[0]
+  const selectTab = (tab: AdminMobileTab) => {
+    if (tab.sections.some((section) => section.id === activeSection)) return
+    onSelect(lastSectionByTab.current[tab.id] ?? tab.sections[0].id)
+  }
+  const selectSection = (section: { id: string; label: string }) => {
+    lastSectionByTab.current[activeTab.id] = section.id
+    onSelect(section.id)
+  }
+  return (
+    <nav className="admin-mobile-nav" aria-label={t('Navigasi admin')}>
+      <div className="admin-mobile-tabs" role="tablist" aria-label={t('Menu admin')}>
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab.id === tab.id}
+            className={activeTab.id === tab.id ? 'admin-mobile-tab active' : 'admin-mobile-tab'}
+            onClick={() => selectTab(tab)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      {activeTab.sections.length > 1 && (
+        <div className="admin-mobile-chips">
+          {activeTab.sections.map((section) => (
+            <button
+              key={section.id}
+              type="button"
+              aria-current={activeSection === section.id ? 'page' : undefined}
+              className={activeSection === section.id ? 'admin-mobile-chip active' : 'admin-mobile-chip'}
+              onClick={() => selectSection(section)}
+            >
+              {section.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </nav>
+  )
+}
+
 function AdminBillingProposalCard({
   proposal,
   booking,
@@ -682,6 +797,7 @@ function AdminApp() {
   const [archiveBusy, setArchiveBusy] = useState(false)
   const [archiveNotice, setArchiveNotice] = useState('')
   const [activeAdminSection, setActiveAdminSection] = useState('overview')
+  const [supportWaitingCount, setSupportWaitingCount] = useState(0)
   // Floating admin header: hides on scroll down, returns on scroll up
   // (accumulated delta, so slow drags trigger it too). Main is the scroller.
   const [adminHeaderHidden, setAdminHeaderHidden] = useState(false)
@@ -705,6 +821,13 @@ function AdminApp() {
         setAdminHeaderHidden(false)
       }
     })
+  }
+
+  const selectAdminMobileSection = (section: string) => {
+    setAdminError('')
+    setProposalError('')
+    setActiveAdminSection(section)
+    document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   // NOTE: no scroll-spy - the sidebar is paged navigation; switching
@@ -3120,6 +3243,14 @@ function AdminApp() {
               <button className="admin-logout" onClick={() => { void adminLogout() }}>{t('Keluar')}</button>
             </header>
 
+            <AdminMobileNav
+              activeSection={activeAdminSection}
+              chatWaitingCount={supportWaitingCount}
+              staffRole={staffRole}
+              t={t}
+              onSelect={selectAdminMobileSection}
+            />
+
             <div ref={adminPtrIndicatorRef} className="ptr-indicator admin-ptr-indicator" aria-hidden="true">
               <span className="ptr-spinner" />
               <span>{language === 'en' ? 'Reloading…' : 'Memuat ulang…'}</span>
@@ -3179,7 +3310,7 @@ function AdminApp() {
               <article><span>Piutang invoice</span><strong>{money(adminInvoices.reduce((sum, invoice) => sum + Math.max(0, Number(invoice.amount) - paidForInvoice(invoice)), 0))}</strong></article>
             </section>
 
-            <div data-page="admin-support-chat"><AdminSupportChat staffId={session.user.id} t={t} locale={locale} /></div>
+            <div data-page="admin-support-chat"><AdminSupportChat staffId={session.user.id} t={t} locale={locale} onWaitingCountChange={setSupportWaitingCount} /></div>
 
             {isFinanceStaffRole(staffRole) && (
               <section className="admin-table-card daily-report-card" id="admin-finance" data-page="admin-finance">
