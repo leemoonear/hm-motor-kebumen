@@ -109,7 +109,8 @@ android {
 
     sourceSets {
         main {
-            assets.srcDirs = []
+            // Format PDF bersama web & Android (shared/print/document.js).
+            assets.srcDirs = ['../../shared']
         }
     }
 
