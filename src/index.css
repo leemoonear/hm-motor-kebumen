@@ -2704,8 +2704,8 @@ body { min-width: 0; }
   background: color-mix(in srgb, var(--rajawali-blue) 16%, transparent);
 }
 .app .service-icon { background: color-mix(in srgb, var(--rajawali-blue) 16%, transparent); }
-/* Hero headline pairing: red "bengkel." + blue "Anda." (logo combo) */
-.app .hero h1 .hero-accent-blue { color: var(--rajawali-blue-secondary); }
+/* Hero headline pairing: red "bengkel." + red "Anda." (warna brand) */
+.app .hero h1 .hero-accent { color: var(--red); }
 ::selection { background: var(--rajawali-blue); color: #FFFFFF; }
 
 /* ===== Slimmer, denser landing (FINAL layer) =====
@@ -2963,3 +2963,8 @@ footer .brand-footer .brand-mark::after { content: none; display: none; }
   .admin-main .admin-stats { padding-inline: 16px; }
   .admin-error { margin: 0 16px 12px; border-radius: 14px; }
 }
+
+/* Jarak lega antara floating header dan hero (permintaan pemilik):
+   header tetap melayang dengan ruang napas, hero tidak menyentuhnya. */
+.app .header { margin-bottom: 32px; }
+.app .hero { padding-top: 40px; }

@@ -1046,7 +1046,7 @@ function App() {
           <div className="hero-overlay" />
           <motion.div className="hero-content" initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .7, ease: 'easeOut' }}>
             <div className="eyebrow">Bengkel profesional · Kebumen</div>
-            <h1>Lebih dari sekedar <em>bengkel.</em><br />Partner perjalanan <span className="hero-accent-blue">Anda.</span></h1>
+            <h1>Lebih dari sekedar <em>bengkel.</em><br />Partner perjalanan <span className="hero-accent">Anda.</span></h1>
             <p>
               Perawatan presisi untuk mobil, truk, bus, dan armada niaga. Diagnosa jujur,
               teknisi berpengalaman, dan pengerjaan yang bisa Anda percaya.
