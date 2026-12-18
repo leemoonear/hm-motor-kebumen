@@ -1,5 +1,5 @@
 // Minimal .docx writer (landscape A4), no dependency.
-import { zipStored, type FinancialCell } from './financial-xlsx'
+import { zipStored, type FinancialCell, type FinancialReconciliation } from './financial-xlsx.ts'
 
 const esc = (value: string) => value
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
@@ -11,7 +11,7 @@ const rupiah = (value: number) => `Rp ${new Intl.NumberFormat('id-ID').format(va
 const paragraph = (text: string, bold = false, size = 18, color = '17202A', align = 'left') =>
   `<w:p><w:pPr><w:spacing w:before="40" w:after="80"/><w:jc w:val="${align}"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>${bold ? '<w:b/>' : ''}<w:color w:val="${color}"/><w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`
 
-export function buildFinancialDocx(headers: string[], rows: FinancialCell[][], amountColumn: number, period: string): Uint8Array {
+export function buildFinancialDocx(headers: string[], rows: FinancialCell[][], amountColumn: number, period: string, reconciliation?: FinancialReconciliation): Uint8Array {
   const total = (kind: string) => rows.reduce((sum, row) => sum + (row[0] === kind ? Number(row[amountColumn]) : 0), 0)
   const income = total('Pemasukan')
   const expense = total('Pengeluaran')
@@ -24,6 +24,10 @@ export function buildFinancialDocx(headers: string[], rows: FinancialCell[][], a
   const table = `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${borders}</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${headers.map((_, i) => `<w:gridCol w:w="${widths[i] ?? 1600}"/>`).join('')}</w:tblGrid>${line(headers, true)}${rows.map((row, n) => line(headers.map((_, i) => i === amountColumn ? rupiah(Number(row[i])) : String(row[i] ?? '')), false, n % 2 === 1)).join('')}</w:tbl>`
   const body = paragraph('NEW RAJAWALI MOTOR', true, 36, 'C40023') + paragraph('Laporan Keuangan (basis kas)', true, 24) + paragraph(`Periode: ${period}`)
     + table + paragraph(`Total Pemasukan: ${rupiah(income)}`, true) + paragraph(`Total Pengeluaran: ${rupiah(expense)}`, true) + paragraph(`Arus Kas Bersih: ${rupiah(income - expense)}`, true)
+    + (reconciliation
+      ? paragraph(`Saldo Awal Periode: ${rupiah(reconciliation.opening)}`, true)
+        + paragraph(`Saldo Akhir Periode: ${rupiah(reconciliation.closing)}`, true)
+      : '')
     + paragraph(' ') + paragraph('Dibuat oleh: ____________________          Disetujui oleh: ____________________')
 
   const encoder = new TextEncoder()

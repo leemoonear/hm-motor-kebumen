@@ -12,6 +12,7 @@ export type InvoiceLike = {
   invoice_number?: string | null
   customer_name_snapshot?: string | null
   created_at: string
+  due_at?: string | null
   payment_status: string
   amount: number | string
   deposit_amount?: number | string | null
@@ -218,4 +219,116 @@ export function sumByKind(rows: FinancialRow[], kind: string, amountIndex = 8): 
     const value = row[amountIndex]
     return sum + (row[0] === kind && typeof value === 'number' ? value : 0)
   }, 0)
+}
+
+// ---------------------------------------------------------------------------
+// Piutang & utang: rumus yang sama dengan get_financial_dashboard
+// (receivable_total / payable_total) supaya panel, dashboard, dan laporan
+// tidak pernah berbeda.
+// ---------------------------------------------------------------------------
+
+const dayNumber = (value: string) => Date.parse(`${value}T00:00:00Z`) / 86400000
+const ageInDays = (value: string, today: string) => Math.round(dayNumber(today) - dayNumber(value))
+
+export type ReceivableItem = {
+  invoiceId: string
+  invoiceNumber: string
+  customer: string
+  dueDate: string
+  ageDays: number
+  amount: number
+}
+
+/**
+ * Sisa tagihan invoice aktif. Invoice dengan pembayaran lama hasil backfill
+ * tidak mengurangi deposit lagi (sama dengan dashboard), karena depositnya
+ * sudah dipindahkan ke ledger.
+ */
+export function receivableItems(
+  invoices: InvoiceLike[],
+  payments: PaymentLike[],
+  customerName?: (invoice: InvoiceLike | undefined) => string,
+  today: string = jakartaDay(new Date()),
+): ReceivableItem[] {
+  const paidByInvoice = new Map<string, number>()
+  const backfilled = new Set<string>()
+  for (const payment of payments) {
+    if (payment.status !== 'paid') continue
+    paidByInvoice.set(payment.invoice_id, (paidByInvoice.get(payment.invoice_id) ?? 0) + Number(payment.amount))
+    if (payment.reference === 'legacy-backfill') backfilled.add(payment.invoice_id)
+  }
+  return invoices
+    .filter((invoice) => invoice.payment_status === 'Belum Bayar' || invoice.payment_status === 'Sebagian')
+    .map((invoice) => {
+      const dueDate = invoice.due_at ? jakartaDay(invoice.due_at) : jakartaDay(invoice.created_at)
+      const remaining = Math.max(
+        Number(invoice.amount)
+          - (backfilled.has(invoice.id) ? 0 : Number(invoice.deposit_amount ?? 0))
+          - (paidByInvoice.get(invoice.id) ?? 0),
+        0,
+      )
+      return {
+        invoiceId: invoice.id,
+        invoiceNumber: invoice.invoice_number || '',
+        customer: customerName?.(invoice) || invoice.customer_name_snapshot?.trim() || '-',
+        dueDate,
+        ageDays: ageInDays(dueDate, today),
+        amount: remaining,
+      }
+    })
+    .filter((item) => item.amount > 0)
+}
+
+export type PayableItem = {
+  expenseId: string
+  recipient: string
+  category: string
+  incurredDate: string
+  ageDays: number
+  amount: number
+}
+
+/** Semua pengeluaran aktif yang belum dibayar (utang dashboard). */
+export function payableItems(
+  expenses: ExpenseLike[],
+  today: string = jakartaDay(new Date()),
+): PayableItem[] {
+  return expenses
+    .filter((expense) => expense.status === 'recorded' && expense.payment_status === 'unpaid')
+    .map((expense) => ({
+      expenseId: expense.id,
+      recipient: expense.recipient_name || '',
+      category: expense.category,
+      incurredDate: jakartaDay(expense.incurred_at),
+      ageDays: ageInDays(jakartaDay(expense.incurred_at), today),
+      amount: Number(expense.amount),
+    }))
+    .filter((item) => item.amount > 0)
+}
+
+export const AGING_BUCKETS = ['Belum jatuh tempo', '1-30 hari', '31-60 hari', '61-90 hari', '>90 hari'] as const
+
+/** Total nominal per umur, untuk grafik analisis piutang/utang. */
+export function agingBuckets(items: { ageDays: number; amount: number }[]): Record<string, number> {
+  const buckets: Record<string, number> = Object.fromEntries(AGING_BUCKETS.map((label) => [label, 0]))
+  for (const item of items) {
+    const age = item.ageDays
+    const label = age <= 0 ? AGING_BUCKETS[0]
+      : age <= 30 ? AGING_BUCKETS[1]
+        : age <= 60 ? AGING_BUCKETS[2]
+          : age <= 90 ? AGING_BUCKETS[3]
+            : AGING_BUCKETS[4]
+    buckets[label] += item.amount
+  }
+  return buckets
+}
+
+/**
+ * Rekonsiliasi saldo yang dipakai PDF, Excel, dan Word sekaligus:
+ * saldo akhir - pemasukan + pengeluaran = saldo awal.
+ */
+export function reconciliationFor(rows: FinancialRow[], closing: number) {
+  const income = sumByKind(rows, 'Pemasukan')
+  const expense = sumByKind(rows, 'Pengeluaran')
+  return { opening: closing - income + expense, income, expense, closing }
 }

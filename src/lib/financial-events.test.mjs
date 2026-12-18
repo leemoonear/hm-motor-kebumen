@@ -5,12 +5,36 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  agingBuckets,
   buildFinancialRows,
   normalizeIncomeEvents,
+  payableItems,
+  receivableItems,
+  reconciliationFor,
   splitExpenseEvents,
   sumByKind,
 } from './financial-events.ts'
 import { renderDocument } from '../../shared/print/document.js'
+import { buildFinancialXlsx } from './financial-xlsx.ts'
+import { buildFinancialDocx } from './financial-docx.ts'
+
+// Membaca ZIP "stored" hasil writer sendiri (tanpa dependency).
+const readStoredZip = (bytes) => {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const files = {}
+  const decoder = new TextDecoder()
+  let pos = 0
+  while (pos + 30 <= bytes.length && view.getUint32(pos, true) === 0x04034b50) {
+    const size = view.getUint32(pos + 18, true)
+    const nameLength = view.getUint16(pos + 26, true)
+    const extraLength = view.getUint16(pos + 28, true)
+    const name = decoder.decode(bytes.slice(pos + 30, pos + 30 + nameLength))
+    const start = pos + 30 + nameLength + extraLength
+    files[name] = bytes.slice(start, start + size)
+    pos = start + size
+  }
+  return files
+}
 
 const invoice = (overrides = {}) => ({
   id: 'inv-1',
@@ -196,4 +220,82 @@ test('PDF, Excel, dan Word memakai total yang identik', () => {
   assert.equal(fromRows.income, totals.income)
   assert.equal(fromRows.expense, totals.expense)
   assert.equal(totals.opening + totals.income - totals.expense, totals.closing)
+})
+
+test('piutang: sisa tagihan = nominal - deposit - pembayaran', () => {
+  const items = receivableItems(
+    [invoice({ payment_status: 'Sebagian', amount: 100000, deposit_amount: 20000, due_at: '2026-12-05T03:00:00Z' })],
+    [payment({ amount: 30000 })],
+    undefined,
+    '2026-12-10',
+  )
+  assert.equal(items.length, 1)
+  assert.equal(items[0].amount, 50000)
+  assert.equal(items[0].ageDays, 5)
+})
+
+test('piutang: deposit tidak dikurangi lagi bila sudah di-backfill ke ledger', () => {
+  const items = receivableItems(
+    [invoice({ payment_status: 'Sebagian', amount: 100000, deposit_amount: 20000 })],
+    [payment({ amount: 20000, reference: 'legacy-backfill' })],
+    undefined,
+    '2026-12-10',
+  )
+  assert.equal(items[0].amount, 80000)
+})
+
+test('utang: hanya pengeluaran aktif yang belum dibayar', () => {
+  const items = payableItems([
+    expense({ id: 'a', payment_status: 'unpaid', paid_at: null }),
+    expense({ id: 'b', payment_status: 'paid' }),
+    expense({ id: 'c', payment_status: 'unpaid', status: 'voided' }),
+  ], '2026-12-10')
+  assert.equal(items.length, 1)
+  assert.equal(items[0].expenseId, 'a')
+})
+
+test('aging buckets mengelompokkan piutang/utang menurut umur', () => {
+  const buckets = agingBuckets([
+    { ageDays: -3, amount: 1000 }, { ageDays: 10, amount: 2000 },
+    { ageDays: 45, amount: 3000 }, { ageDays: 75, amount: 4000 }, { ageDays: 200, amount: 5000 },
+  ])
+  assert.deepEqual(buckets, {
+    'Belum jatuh tempo': 1000, '1-30 hari': 2000, '31-60 hari': 3000, '61-90 hari': 4000, '>90 hari': 5000,
+  })
+})
+
+test('reconciliationFor sama dengan angka rekonsiliasi PDF', () => {
+  const incomeEvents = normalizeIncomeEvents([payment()], [invoice({ payment_status: 'Dibayar' })])
+  const rows = buildFinancialRows({ incomeEvents, expenses: [expense()], ...range })
+  const closing = 1000000
+  const rec = reconciliationFor(rows, closing)
+  const totals = pdfTotals(pdfData(
+    incomeEvents.map((event) => ({ date: event.date, amount: event.amount, method: event.method, invoice: event.invoiceNumber, customer: event.customer })),
+    [expense()].map((item) => ({ date: item.paid_at || item.incurred_at, amount: item.amount, method: item.payment_method, category: item.category, voided: false, unpaid: false })),
+    { cash: closing, bank: 0, qris: 0, ewallet: 0, other: 0, receivable: 0, payable: 0 },
+  ))
+  assert.equal(rec.income, totals.income)
+  assert.equal(rec.expense, totals.expense)
+  assert.equal(rec.opening, totals.opening)
+  assert.equal(rec.closing, totals.closing)
+})
+
+test('file Excel dan Word memuat rekonsiliasi saldo yang sama dengan PDF', () => {
+  const incomeEvents = normalizeIncomeEvents([payment()], [invoice({ payment_status: 'Dibayar' })])
+  const rows = buildFinancialRows({ incomeEvents, expenses: [expense()], ...range })
+  const rec = reconciliationFor(rows, 1000000)
+  const headers = ['Jenis', 'Tanggal (WIB)', 'Nomor', 'Invoice', 'Pelanggan', 'Kategori', 'Metode', 'Status', 'Nominal', 'Catatan']
+  const decoder = new TextDecoder()
+
+  const xlsx = readStoredZip(buildFinancialXlsx(headers, rows, 8, '2026-12-01 s/d 2026-12-15', '2026-12-16', rec))
+  const sheet = decoder.decode(xlsx['xl/worksheets/sheet1.xml'])
+  assert.match(sheet, /Saldo Awal Periode/)
+  assert.match(sheet, /Saldo Akhir Periode/)
+  assert.ok(sheet.includes(`<v>${rec.opening}</v>`), 'saldo awal Excel')
+  assert.ok(sheet.includes(`<v>${rec.closing}</v>`), 'saldo akhir Excel')
+
+  const docx = readStoredZip(buildFinancialDocx(headers, rows, 8, '2026-12-01 s/d 2026-12-15', rec))
+  const document = decoder.decode(docx['word/document.xml'])
+  assert.match(document, /Saldo Awal Periode/)
+  assert.match(document, /Saldo Akhir Periode/)
 })

@@ -19,11 +19,15 @@ import {
 } from './lib/payment-files'
 import { supabase } from './lib/supabase'
 import { APP_RELEASE } from './lib/app-release'
-import { buildFinancialXlsx, type FinancialCell } from './lib/financial-xlsx'
+import { buildFinancialXlsx } from './lib/financial-xlsx'
 import { buildFinancialDocx } from './lib/financial-docx'
 import {
+  agingBuckets,
   buildFinancialRows,
   normalizeIncomeEvents,
+  payableItems,
+  receivableItems,
+  reconciliationFor,
 } from './lib/financial-events'
 import { CUSTOMER_SERVICE_DISPLAY_NUMBER } from './lib/contact'
 import { bookingDisplayCode } from './lib/booking'
@@ -1398,7 +1402,7 @@ function AdminApp() {
   // Sumber baris sama untuk Excel dan Word.
   const financialExportRows = () => {
     const headers = ['Jenis', 'Tanggal (WIB)', 'Nomor', 'Invoice', 'Pelanggan', 'Kategori', 'Metode', 'Status', 'Nominal', 'Catatan']
-    const rows: FinancialCell[][] = buildFinancialRows({
+    const rows = buildFinancialRows({
       incomeEvents: financialIncomeEvents(),
       expenses,
       start: dailyReportRange.start,
@@ -1406,6 +1410,12 @@ function AdminApp() {
       methodName: (method) => paymentMethods.find(([value]) => value === method)?.[1],
     })
     return { headers, rows, amountColumn: 8 }
+  }
+  // Rekonsiliasi yang sama untuk PDF, Excel, dan Word. Null bila dashboard
+  // belum termuat supaya tidak mencetak angka saldo palsu.
+  const financialReconciliation = () => {
+    if (!financialDashboard) return undefined
+    return reconciliationFor(financialExportRows().rows, Number(financialDashboard.closing_balance_total))
   }
   const exportPeriodLabel = () => `${dailyReportRange.start} s/d ${dailyReportRange.end}`
   const saveFile = (bytes: Uint8Array, type: string, extension: string) => {
@@ -1421,13 +1431,13 @@ function AdminApp() {
   const exportFinancialExcel = () => {
     const { headers, rows, amountColumn } = financialExportRows()
     saveFile(
-      buildFinancialXlsx(headers, rows, amountColumn, exportPeriodLabel(), getJakartaDateInput()),
+      buildFinancialXlsx(headers, rows, amountColumn, exportPeriodLabel(), getJakartaDateInput(), financialReconciliation()),
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx')
   }
   const exportFinancialWord = () => {
     const { headers, rows, amountColumn } = financialExportRows()
     saveFile(
-      buildFinancialDocx(headers, rows, amountColumn, exportPeriodLabel()),
+      buildFinancialDocx(headers, rows, amountColumn, exportPeriodLabel(), financialReconciliation()),
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx')
   }
 
@@ -3002,6 +3012,9 @@ function AdminApp() {
   const monthlyRevenue = financialIncomeEvents()
     .filter((event) => inCurrentMonth(event.date))
     .reduce((sum, event) => sum + event.amount, 0)
+  // Rincian piutang/utang dengan rumus yang sama seperti dashboard.
+  const receivableList = receivableItems(adminInvoices, invoicePayments, (invoice) => invoiceCustomerName(invoice, adminBookings))
+  const payableList = payableItems(expenses)
   // Hanya kas keluar: pengeluaran void dan utang (belum dibayar) tidak dihitung.
   const monthlyExpenses = expenses
     .filter((expense) => expense.status !== 'voided' && (expense.payment_status ?? 'paid') === 'paid' && inCurrentMonth(expenseCashAt(expense)))
@@ -3681,6 +3694,17 @@ function AdminApp() {
                     <button type="button" className="finance-preset finance-export export-word" onClick={exportFinancialWord} disabled={dailyReportLoading}><FileText size={15} /> Ekspor Word</button>
                   </div>
                   {financialDashboardError && <p className="daily-report-error" role="alert">{financialDashboardError}</p>}
+                  {financialDashboard && (() => {
+                    const rec = financialReconciliation()
+                    if (!rec) return null
+                    const delta = rec.opening - Number(financialDashboard.opening_balance_total)
+                    if (Math.abs(delta) < 0.5) return null
+                    return (
+                      <p className="daily-report-error" role="alert">
+                        Peringatan integritas: saldo awal laporan ({money(rec.opening)}) selisih {money(Math.abs(delta))} dari dashboard ({money(Number(financialDashboard.opening_balance_total))}). Periksa transaksi di luar periode atau data yang belum sinkron sebelum mencetak.
+                      </p>
+                    )
+                  })()}
                   {financialDashboard && (
                     <>
                       <div className="finance-balance-grid">
@@ -3719,6 +3743,8 @@ function AdminApp() {
                         ['Pendapatan invoice per kategori (tgl terbit)', financialDashboard.revenue_by_category],
                         ['Pemasukan per metode (kas)', financialDashboard.income_by_method],
                         ['Pengeluaran per kategori (kas)', financialDashboard.expense_by_category],
+                        ['Umur piutang (hari)', agingBuckets(receivableList)],
+                        ['Umur utang (hari)', agingBuckets(payableList)],
                       ] as [string, Record<string, number>][]).map(([title, breakdown]) => {
                         const entries = Object.entries((breakdown ?? {}) as Record<string, number>).sort((a, b) => Number(b[1]) - Number(a[1]))
                         const max = Math.max(1, ...entries.map(([, value]) => Math.abs(Number(value))))
