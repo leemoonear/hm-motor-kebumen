@@ -41,7 +41,9 @@ object FinancialDocx {
         headers: List<String>,
         rows: List<List<Any?>>,
         amountColumnIndex: Int,
-        periodLabel: String
+        periodLabel: String,
+        openingBalance: Double? = null,
+        closingBalance: Double? = null
     ): ByteArray {
         fun total(kind: String): Double = rows.sumOf { row ->
             val value = row.getOrNull(amountColumnIndex)
@@ -87,6 +89,10 @@ object FinancialDocx {
             paragraph("Total Pemasukan: ${rupiah(income)}", true) +
             paragraph("Total Pengeluaran: ${rupiah(expense)}", true) +
             paragraph("Arus Kas Bersih: ${rupiah(income - expense)}", true) +
+            (if (openingBalance != null && closingBalance != null)
+                paragraph("Saldo Awal Periode: ${rupiah(openingBalance)}", true) +
+                    paragraph("Saldo Akhir Periode: ${rupiah(closingBalance)}", true)
+            else "") +
             paragraph(" ") +
             paragraph("Dibuat oleh: ____________________          Disetujui oleh: ____________________")
 

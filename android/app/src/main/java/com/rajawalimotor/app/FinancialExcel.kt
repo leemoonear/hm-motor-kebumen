@@ -26,7 +26,9 @@ object FinancialExcel {
         expenseLabel: String = "Pengeluaran",
         incomeTotalLabel: String = "Total Pemasukan",
         expenseTotalLabel: String = "Total Pengeluaran",
-        balanceLabel: String = "Saldo (Pemasukan - Pengeluaran)"
+        balanceLabel: String = "Saldo (Pemasukan - Pengeluaran)",
+        openingBalance: Double? = null,
+        closingBalance: Double? = null
     ): ByteArray {
         val cols = headers.size
         val lastCol = columnLetter(cols - 1)
@@ -38,6 +40,10 @@ object FinancialExcel {
         val incomeTotalRow = lastDataRow + 1
         val expenseTotalRow = lastDataRow + 2
         val balanceRow = lastDataRow + 3
+        val hasReconciliation = openingBalance != null && closingBalance != null
+        val openingRow = balanceRow + 1
+        val closingRow = balanceRow + 2
+        val lastRow = if (hasReconciliation) closingRow else balanceRow
 
         fun esc(s: String): String = s
             .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -83,10 +89,11 @@ object FinancialExcel {
             val value = row.getOrNull(amountColumnIndex)
             if (row.firstOrNull() == expenseLabel && value is Number) value.toDouble() else 0.0
         }
-        fun totalRow(rn: Int, label: String, formula: String, cached: Double) {
+        fun totalRow(rn: Int, label: String, formula: String?, cached: Double) {
             val cells = mutableListOf(cell("A$rn", 6, label))
             for (c in 1 until cols) cells += cell("${columnLetter(c)}$rn", 6, null)
-            cells[amountColumnIndex] = formulaCell("$amountCol$rn", 7, formula, cached)
+            cells[amountColumnIndex] = if (formula != null) formulaCell("$amountCol$rn", 7, formula, cached)
+                else cell("$amountCol$rn", 7, cached)
             body.append(rowXml(rn, 18, cells.joinToString("")))
         }
         totalRow(
@@ -100,6 +107,11 @@ object FinancialExcel {
             expenseCached
         )
         totalRow(balanceRow, balanceLabel, "${amountCol}$incomeTotalRow-${amountCol}$expenseTotalRow", incomeCached - expenseCached)
+        if (hasReconciliation && openingBalance != null && closingBalance != null) {
+            // Sama dengan PDF/Word: saldo awal = saldo akhir - pemasukan + pengeluaran.
+            totalRow(openingRow, "Saldo Awal Periode", null, openingBalance)
+            totalRow(closingRow, "Saldo Akhir Periode", "$amountCol$openingRow+$amountCol$balanceRow", closingBalance)
+        }
 
         val merges = (1..4).joinToString("") { n -> "<mergeCell ref=\"A$n:$lastCol$n\"/>" }
         val colsXml = WIDTHS.ifEmpty { List(cols) { 14 } }.take(cols).mapIndexed { i, w ->
@@ -108,7 +120,7 @@ object FinancialExcel {
 
         val sheetXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<dimension ref="A1:$lastCol$balanceRow"/>
+<dimension ref="A1:$lastCol$lastRow"/>
 <sheetViews><sheetView workbookViewId="0"><pane ySplit="$headerRow" topLeftCell="A${headerRow + 1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${headerRow + 1}" sqref="A${headerRow + 1}"/></sheetView></sheetViews>
 <sheetFormatPr defaultRowHeight="15"/>
 <cols>$colsXml</cols>
@@ -132,7 +144,7 @@ object FinancialExcel {
             entry("_rels/.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""")
             entry("xl/workbook.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${esc(SHEET)}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="Print_Titles" localSheetId="0">'Laporan Keuangan'!${'$'}${headerRow}:${'$'}${headerRow}</definedName><definedName name="Print_Area" localSheetId="0">'Laporan Keuangan'!${'$'}A${'$'}1:${'$'}${lastCol}${'$'}${balanceRow}</definedName></definedNames><calcPr fullCalcOnLoad="1"/></workbook>""")
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${esc(SHEET)}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="Print_Titles" localSheetId="0">'Laporan Keuangan'!${'$'}${headerRow}:${'$'}${headerRow}</definedName><definedName name="Print_Area" localSheetId="0">'Laporan Keuangan'!${'$'}A${'$'}1:${'$'}${lastCol}${'$'}${lastRow}</definedName></definedNames><calcPr fullCalcOnLoad="1"/></workbook>""")
             entry("xl/_rels/workbook.xml.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>""")
             entry("xl/styles.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

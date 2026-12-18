@@ -1444,54 +1444,72 @@ private fun AdminDashboard(
         reportEndDate = range.second.toString()
     }
 
-    // Sumber baris sama untuk Excel dan Word.
+    // Sumber baris sama untuk PDF, Excel, dan Word; aturannya sama dengan
+    // view finance_income_events / finance_expense_events.
+    fun financialIncomeEvents(): List<FinanceIncomeEvent> = normalizeIncomeEvents(
+        payments = invoicePayments,
+        invoices = invoices,
+        customerName = { invoice ->
+            invoice?.customerNameSnapshot?.takeIf { it.isNotBlank() }
+                ?: invoice?.bookingId?.let { id -> bookings.firstOrNull { it.id == id }?.name }
+                ?: ""
+        },
+    )
+
     fun financialReportRows(): Triple<List<String>, List<List<Any?>>, Int> {
         val headers = listOf("Jenis", "Tanggal (WIB)", "Nomor", "Invoice", "Pelanggan", "Kategori", "Metode", "Status", "Nominal", "Catatan")
         val rows = mutableListOf<List<Any?>>()
-        val wib = java.time.ZoneId.of("Asia/Jakarta")
-        val stampFormat = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-        fun wibDay(value: String): String? =
-            runCatching { java.time.OffsetDateTime.parse(value).atZoneSameInstant(wib).toLocalDate().toString() }.getOrNull()
-        fun wibStamp(value: String): String =
-            runCatching { java.time.OffsetDateTime.parse(value).atZoneSameInstant(wib).format(stampFormat) }.getOrDefault(value)
         fun methodName(method: String) = when (method) {
             "cash" -> "Tunai"; "bank_transfer" -> "Transfer bank"; "credit_card" -> "Kartu kredit"
             "qris" -> "QRIS"; "e_wallet" -> "E-wallet"; "other" -> "Lainnya"; else -> method
         }
-        invoicePayments
-            .filter { it.status == "paid" && (wibDay(it.paidAt ?: it.createdAt)?.let { d -> d in reportStartDate..reportEndDate } == true) }
-            .sortedBy { it.paidAt ?: it.createdAt }
-            .forEach { payment ->
-                val invoice = invoices.firstOrNull { it.id == payment.invoiceId }
-                rows += listOf<Any?>("Pemasukan", wibStamp(payment.paidAt ?: payment.createdAt), payment.transactionNumber ?: "", invoice?.invoiceNumber ?: "", (invoice?.customerNameSnapshot?.takeIf { it.isNotBlank() } ?: invoice?.bookingId?.let { id -> bookings.firstOrNull { it.id == id }?.name } ?: ""), "", methodName(payment.paymentMethod), "Terbayar", payment.amount, payment.notes ?: payment.reference ?: "")
+        financialIncomeEvents()
+            .filter { inReportRange(it.date, reportStartDate, reportEndDate) }
+            .sortedBy { it.date }
+            .forEach { event ->
+                rows += listOf<Any?>("Pemasukan", wibStamp(event.date), event.reference, event.invoiceNumber, event.customer, "", methodName(event.method), "Terbayar", event.amount, event.notes)
             }
-        expenses
-            .filter { it.status != "voided" && (wibDay(if (it.paymentStatus == "unpaid") it.incurredAt else (it.paidAt ?: it.incurredAt))?.let { d -> d in reportStartDate..reportEndDate } == true) }
-            .sortedBy { if (it.paymentStatus == "unpaid") it.incurredAt else (it.paidAt ?: it.incurredAt) }
+        val (paidExpenses, unpaidExpenses) = splitExpenses(expenses)
+        paidExpenses
+            .filter { inReportRange(expenseEventDate(it), reportStartDate, reportEndDate) }
+            .sortedBy { expenseEventDate(it) }
             .forEach { expense ->
-                val unpaid = expense.paymentStatus == "unpaid"
+                rows += listOf<Any?>("Pengeluaran", wibStamp(expenseEventDate(expense)), expense.transactionNumber ?: "", "", expense.recipientName.orEmpty(), expense.category, methodName(expense.paymentMethod), "Terbayar", expense.amount, listOfNotNull(expense.description, expense.notes).filter { it.isNotBlank() }.joinToString(" · "))
+            }
+        unpaidExpenses
+            .filter { inReportRange(it.incurredAt, reportStartDate, reportEndDate) }
+            .sortedBy { it.incurredAt }
+            .forEach { expense ->
                 // Utang memakai jenis berbeda agar tidak ikut total "Pengeluaran" (kas keluar).
-                rows += listOf<Any?>(if (unpaid) "Utang belum dibayar" else "Pengeluaran", wibStamp(if (unpaid) expense.incurredAt else (expense.paidAt ?: expense.incurredAt)), expense.transactionNumber ?: "", "", expense.recipientName.orEmpty(), expense.category, methodName(expense.paymentMethod), if (unpaid) "Belum dibayar" else "Terbayar", expense.amount, listOfNotNull(expense.description, expense.notes).filter { it.isNotBlank() }.joinToString(" · "))
+                rows += listOf<Any?>("Utang belum dibayar", wibStamp(expense.incurredAt), expense.transactionNumber ?: "", "", expense.recipientName.orEmpty(), expense.category, methodName(expense.paymentMethod), "Belum dibayar", expense.amount, listOfNotNull(expense.description, expense.notes).filter { it.isNotBlank() }.joinToString(" · "))
             }
         return Triple(headers, rows, 8)
     }
     fun buildFinancialXlsx(): ByteArray {
         val (headers, rows, amountColumn) = financialReportRows()
+        val reconciliation = financialDashboard?.closingBalanceTotal
+            ?.let { reconciliationFor(rows, amountColumn, it) }
         return FinancialExcel.build(
             headers = headers,
             rows = rows,
             amountColumnIndex = amountColumn,
             periodLabel = "$reportStartDate s/d $reportEndDate",
-            createdLabel = LocalDate.now(ZoneId.of("Asia/Jakarta")).toString()
+            createdLabel = LocalDate.now(ZoneId.of("Asia/Jakarta")).toString(),
+            openingBalance = reconciliation?.first,
+            closingBalance = reconciliation?.third
         )
     }
     fun buildFinancialDocx(): ByteArray {
         val (headers, rows, amountColumn) = financialReportRows()
+        val reconciliation = financialDashboard?.closingBalanceTotal
+            ?.let { reconciliationFor(rows, amountColumn, it) }
         return FinancialDocx.build(
             headers = headers,
             rows = rows,
             amountColumnIndex = amountColumn,
-            periodLabel = "$reportStartDate s/d $reportEndDate"
+            periodLabel = "$reportStartDate s/d $reportEndDate",
+            openingBalance = reconciliation?.first,
+            closingBalance = reconciliation?.third
         )
     }
 
@@ -1759,6 +1777,13 @@ private fun AdminDashboard(
                                         onPreset = { applyReportPreset(it) },
                                         onExportExcel = { buildFinancialXlsx() },
                                         onExportWord = { buildFinancialDocx() },
+                                        integrityWarning = financialDashboard?.let { dash ->
+                                            val (_, reportRows, amountColumn) = financialReportRows()
+                                            val (opening, _, _) = reconciliationFor(reportRows, amountColumn, dash.closingBalanceTotal)
+                                            val delta = opening - dash.openingBalanceTotal
+                                            if (kotlin.math.abs(delta) < 0.5) "" else
+                                                "Peringatan integritas: saldo awal laporan (${formatRupiah(opening)}) selisih ${formatRupiah(kotlin.math.abs(delta))} dari dashboard (${formatRupiah(dash.openingBalanceTotal)}). Periksa transaksi di luar periode."
+                                        } ?: "",
                                         onPrint = {
                                             printFinancialReportPdf(
                                                 context = context,
@@ -3702,7 +3727,8 @@ private fun AdminDailyFinancialReport(
     dashboardError: String = "",
     onPreset: (String) -> Unit = {},
     onExportExcel: () -> ByteArray = { ByteArray(0) },
-    onExportWord: () -> ByteArray = { ByteArray(0) }
+    onExportWord: () -> ByteArray = { ByteArray(0) },
+    integrityWarning: String = ""
 ) {
     val reportContext = LocalContext.current
     val reportScope = rememberCoroutineScope()
@@ -3771,6 +3797,9 @@ private fun AdminDailyFinancialReport(
                     )
                 }
             }
+            if (integrityWarning.isNotBlank()) {
+                Text(integrityWarning, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+            }
             if (!loading && error.isBlank()) {
                 OutlinedButton(onClick = onPrint, modifier = Modifier.fillMaxWidth()) {
                     Text("Cetak / Simpan laporan PDF")
@@ -3818,9 +3847,11 @@ private fun AdminDailyFinancialReport(
                         AdminReportTotal("Piutang pelanggan", formatRupiah(dash.receivableTotal), Modifier.weight(1f))
                         AdminReportTotal("Utang supplier", formatRupiah(dash.payableTotal), Modifier.weight(1f))
                     }
-                    AdminBreakdownRows("Pendapatan per kategori", dash.revenueByCategory)
-                    AdminBreakdownRows("Pemasukan per metode", dash.incomeByMethod)
-                    AdminBreakdownRows("Pengeluaran per kategori", dash.expenseByCategory)
+                    // Basis berbeda: kategori dari item invoice memakai
+                    // tanggal TERBIT invoice, bukan tanggal kas diterima.
+                    AdminBreakdownRows("Pendapatan invoice per kategori (tgl terbit)", dash.revenueByCategory)
+                    AdminBreakdownRows("Pemasukan per metode (kas)", dash.incomeByMethod)
+                    AdminBreakdownRows("Pengeluaran per kategori (kas)", dash.expenseByCategory)
                 }
                 if (rows.isEmpty()) {
                     Text("Tidak ada transaksi pada rentang tanggal ini.", color = Muted, fontSize = 12.sp)

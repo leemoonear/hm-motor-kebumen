@@ -176,24 +176,27 @@ fun printFinancialReportPdf(
     expenses: List<ExpenseRecord>,
     dashboard: FinancialDashboardRecord?
 ) {
+    val incomeEvents = normalizeIncomeEvents(payments, invoices) { invoice ->
+        invoice?.customerNameSnapshot?.takeIf { it.isNotBlank() }
+            ?: invoice?.bookingId?.let { id -> bookings.firstOrNull { it.id == id }?.name }
+            ?: ""
+    }
     val data = JSONObject()
         .put("startDate", startDate)
         .put("endDate", endDate)
         .put("printedAt", Instant.now().toString())
-        .put("payments", rows(payments.filter { it.status == "paid" }.map { payment ->
-            val invoice = invoices.firstOrNull { it.id == payment.invoiceId }
+        .put("payments", rows(incomeEvents.map { event ->
             JSONObject()
-                .put("date", payment.paidAt ?: payment.createdAt)
-                .put("amount", payment.amount)
-                .put("method", payment.paymentMethod)
-                .put("invoice", invoice?.invoiceNumber ?: payment.transactionNumber ?: "")
-                .put("customer", invoice?.customerNameSnapshot
-                    ?: bookings.firstOrNull { it.id == invoice?.bookingId }?.name ?: "")
+                .put("date", event.date)
+                .put("amount", event.amount)
+                .put("method", event.method)
+                .put("invoice", event.invoiceNumber.ifEmpty { event.reference })
+                .put("customer", event.customer)
         }))
         .put("expenses", rows(expenses.map { expense ->
             JSONObject()
                 // Kas keluar dicatat pada tanggal bayar; utang memakai tanggal tagihan.
-                .put("date", if (expense.paymentStatus == "unpaid") expense.incurredAt else (expense.paidAt ?: expense.incurredAt))
+                .put("date", if (expense.paymentStatus == "unpaid") expense.incurredAt else expenseEventDate(expense))
                 .put("amount", expense.amount)
                 .put("method", expense.paymentMethod)
                 .put("category", expense.category)
