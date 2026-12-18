@@ -484,11 +484,20 @@ object AdminData {
             tooLargeMessage = "Ukuran gambar QRIS maksimal 5 MB."
         )
 
-        SupabaseBackend.client.storage.from("payment-qris").upload("qris/current", bytes) {
-            upsert = true
+        val extension = when (contentType) {
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            else -> "jpg"
+        }
+        // Path berversi seperti web: setiap unggahan punya URL baru, jadi
+        // tidak perlu query ?v= (query itu membuat endpoint info storage
+        // membalas 400 dan gambar tidak termuat).
+        val objectPath = "qris/${UUID.randomUUID()}.$extension"
+        SupabaseBackend.client.storage.from("payment-qris").upload(objectPath, bytes) {
+            upsert = false
             this.contentType = ContentType.parse(contentType)
         }
-        return "${SupabaseBackend.client.storage.from("payment-qris").publicUrl("qris/current")}?v=${Instant.now().toEpochMilli()}"
+        return SupabaseBackend.client.storage.from("payment-qris").publicUrl(objectPath)
     }
 
     suspend fun fetchPaymentMethods(activeOnly: Boolean = false): List<PaymentMethodRecord> {

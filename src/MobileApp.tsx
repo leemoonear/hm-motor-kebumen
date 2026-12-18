@@ -2706,6 +2706,26 @@ function PaymentSettingsView({ settings, error, language, methods }: { settings:
             {row.instructions && <small>{row.instructions}</small>}
           </div>
         ))}
+        {/* Info umum dari pengaturan tetap tampil bila belum ada di baris metode. */}
+        {!methods.some((row) => row.kind === 'bank_transfer' && row.account_number) && settings.enabled_methods.includes('bank_transfer') && settings.bank_account_number && (
+          <div className="mobile-payment-bank">
+            <strong>{settings.bank_name}</strong>
+            <b>{settings.bank_account_number}</b>
+            <small>Atas nama {settings.bank_account_name}</small>
+          </div>
+        )}
+        {!methods.some((row) => row.kind === 'qris' && row.image_url) && settings.enabled_methods.includes('qris') && settings.qris_image_url && (
+          <div className="mobile-payment-qris">
+            <strong>QRIS</strong>
+            <img src={settings.qris_image_url} alt="QRIS pembayaran NEW RAJAWALI MOTOR" loading="lazy" />
+            <PaymentFileActions
+              fileName="QRIS pembayaran"
+              contentType="image/jpeg"
+              language={language}
+              resolveUrl={() => settings.qris_image_url}
+            />
+          </div>
+        )}
       </div>
     ), language)
   }

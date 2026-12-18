@@ -1161,6 +1161,7 @@ function App() {
           </div>
           {paymentSettingsError && paymentMethodsRows.length === 0 && <p className="payment-method-note" role="alert">{paymentSettingsError}</p>}
           {paymentMethodsRows.length > 0 ? (
+            <>
             <div className="payment-details-grid">
               {paymentMethodsRows.map((row) => (
                 <article className="payment-method-card" key={row.id}>
@@ -1173,6 +1174,31 @@ function App() {
                 </article>
               ))}
             </div>
+            {!paymentMethodsRows.some((row) => row.kind === 'qris' && row.image_url) && paymentSettings.enabled_methods.includes('qris') && paymentSettings.qris_image_url && (
+              <div className="payment-details-grid">
+                <article className="payment-method-card payment-qris-card">
+                  <span>QRIS</span>
+                  <img src={paymentSettings.qris_image_url} alt="QRIS pembayaran NEW RAJAWALI MOTOR" loading="lazy" />
+                  <PaymentFileActions
+                    fileName="QRIS pembayaran"
+                    contentType="image/jpeg"
+                    language="id"
+                    resolveUrl={() => paymentSettings.qris_image_url}
+                  />
+                </article>
+              </div>
+            )}
+            {!paymentMethodsRows.some((row) => row.kind === 'bank_transfer' && row.account_number) && paymentSettings.enabled_methods.includes('bank_transfer') && paymentSettings.bank_account_number && (
+              <div className="payment-details-grid">
+                <article className="payment-method-card">
+                  <span>TRANSFER BANK</span>
+                  <strong>{paymentSettings.bank_name}</strong>
+                  <p className="payment-account-number">{paymentSettings.bank_account_number}</p>
+                  <small>Atas nama {paymentSettings.bank_account_name}</small>
+                </article>
+              </div>
+            )}
+            </>
           ) : !paymentSettingsError && paymentSettings.enabled_methods.length === 0 ? (
             <p className="payment-method-note">Admin belum memasukkan rekening atau QRIS. Silakan hubungi NEW RAJAWALI MOTOR untuk informasi pembayaran.</p>
           ) : (

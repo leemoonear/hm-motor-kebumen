@@ -3640,25 +3640,21 @@ private fun PaymentMethodsCard(
             }
             if (error.isNotBlank()) {
                 Text(error, color = DeepRed, fontSize = 12.sp)
-            } else if (methods.isNotEmpty()) {
-                PaymentMethodRows(methods)
-                Text(
-                    "Pembayaran diverifikasi admin. Invoice resmi tersedia setelah tagihan lunas.",
-                    color = Muted,
-                    fontSize = 11.sp,
-                    lineHeight = 17.sp
-                )
             } else {
-                if ("bank_transfer" in published && settings.bankAccountNumber.isNotBlank()) {
+                if (methods.isNotEmpty()) PaymentMethodRows(methods)
+                // Baris payment_methods tidak selalu membawa rekening/QRIS;
+                // info umum dari pengaturan tetap ditampilkan selama belum
+                // ada di baris metode.
+                val methodBankShown = methods.any { it.kind == "bank_transfer" && !it.accountNumber.isNullOrBlank() }
+                val methodQrisShown = methods.any { it.kind == "qris" && !it.imageUrl.isNullOrBlank() }
+                if (!methodBankShown && "bank_transfer" in published && settings.bankAccountNumber.isNotBlank()) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(settings.bankName, color = Ink, fontWeight = FontWeight.SemiBold)
                         Text(settings.bankAccountNumber, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Text("Atas nama ${settings.bankAccountName}", color = Muted, fontSize = 12.sp)
                     }
-                } else if ("bank_transfer" in published) {
-                    Text("Informasi rekening belum dilengkapi admin.", color = Muted, fontSize = 12.sp)
                 }
-                if ("qris" in published && settings.qrisImageUrl.isNotBlank()) {
+                if (!methodQrisShown && "qris" in published && settings.qrisImageUrl.isNotBlank()) {
                     Text("QRIS", color = BrandRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     AsyncImage(
                         model = settings.qrisImageUrl,
@@ -3673,17 +3669,23 @@ private fun PaymentMethodsCard(
                             writePublicDocument(context, settings.qrisImageUrl, destination)
                         }
                     )
-                } else if ("qris" in published) {
-                    Text("QRIS belum diunggah admin.", color = Muted, fontSize = 12.sp)
                 }
-                if ("midtrans" in published) {
-                    Text("Pembayaran online melalui Midtrans tersedia saat memilih metode pada tagihan.", color = Muted, fontSize = 12.sp)
-                }
-                if (published.isEmpty()) {
-                    Text("Informasi pembayaran belum tersedia. Silakan hubungi NEW RAJAWALI MOTOR.", color = Muted, fontSize = 12.sp)
-                }
-                if (settings.instructions.isNotBlank()) {
-                    Text(settings.instructions, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                if (methods.isEmpty()) {
+                    if ("bank_transfer" in published && settings.bankAccountNumber.isBlank()) {
+                        Text("Informasi rekening belum dilengkapi admin.", color = Muted, fontSize = 12.sp)
+                    }
+                    if ("qris" in published && settings.qrisImageUrl.isBlank()) {
+                        Text("QRIS belum diunggah admin.", color = Muted, fontSize = 12.sp)
+                    }
+                    if ("midtrans" in published) {
+                        Text("Pembayaran online melalui Midtrans tersedia saat memilih metode pada tagihan.", color = Muted, fontSize = 12.sp)
+                    }
+                    if (published.isEmpty()) {
+                        Text("Informasi pembayaran belum tersedia. Silakan hubungi NEW RAJAWALI MOTOR.", color = Muted, fontSize = 12.sp)
+                    }
+                    if (settings.instructions.isNotBlank()) {
+                        Text(settings.instructions, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    }
                 }
                 Text(
                     "Pembayaran diverifikasi admin. Invoice resmi tersedia setelah tagihan lunas.",
