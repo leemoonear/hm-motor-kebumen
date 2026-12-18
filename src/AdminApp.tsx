@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { ArrowRight, Boxes, CalendarDays, ClipboardList, CreditCard, LayoutDashboard, MessageCircle, Moon, Plus, Printer, ReceiptText, RefreshCw, Settings, Sun, Trash2, Users, Wallet, WalletCards } from 'lucide-react'
+import {
+  Archive, ArchiveRestore, ArrowLeftRight, ArrowRight, Banknote, Boxes, CalendarCheck, CalendarDays,
+  CalendarRange, Car, CarFront, ChartPie, ChevronDown, ChevronsLeft, ChevronsRight, ClipboardList, Clock,
+  CreditCard, Download, FileSpreadsheet, FileText, Gauge, Landmark, Languages, LayoutDashboard, LogOut,
+  MessageCircle, Moon, Plus, Printer, QrCode, ReceiptText, RefreshCw, Search, Settings, Smartphone, Sun,
+  Trash2, TrendingDown, TrendingUp, Users, Wallet, WalletCards, Wrench,
+} from 'lucide-react'
+import { AnimatePresence, motion } from 'framer-motion'
 import PaymentFileActions from './PaymentFileActions'
 import AdminSupportChat from './AdminSupportChat'
 import {
@@ -797,6 +804,20 @@ function AdminApp() {
   const [archiveBusy, setArchiveBusy] = useState(false)
   const [archiveNotice, setArchiveNotice] = useState('')
   const [activeAdminSection, setActiveAdminSection] = useState('overview')
+  const [adminSidebarCollapsed, setAdminSidebarCollapsed] = useState(false)
+  // The redesigned chrome is desktop-only; below 981px the original
+  // sidebar/header markup is rendered so the HP/tablet UI stays untouched.
+  const [isWideAdmin, setIsWideAdmin] = useState(() => window.matchMedia('(min-width: 981px)').matches)
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 981px)')
+    const onChange = () => setIsWideAdmin(query.matches)
+    onChange()
+    query.addEventListener('change', onChange)
+    return () => query.removeEventListener('change', onChange)
+  }, [])
+  const [adminDownloadOpen, setAdminDownloadOpen] = useState(false)
+  const [activeFinancePreset, setActiveFinancePreset] = useState('today')
+  const adminDownloadRef = useRef<HTMLDivElement | null>(null)
   const [supportWaitingCount, setSupportWaitingCount] = useState(0)
   // Floating admin header: hides on scroll down, returns on scroll up
   // (accumulated delta, so slow drags trigger it too). Main is the scroller.
@@ -836,6 +857,26 @@ function AdminApp() {
   useEffect(() => {
     saveThemePreference('rajawalimotor-admin-theme', theme)
   }, [theme])
+
+  useEffect(() => {
+    if (!adminDownloadOpen) return
+    const closeOnOutside = (event: MouseEvent | TouchEvent) => {
+      if (adminDownloadRef.current && !adminDownloadRef.current.contains(event.target as Node)) {
+        setAdminDownloadOpen(false)
+      }
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAdminDownloadOpen(false)
+    }
+    document.addEventListener('mousedown', closeOnOutside)
+    document.addEventListener('touchstart', closeOnOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutside)
+      document.removeEventListener('touchstart', closeOnOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [adminDownloadOpen])
 
   // Pull-to-refresh for the admin dashboard. .admin-main does not scroll
   // (the window does — sidebar is sticky, main is min-width:0 with no
@@ -1332,6 +1373,7 @@ function AdminApp() {
       { start: fmt(new Date(now.getFullYear(), now.getMonth(), 1)), end: fmt(now) }
     setDailyRange(range)
     setDailyReportRange(range)
+    setActiveFinancePreset(kind)
     setDailyReportRefresh((current) => current + 1)
   }
 
@@ -1398,6 +1440,7 @@ function AdminApp() {
     setDailyReportError('')
     setDailyReport([])
     setDailyReportLoading(true)
+    setActiveFinancePreset('custom')
     if (dailyRange.start === dailyReportRange.start && dailyRange.end === dailyReportRange.end) {
       setDailyReportRefresh((current) => current + 1)
     } else {
@@ -3091,10 +3134,101 @@ function AdminApp() {
     ['Kendaraan masuk', 'Sedang diperbaiki', 'Dikerjakan', 'Menunggu sparepart'].includes(booking.status),
   ).length
   const isLoading = authLoading || Boolean(session && checkedAccessToken !== session.access_token)
+  const pendingProofCount = paymentProofs.filter((proof) => proof.status === 'pending').length
+  const adminNavGroups: { title: string; items: { section: string; label: string; icon: typeof LayoutDashboard; badge?: number }[] }[] = [
+    {
+      title: 'Operasional',
+      items: [
+        { section: 'overview', label: 'Ringkasan', icon: LayoutDashboard },
+        { section: 'admin-bookings', label: 'Booking', icon: CalendarDays },
+        { section: 'admin-support-chat', label: 'Chat pelanggan', icon: MessageCircle, badge: supportWaitingCount },
+      ],
+    },
+    {
+      title: 'Keuangan',
+      items: [
+        ...(isFinanceStaffRole(staffRole) ? [
+          { section: 'admin-billing-proposals', label: 'Penawaran', icon: WalletCards },
+          { section: 'admin-finance', label: 'Keuangan', icon: Wallet },
+        ] : []),
+        { section: 'admin-invoices', label: 'Invoice', icon: ReceiptText },
+        { section: 'admin-payments', label: 'Pembayaran', icon: CreditCard, badge: pendingProofCount },
+        { section: 'admin-expenses', label: 'Pengeluaran', icon: ClipboardList },
+      ],
+    },
+    {
+      title: 'Manajemen',
+      items: [
+        { section: 'admin-inventory', label: 'Stok', icon: Boxes },
+        { section: 'admin-customer-payments', label: 'Pembayaran Customer', icon: Settings },
+        ...(staffRole === 'super_admin' ? [{ section: 'admin-staff', label: 'Staf', icon: Users }] : []),
+        ...(staffRole === 'super_admin' || staffRole === 'owner' ? [{ section: 'admin-data-management', label: 'Data Management', icon: Trash2 }] : []),
+      ],
+    },
+  ]
+  const activeNavEntry = adminNavGroups.flatMap((group) => group.items).find((item) => item.section === activeAdminSection)
+  const activeGroupTitle = adminNavGroups.find((group) => group.items.some((item) => item.section === activeAdminSection))?.title
+  const activeSectionTitle = activeNavEntry ? t(activeNavEntry.label) : t('Ringkasan')
 
   return localizeUiNode((
-    <div className={`admin-shell theme-${theme}`}>
+    <div className={`admin-shell theme-${theme}${adminSidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
       {!isLoading && session && staffRole && (
+        isWideAdmin ? (
+        <aside className="admin-sidebar">
+          <div className="admin-sidebar-head">
+            <a className="brand admin-brand" href="/" aria-label="NEW RAJAWALI MOTOR beranda">
+              <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo-animated.svg" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark-animated.svg" alt="" /></span>
+              <small className="brand-tagline">OPERASIONAL BENGKEL</small>
+            </a>
+            <button
+              type="button"
+              className="admin-sidebar-collapse"
+              aria-label={adminSidebarCollapsed ? t('Perluas sidebar') : t('Ringkas sidebar')}
+              aria-expanded={!adminSidebarCollapsed}
+              onClick={() => setAdminSidebarCollapsed((current) => !current)}
+            >
+              {adminSidebarCollapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
+            </button>
+          </div>
+          <span className="admin-sidebar-divider" aria-hidden="true" />
+          <nav className="admin-nav" aria-label={language === 'en' ? 'Admin navigation' : 'Navigasi admin'}>
+            {adminNavGroups.map((group) => group.items.length > 0 && (
+              <div className="admin-nav-group" key={group.title}>
+                <span className="admin-nav-group-title">{t(group.title)}</span>
+                {group.items.map((item) => {
+                  const Icon = item.icon
+                  const isActive = activeAdminSection === item.section
+                  return (
+                    <button
+                      key={item.section}
+                      type="button"
+                      title={t(item.label)}
+                      className={isActive ? 'active' : undefined}
+                      aria-current={isActive ? 'page' : undefined}
+                      onClick={() => selectAdminMobileSection(item.section)}
+                    >
+                      <span className="admin-nav-icon"><Icon size={18} /></span>
+                      <span className="admin-nav-label">{t(item.label)}</span>
+                      {Boolean(item.badge) && <i className="admin-nav-badge">{item.badge}</i>}
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+          </nav>
+          <div className="admin-sidebar-foot">
+            <div className="admin-brand-panel">
+              <span className="admin-brand-panel-icon"><Wrench size={15} /></span>
+              <div className="admin-brand-panel-copy">
+                <strong>Rajawali Motor</strong>
+                <span>Workshop Suite · v{APP_RELEASE.versionName}</span>
+              </div>
+              <CarFront size={15} className="admin-brand-panel-car" aria-hidden="true" />
+            </div>
+            <a className="admin-back" href="/"><ArrowRight size={15} /> <span>{t('Website')}</span></a>
+          </div>
+        </aside>
+        ) : (
         <aside className="admin-sidebar">
           <a className="brand admin-brand" href="/" aria-label="NEW RAJAWALI MOTOR beranda">
             <span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo-animated.svg" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark-animated.svg" alt="" /></span>
@@ -3126,6 +3260,7 @@ function AdminApp() {
           </nav>
           <a className="admin-back" href="/"><ArrowRight size={16} /> {t('Website')}</a>
         </aside>
+        )
       )}
 
       <main className="admin-main" data-admin-page={activeAdminSection} onScroll={(event) => handleAdminMainScroll(event.currentTarget.scrollTop)}>
@@ -3174,6 +3309,121 @@ function AdminApp() {
           </section>
         ) : (
           <>
+            {isWideAdmin ? (
+            <header className={adminHeaderHidden ? 'admin-header admin-header-hidden' : 'admin-header'}>
+              <div className="admin-header-title">
+                <span className="admin-breadcrumb">
+                  <Gauge size={12} aria-hidden="true" />
+                  {t('Dashboard')}
+                  <i aria-hidden="true">/</i>
+                  {t(activeGroupTitle ?? 'Ringkasan')}
+                </span>
+                <h1>{activeSectionTitle}</h1>
+              </div>
+              <div className="admin-header-actions">
+                {staffRole === 'super_admin' && (
+                  <button
+                    className="admin-header-action admin-header-action-archive"
+                    type="button"
+                    disabled={archiveBusy}
+                    title={t('Arsipkan riwayat')}
+                    onClick={() => { void archiveCompletedHistory() }}
+                  >
+                    <Archive size={16} />
+                    <span>{archiveBusy ? t('Mengarsipkan...') : t('Arsipkan riwayat')}</span>
+                  </button>
+                )}
+                {staffRole === 'super_admin' && (
+                  <button
+                    className="admin-header-action admin-header-action-restore"
+                    type="button"
+                    disabled={archiveBusy}
+                    title={t('Pulihkan arsip')}
+                    onClick={() => { void restoreArchivedHistory() }}
+                  >
+                    <ArchiveRestore size={16} />
+                    <span>{t('Pulihkan arsip')}</span>
+                  </button>
+                )}
+                <button
+                  className="admin-profile-trigger"
+                  type="button"
+                  aria-label={t('Profil staf')}
+                  title={t('Profil staf')}
+                  onClick={() => { setActiveAdminSection('overview'); window.setTimeout(() => document.getElementById('admin-profile')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60) }}
+                >
+                  {adminAvatarUrl
+                    ? <img src={adminAvatarUrl} alt="" />
+                    : <span aria-hidden="true">{adminDisplayName.trim().charAt(0).toUpperCase() || (session?.user.email?.charAt(0).toUpperCase() ?? 'S')}</span>}
+                  <span className="admin-profile-name" aria-hidden="true">{adminDisplayName.trim() || session?.user.email || ''}</span>
+                </button>
+                <label className="admin-lang-select" title={t('Pilih bahasa')}>
+                  <Languages size={15} aria-hidden="true" />
+                  <select
+                    aria-label={t('Pilih bahasa')}
+                    value={language}
+                    onChange={(event) => setLanguage(event.target.value === 'en' ? 'en' : 'id')}
+                  >
+                    <option value="id">ID</option>
+                    <option value="en">EN</option>
+                  </select>
+                </label>
+                <button
+                  className="admin-header-action admin-theme-toggle"
+                  type="button"
+                  aria-label={t(theme === 'dark' ? 'Beralih ke mode terang' : 'Beralih ke mode gelap')}
+                  aria-pressed={theme === 'light'}
+                  onClick={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
+                >
+                  {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+                  <span>{t(theme === 'dark' ? 'Mode terang' : 'Mode gelap')}</span>
+                </button>
+                <div className="admin-download" ref={adminDownloadRef}>
+                  <button
+                    className="admin-header-action admin-download-trigger"
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={adminDownloadOpen}
+                    onClick={() => setAdminDownloadOpen((current) => !current)}
+                  >
+                    <Download size={16} />
+                    <span>{t('Unduh')}</span>
+                    <ChevronDown size={14} className="admin-download-chevron" aria-hidden="true" />
+                  </button>
+                  <AnimatePresence>
+                    {adminDownloadOpen && (
+                      <motion.div
+                        className="admin-download-menu"
+                        role="menu"
+                        initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                        transition={{ duration: 0.16, ease: 'easeOut' }}
+                      >
+                        <span className="admin-download-heading">{t('Aplikasi Android')}</span>
+                        <a role="menuitem" href={APP_RELEASE.adminApkUrl} download onClick={() => setAdminDownloadOpen(false)}>
+                          <span className="admin-download-icon"><Smartphone size={16} /></span>
+                          <span><strong>{t('Aplikasi Admin')}</strong><small>APK · v{APP_RELEASE.versionName}</small></span>
+                        </a>
+                        <a role="menuitem" href={APP_RELEASE.customerApkUrl} download onClick={() => setAdminDownloadOpen(false)}>
+                          <span className="admin-download-icon"><Smartphone size={16} /></span>
+                          <span><strong>{t('Aplikasi Customer')}</strong><small>APK · v{APP_RELEASE.versionName}</small></span>
+                        </a>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+                <a className="admin-header-action admin-download-mobile" href={APP_RELEASE.adminApkUrl} download aria-label={t('Unduh Aplikasi Admin (Android)')} title={`${t('Unduh Aplikasi Admin (Android)')} · v${APP_RELEASE.versionName}`}>
+                  <Download size={16} />
+                  <span>APK</span>
+                </a>
+                <button className="admin-logout-btn" type="button" title={t('Keluar')} onClick={() => { void adminLogout() }}>
+                  <LogOut size={16} />
+                  <span>{t('Keluar')}</span>
+                </button>
+              </div>
+            </header>
+            ) : (
             <header className={adminHeaderHidden ? 'admin-header admin-header-hidden' : 'admin-header'}>
               <div><span>{t('Dashboard')} · {staffRole.replace('_', ' ')}</span><h1>{t('Booking bengkel')}</h1></div>
               {staffRole === 'super_admin' && (
@@ -3242,6 +3492,7 @@ function AdminApp() {
               </a>
               <button className="admin-logout" onClick={() => { void adminLogout() }}>{t('Keluar')}</button>
             </header>
+            )}
 
             <AdminMobileNav
               activeSection={activeAdminSection}
@@ -3296,81 +3547,176 @@ function AdminApp() {
               </form>
             </section>
 
-            <section className="admin-stats" data-page="overview">
-              <article><span>{t('Total booking')}</span><strong>{adminBookings.length}</strong></article>
-              <article><span>{t('Booking hari ini')}</span><strong>{todayCount}</strong></article>
-              <article><span>{t('Sedang aktif')}</span><strong>{activeCount}</strong></article>
-              <article><span>{t('Menunggu konfirmasi')}</span><strong>{adminBookings.filter((booking) => booking.status === 'Menunggu konfirmasi').length}</strong></article>
+            <section className="admin-stats admin-overview-stats" data-page="overview">
+              <article className="tone-blue">
+                <span className="admin-stat-icon"><CalendarCheck size={18} /></span>
+                <span className="admin-stat-label">{t('Total booking')}</span>
+                <strong>{adminBookings.length}</strong>
+              </article>
+              <article className="tone-green">
+                <span className="admin-stat-icon"><Car size={18} /></span>
+                <span className="admin-stat-label">{t('Booking hari ini')}</span>
+                <strong>{todayCount}</strong>
+              </article>
+              <article className="tone-purple">
+                <span className="admin-stat-icon"><Wrench size={18} /></span>
+                <span className="admin-stat-label">{t('Sedang aktif')}</span>
+                <strong>{activeCount}</strong>
+              </article>
+              <article className="tone-red">
+                <span className="admin-stat-icon"><Clock size={18} /></span>
+                <span className="admin-stat-label">{t('Menunggu konfirmasi')}</span>
+                <strong>{adminBookings.filter((booking) => booking.status === 'Menunggu konfirmasi').length}</strong>
+              </article>
             </section>
 
-            <section className="admin-stats finance-stats" data-page="overview">
-              <article><span>Pemasukan tercatat bulan ini</span><strong>{money(monthlyRevenue)}</strong></article>
-              <article><span>Pengeluaran bulan ini</span><strong>{money(monthlyExpenses)}</strong></article>
-              <article><span>Arus kas bersih bulan ini</span><strong>{money(monthlyRevenue - monthlyExpenses)}</strong></article>
-              <article><span>Piutang invoice</span><strong>{money(adminInvoices.reduce((sum, invoice) => sum + Math.max(0, Number(invoice.amount) - paidForInvoice(invoice)), 0))}</strong></article>
+            <section className="admin-stats finance-stats admin-overview-stats" data-page="overview">
+              <article className="tone-blue">
+                <span className="admin-stat-icon"><TrendingUp size={18} /></span>
+                <span className="admin-stat-label">Pemasukan tercatat bulan ini</span>
+                <strong>{money(monthlyRevenue)}</strong>
+              </article>
+              <article className="tone-red">
+                <span className="admin-stat-icon"><TrendingDown size={18} /></span>
+                <span className="admin-stat-label">Pengeluaran bulan ini</span>
+                <strong>{money(monthlyExpenses)}</strong>
+              </article>
+              <article className="tone-green">
+                <span className="admin-stat-icon"><ArrowLeftRight size={18} /></span>
+                <span className="admin-stat-label">Arus kas bersih bulan ini</span>
+                <strong>{money(monthlyRevenue - monthlyExpenses)}</strong>
+              </article>
+              <article className="tone-purple">
+                <span className="admin-stat-icon"><ReceiptText size={18} /></span>
+                <span className="admin-stat-label">Piutang invoice</span>
+                <strong>{money(adminInvoices.reduce((sum, invoice) => sum + Math.max(0, Number(invoice.amount) - paidForInvoice(invoice)), 0))}</strong>
+              </article>
             </section>
 
             <div data-page="admin-support-chat"><AdminSupportChat staffId={session.user.id} t={t} locale={locale} onWaitingCountChange={setSupportWaitingCount} /></div>
 
             {isFinanceStaffRole(staffRole) && (
               <section className="admin-table-card daily-report-card" id="admin-finance" data-page="admin-finance">
-                <div className="admin-table-heading daily-report-heading">
-                  <div>
-                    <h2><CalendarDays size={18} /> {t('Laporan pendapatan harian')}</h2>
-                    <p>{t('Pembayaran yang sudah terverifikasi dan pengeluaran berdasarkan waktu WIB.')}</p>
+                <div className="finance-report-head">
+                  <div className="finance-report-title">
+                    <span className="finance-report-icon" aria-hidden="true"><ChartPie size={20} /></span>
+                    <div>
+                      <h2>{t('Laporan pendapatan harian')}</h2>
+                      <p>{t('Pembayaran yang sudah terverifikasi dan pengeluaran berdasarkan waktu WIB.')}</p>
+                    </div>
                   </div>
-                  <span>{t('Maks. 366 hari')}</span>
+                  <span className="finance-period-chip"><CalendarRange size={14} aria-hidden="true" /> {t('Maks. 366 hari')}</span>
                 </div>
                 <div className="daily-report-content">
-                  <form className="daily-report-filters" onSubmit={showDailyReport}>
-                    <label>Dari tanggal
-                      <input
-                        type="date"
-                        required
-                        value={dailyRange.start}
-                        onChange={(event) => setDailyRange((current) => ({ ...current, start: event.target.value }))}
-                      />
+                  <form className="daily-report-filters finance-filter-bar" onSubmit={showDailyReport}>
+                    <label className="finance-date-field">
+                      <span>{t('Dari tanggal')}</span>
+                      <div className="finance-date-input">
+                        <CalendarDays size={16} aria-hidden="true" />
+                        <input
+                          type="date"
+                          required
+                          value={dailyRange.start}
+                          onChange={(event) => setDailyRange((current) => ({ ...current, start: event.target.value }))}
+                        />
+                      </div>
                     </label>
-                    <label>Sampai tanggal
-                      <input
-                        type="date"
-                        required
-                        value={dailyRange.end}
-                        onChange={(event) => setDailyRange((current) => ({ ...current, end: event.target.value }))}
-                      />
+                    <label className="finance-date-field">
+                      <span>{t('Sampai tanggal')}</span>
+                      <div className="finance-date-input">
+                        <CalendarDays size={16} aria-hidden="true" />
+                        <input
+                          type="date"
+                          required
+                          value={dailyRange.end}
+                          onChange={(event) => setDailyRange((current) => ({ ...current, end: event.target.value }))}
+                        />
+                      </div>
                     </label>
-                    <button className="secondary-button" type="submit" disabled={dailyReportLoading}>
-                      {dailyReportLoading ? 'Memuat...' : 'Tampilkan laporan'}
+                    <button className="primary-button finance-show-button" type="submit" disabled={dailyReportLoading}>
+                      <Search size={16} aria-hidden="true" />
+                      {dailyReportLoading ? 'Memuat...' : t('Tampilkan laporan')}
                     </button>
                   </form>
                   {dailyReportError && <p className="daily-report-error" role="alert">{dailyReportError}</p>}
-                  <div className="daily-report-totals">
-                    <article><span>Total pemasukan</span><strong>{money(dailyReportTotals.income)}</strong></article>
-                    <article><span>Total pengeluaran</span><strong>{money(dailyReportTotals.expenses)}</strong></article>
-                    <article><span>Arus kas bersih</span><strong>{money(dailyReportTotals.net)}</strong></article>
-                    <article><span>Jumlah transaksi</span><strong>{dailyReportTotals.incomeCount + dailyReportTotals.expenseCount}</strong></article>
+                  <div className="finance-summary-grid">
+                    <article className="finance-summary-card tone-blue">
+                      <span className="finance-card-icon"><TrendingUp size={18} /></span>
+                      <div>
+                        <span className="finance-card-label">Total Pemasukan</span>
+                        <strong>{money(dailyReportTotals.income)}</strong>
+                      </div>
+                    </article>
+                    <article className="finance-summary-card tone-red">
+                      <span className="finance-card-icon"><TrendingDown size={18} /></span>
+                      <div>
+                        <span className="finance-card-label">Total Pengeluaran</span>
+                        <strong>{money(dailyReportTotals.expenses)}</strong>
+                      </div>
+                    </article>
+                    <article className="finance-summary-card tone-green">
+                      <span className="finance-card-icon"><ArrowLeftRight size={18} /></span>
+                      <div>
+                        <span className="finance-card-label">Arus Kas Bersih</span>
+                        <strong>{money(dailyReportTotals.net)}</strong>
+                      </div>
+                    </article>
+                    <article className="finance-summary-card tone-purple">
+                      <span className="finance-card-icon"><ReceiptText size={18} /></span>
+                      <div>
+                        <span className="finance-card-label">Jumlah Transaksi</span>
+                        <strong>{dailyReportTotals.incomeCount + dailyReportTotals.expenseCount}</strong>
+                      </div>
+                    </article>
                   </div>
                   <div className="finance-presets" role="group" aria-label="Preset periode laporan">
                     {([['today', 'Hari ini'], ['yesterday', 'Kemarin'], ['week', 'Minggu ini'], ['month', 'Bulan ini'], ['prevMonth', 'Bulan lalu'], ['year', 'Tahun ini']] as const).map(([kind, label]) => (
-                      <button key={kind} type="button" className="secondary-button" onClick={() => applyReportPreset(kind)}>{label}</button>
+                      <button
+                        key={kind}
+                        type="button"
+                        aria-pressed={activeFinancePreset === kind}
+                        className={`finance-preset${activeFinancePreset === kind ? ' active' : ''}`}
+                        onClick={() => applyReportPreset(kind)}
+                      >
+                        {label}
+                      </button>
                     ))}
-                    <button type="button" className="secondary-button" onClick={exportFinancialExcel} disabled={dailyReportLoading}>Ekspor Excel</button>
-                    <button type="button" className="secondary-button" onClick={exportFinancialWord} disabled={dailyReportLoading}>Ekspor Word</button>
+                    <span className="finance-presets-sep" aria-hidden="true" />
+                    <button type="button" className="finance-preset finance-export export-excel" onClick={exportFinancialExcel} disabled={dailyReportLoading}><FileSpreadsheet size={15} /> Ekspor Excel</button>
+                    <button type="button" className="finance-preset finance-export export-word" onClick={exportFinancialWord} disabled={dailyReportLoading}><FileText size={15} /> Ekspor Word</button>
                   </div>
                   {financialDashboardError && <p className="daily-report-error" role="alert">{financialDashboardError}</p>}
                   {financialDashboard && (
                     <>
-                      <div className="daily-report-totals finance-dashboard-totals">
-                        <article><span>Saldo awal periode</span><strong>{money(Number(financialDashboard.opening_balance_total))}</strong></article>
-                        <article><span>Pemasukan kas</span><strong>{money(Number(financialDashboard.income_cash))}</strong></article>
-                        <article><span>Pengeluaran terbayar</span><strong>{money(Number(financialDashboard.expense_total))}</strong></article>
-                        <article><span>Saldo akhir periode</span><strong>{money(Number(financialDashboard.closing_balance_total))}</strong></article>
-                        <article><span>Piutang pelanggan</span><strong>{money(Number(financialDashboard.receivable_total))}</strong></article>
-                        <article><span>Utang belum dibayar</span><strong>{money(Number(financialDashboard.payable_total))}</strong></article>
-                        <article><span>Saldo kas</span><strong>{money(Number(financialDashboard.cash_balance))}</strong></article>
-                        <article><span>Saldo bank</span><strong>{money(Number(financialDashboard.bank_balance))}</strong></article>
-                        <article><span>Saldo QRIS</span><strong>{money(Number(financialDashboard.qris_balance))}</strong></article>
-                        <article><span>Saldo e-wallet</span><strong>{money(Number(financialDashboard.ewallet_balance))}</strong></article>
+                      <div className="finance-balance-grid">
+                        <article className="finance-balance-card tone-blue">
+                          <span className="finance-card-icon"><Wallet size={18} /></span>
+                          <span className="finance-card-label">Saldo Awal Periode</span>
+                          <strong>{money(Number(financialDashboard.opening_balance_total))}</strong>
+                        </article>
+                        <article className="finance-balance-card tone-green">
+                          <span className="finance-card-icon"><Banknote size={18} /></span>
+                          <span className="finance-card-label">Pemasukan Kas</span>
+                          <strong>{money(Number(financialDashboard.income_cash))}</strong>
+                        </article>
+                        <article className="finance-balance-card tone-red">
+                          <span className="finance-card-icon"><TrendingDown size={18} /></span>
+                          <span className="finance-card-label">Pengeluaran Terbayar</span>
+                          <strong>{money(Number(financialDashboard.expense_total))}</strong>
+                        </article>
+                        <article className="finance-balance-card tone-purple">
+                          <span className="finance-card-icon"><Landmark size={18} /></span>
+                          <span className="finance-card-label">Saldo Akhir Periode</span>
+                          <strong>{money(Number(financialDashboard.closing_balance_total))}</strong>
+                        </article>
+                      </div>
+                      <div className="finance-secondary-grid">
+                        <article><span><ReceiptText size={14} /> Piutang pelanggan</span><strong>{money(Number(financialDashboard.receivable_total))}</strong></article>
+                        <article><span><CreditCard size={14} /> Utang belum dibayar</span><strong>{money(Number(financialDashboard.payable_total))}</strong></article>
+                        <article><span><Banknote size={14} /> Saldo kas</span><strong>{money(Number(financialDashboard.cash_balance))}</strong></article>
+                        <article><span><Landmark size={14} /> Saldo bank</span><strong>{money(Number(financialDashboard.bank_balance))}</strong></article>
+                        <article><span><QrCode size={14} /> Saldo QRIS</span><strong>{money(Number(financialDashboard.qris_balance))}</strong></article>
+                        <article><span><Smartphone size={14} /> Saldo e-wallet</span><strong>{money(Number(financialDashboard.ewallet_balance))}</strong></article>
                       </div>
                       {([
                         ['Pendapatan per kategori', financialDashboard.revenue_by_category],
@@ -3380,7 +3726,7 @@ function AdminApp() {
                         const entries = Object.entries((breakdown ?? {}) as Record<string, number>).sort((a, b) => Number(b[1]) - Number(a[1]))
                         const max = Math.max(1, ...entries.map(([, value]) => Math.abs(Number(value))))
                         return (
-                          <div className="finance-breakdown" key={String(title)}>
+                          <div className="finance-breakdown finance-breakdown-card" key={String(title)}>
                             <strong>{title}</strong>
                             {entries.length === 0 ? <span>Tidak ada data.</span> : entries.map(([label, value]) => (
                               <div className="finance-breakdown-row" key={label}>
@@ -3395,7 +3741,7 @@ function AdminApp() {
                     </>
                   )}
                   {['super_admin', 'owner'].includes(staffRole ?? '') && (
-                    <form className="daily-report-filters" onSubmit={saveOpeningBalances} key={JSON.stringify(openingBalances)}>
+                    <form className="daily-report-filters finance-opening-form" onSubmit={saveOpeningBalances} key={JSON.stringify(openingBalances)}>
                       <strong>Saldo awal (sebelum transaksi pertama dicatat)</strong>
                       {([['cash', 'Kas tunai'], ['bank', 'Bank'], ['qris', 'QRIS'], ['ewallet', 'E-wallet'], ['other', 'Lainnya']] as const).map(([account, label]) => (
                         <label key={account}>{label}
@@ -3407,7 +3753,7 @@ function AdminApp() {
                     </form>
                   )}
                   <button
-                    className="secondary-button"
+                    className="secondary-button finance-print-button"
                     type="button"
                     onClick={printFinancialReport}
                     disabled={dailyReportLoading || Boolean(dailyReportError)}
@@ -4314,11 +4660,27 @@ function AdminApp() {
               </section>
             )}
 
-            <section className="admin-stats finance-stats" data-page="admin-inventory">
-              <article><span>Barang aktif</span><strong>{inventoryItems.filter((item) => item.is_active).length}</strong></article>
-              <article><span>Stok minimum / habis</span><strong>{lowStockCount}</strong></article>
-              <article><span>Nilai stok berdasarkan biaya</span><strong>{money(inventoryCostValue)}</strong></article>
-              <article><span>Pemasok aktif</span><strong>{suppliers.length}</strong></article>
+            <section className="admin-stats finance-stats admin-overview-stats" data-page="admin-inventory">
+              <article className="tone-blue">
+                <span className="admin-stat-icon"><Boxes size={18} /></span>
+                <span className="admin-stat-label">Barang aktif</span>
+                <strong>{inventoryItems.filter((item) => item.is_active).length}</strong>
+              </article>
+              <article className="tone-red">
+                <span className="admin-stat-icon"><Clock size={18} /></span>
+                <span className="admin-stat-label">Stok minimum / habis</span>
+                <strong>{lowStockCount}</strong>
+              </article>
+              <article className="tone-green">
+                <span className="admin-stat-icon"><Banknote size={18} /></span>
+                <span className="admin-stat-label">Nilai stok berdasarkan biaya</span>
+                <strong>{money(inventoryCostValue)}</strong>
+              </article>
+              <article className="tone-purple">
+                <span className="admin-stat-icon"><Users size={18} /></span>
+                <span className="admin-stat-label">Pemasok aktif</span>
+                <strong>{suppliers.length}</strong>
+              </article>
             </section>
 
             <section className="admin-table-card" id="admin-inventory" data-page="admin-inventory">
