@@ -60,10 +60,10 @@ table{font:inherit;color:inherit}
 h2{font-size:9.5pt;margin:12px 0 5px;padding-left:6px;border-left:3px solid #C40023;text-transform:uppercase;break-after:avoid}
 .data{width:100%;border-collapse:collapse}
 .data th,.data td{border:1px solid #d9dee4;padding:4px 6px;vertical-align:top;overflow-wrap:anywhere}
-.data th{background:#1f2a3a;color:#fff;font-size:7pt;text-transform:uppercase}
+.data th{background:#1f2a3a;color:#fff;font-size:7pt;text-transform:uppercase;text-align:center}
 .data thead{display:table-header-group}
 .data tr{break-inside:avoid}
-.data .r{text-align:right;font-variant-numeric:tabular-nums}
+.data td.r{text-align:right;font-variant-numeric:tabular-nums}
 .data .n{width:8mm;text-align:center}
 .data .empty{text-align:center;font-style:italic;color:#59636e;padding:8px}
 .data .total td{font-weight:800;background:#edf1f5}
