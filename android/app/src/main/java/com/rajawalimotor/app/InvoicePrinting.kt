@@ -16,6 +16,15 @@ private fun dataUri(context: Context, resource: Int, mime: String): String {
     return "data:$mime;base64," + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
 }
 
+private fun Context.findActivity(): android.app.Activity? {
+    var current: Context = this
+    while (current is android.content.ContextWrapper) {
+        if (current is android.app.Activity) return current
+        current = current.baseContext
+    }
+    return null
+}
+
 // Format dokumen ada di shared/print/document.js, sama persis dengan web.
 private fun printSharedDocument(context: Context, kind: String, jobName: String, data: JSONObject) {
     val printManager = context.getSystemService(PrintManager::class.java)
@@ -43,6 +52,16 @@ private fun printSharedDocument(context: Context, kind: String, jobName: String,
     val webView = WebView(context)
     // Hanya memuat HTML lokal buatan aplikasi; semua data sudah di-escape oleh renderer.
     webView.settings.javaScriptEnabled = true
+    // WebView yang tidak terpasang ke jendela tidak dilukis oleh print adapter,
+    // sehingga PDF keluar kosong. Tempelkan 1x1 transparan selama proses cetak.
+    val activity = context.findActivity()
+    val container = activity?.findViewById<android.view.ViewGroup>(android.R.id.content)
+    if (container != null) {
+        webView.layoutParams = android.view.ViewGroup.LayoutParams(1, 1)
+        webView.alpha = 0f
+        container.addView(webView)
+        webView.onResume()
+    }
     var printStarted = false
     fun startPrint(view: WebView) {
         if (printStarted) return
@@ -56,9 +75,15 @@ private fun printSharedDocument(context: Context, kind: String, jobName: String,
                 .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
                 .build()
             printManager.print(jobName, view.createPrintDocumentAdapter(jobName), attributes)
+            // Print adapter merender halaman setelah dialog ditutup; beri waktu lalu bersihkan.
+            view.postDelayed({
+                container?.removeView(view)
+                view.destroy()
+            }, 120_000)
         } catch (error: Exception) {
             Log.e("RajawaliMotor", "Could not start print job.", error)
             Toast.makeText(context, "Dokumen gagal dibuka untuk dicetak.", Toast.LENGTH_LONG).show()
+            container?.removeView(view)
             view.destroy()
         }
     }
@@ -71,8 +96,12 @@ private fun printSharedDocument(context: Context, kind: String, jobName: String,
     }, "RajawaliPrintBridge")
     webView.webViewClient = object : WebViewClient() {
         override fun onPageFinished(view: WebView, url: String) {
-            // Cadangan bila skrip gagal: tetap cetak setelah konten pasti termuat.
-            view.postDelayed({ startPrint(view) }, 2500)
+            // Cadangan bila skrip gagal: cetak hanya jika konten benar-benar sudah ada.
+            view.postDelayed({
+                view.evaluateJavascript("document.body && document.body.childElementCount > 0") { result ->
+                    if (result == "true") startPrint(view)
+                }
+            }, 2500)
         }
     }
     webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
