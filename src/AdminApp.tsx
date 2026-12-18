@@ -354,6 +354,18 @@ function mapDmPreviewCounts(rows: { category?: string; record_count?: number; co
   return counts
 }
 
+async function functionErrorMessage(error: unknown, fallback: string): Promise<string> {
+  const context = (error as { context?: unknown } | null)?.context
+  if (context instanceof Response) {
+    try {
+      const payload = await context.clone().json() as { error?: unknown; message?: unknown }
+      const message = typeof payload.error === 'string' ? payload.error : typeof payload.message === 'string' ? payload.message : ''
+      if (message) return message
+    } catch { /* response body is not JSON */ }
+  }
+  return error instanceof Error && error.message ? error.message : fallback
+}
+
 const formatReportDate = (date: string, locale = 'id-ID') =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString(locale, {
     timeZone: 'UTC',
@@ -2712,7 +2724,8 @@ function AdminApp() {
       setAdminRefreshToken((current) => current + 1)
       void loadPaymentMethods()
     } catch (error) {
-      setDmError(`Reset belum dapat dijalankan: ${error instanceof Error ? error.message : 'Fungsi data-management belum diterapkan.'} Pastikan fungsi data-management sudah dideploy, lalu coba lagi.`)
+      const message = await functionErrorMessage(error, 'Fungsi data-management belum diterapkan.')
+      setDmError(`Reset belum dapat dijalankan: ${message}`)
     } finally {
       setDmBusy(false)
     }
