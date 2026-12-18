@@ -15,6 +15,8 @@ export async function printDocument(kind: 'invoice' | 'finance', data: Record<st
     logoUrl: absolute('/logo/rajawali-logo.png'),
   })
 
+  // Light DOM (bukan shadow DOM) agar hasil cetak sama di Chrome, Firefox, dan Safari.
+  // Saat print, hanya host ini yang ditampilkan; CSS aplikasi lain disembunyikan.
   const style = document.createElement('style')
   style.id = `${HOST_ID}-style`
   style.textContent = `${doc.pageCss}
@@ -22,20 +24,23 @@ export async function printDocument(kind: 'invoice' | 'finance', data: Record<st
 @media print{
   html,body{height:auto!important;min-height:0!important;margin:0!important;padding:0!important;background:#fff!important;overflow:visible!important}
   body>*:not(#${HOST_ID}){display:none!important}
-  #${HOST_ID}{all:initial;display:block!important}
+  #${HOST_ID}{display:block!important}
 }`
   const host = document.createElement('div')
   host.id = HOST_ID
-  const shadow = host.attachShadow({ mode: 'open' })
-  shadow.innerHTML = `<style>${doc.css}</style>${doc.body}`
+  host.innerHTML = `<style>${doc.css}</style>${doc.body}`
   document.head.append(style)
   document.body.append(host)
 
-  // Tunggu logo & font supaya PDF tidak tercetak dengan font cadangan.
-  await Promise.all([
-    document.fonts.load("400 12px 'RajawaliDoc'"),
-    document.fonts.load("800 12px 'RajawaliDoc'"),
-    ...[...shadow.querySelectorAll('img')].map((image) => image.decode()),
+  // Tunggu logo & font supaya PDF tidak tercetak dengan font cadangan,
+  // tetapi jangan pernah menggantung lebih dari 1,5 detik.
+  await Promise.race([
+    Promise.all([
+      document.fonts.load("400 12px 'RajawaliDoc'"),
+      document.fonts.load("800 12px 'RajawaliDoc'"),
+      ...[...host.querySelectorAll('img')].map((image) => image.decode()),
+    ]),
+    new Promise((resolve) => window.setTimeout(resolve, 1500)),
   ]).catch(() => undefined)
 
   window.addEventListener('afterprint', () => {

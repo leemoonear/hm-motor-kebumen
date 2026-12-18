@@ -24,41 +24,55 @@ private fun printSharedDocument(context: Context, kind: String, jobName: String,
         return
     }
     val renderer = context.assets.open("print/document.js").bufferedReader().use { it.readText() }
+        // document.js adalah ES module; di WebView dijalankan sebagai skrip biasa.
+        .replaceFirst("export function renderDocument", "function renderDocument")
     data.put("logoUrl", dataUri(context, R.raw.rajawali_logo, "image/png"))
     data.put("fontUrl", dataUri(context, R.raw.manrope, "font/ttf"))
     // "<" di-escape supaya teks dari database tidak bisa menutup tag <script>.
     val json = data.toString().replace("<", "\\u003c")
     val html = "<!doctype html><html lang=\"id\"><head><meta charset=\"utf-8\"></head><body style=\"margin:0\">" +
-        "<script type=\"module\">\n" + renderer + "\n" +
+        "<script>\n" + renderer + "\n" +
         "const doc = renderDocument('" + kind + "', " + json + ")\n" +
         "document.head.insertAdjacentHTML('beforeend', '<style>' + doc.pageCss + doc.css + '</style>')\n" +
         "document.body.innerHTML = doc.body\n" +
+        // Cetak hanya setelah font & logo benar-benar siap; jembatan JS memanggil sisi Kotlin.
+        "Promise.all([document.fonts ? document.fonts.ready : null, ...Array.from(document.images).map((img) => img.decode())])\n" +
+        "  .catch(() => undefined)\n" +
+        "  .then(() => { if (window.RajawaliPrintBridge) window.RajawaliPrintBridge.ready() })\n" +
         "</script></body></html>"
     val webView = WebView(context)
     // Hanya memuat HTML lokal buatan aplikasi; semua data sudah di-escape oleh renderer.
     webView.settings.javaScriptEnabled = true
     var printStarted = false
+    fun startPrint(view: WebView) {
+        if (printStarted) return
+        printStarted = true
+        try {
+            val attributes = PrintAttributes.Builder()
+                .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                .setResolution(PrintAttributes.Resolution("rajawali-motor", "NEW RAJAWALI MOTOR", 300, 300))
+                // Margin 14 mm sudah ada di dalam dokumen.
+                .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+                .build()
+            printManager.print(jobName, view.createPrintDocumentAdapter(jobName), attributes)
+        } catch (error: Exception) {
+            Log.e("RajawaliMotor", "Could not start print job.", error)
+            Toast.makeText(context, "Dokumen gagal dibuka untuk dicetak.", Toast.LENGTH_LONG).show()
+            view.destroy()
+        }
+    }
+    webView.addJavascriptInterface(object {
+        @android.webkit.JavascriptInterface
+        fun ready() {
+            // Dipanggil dari thread JS; kembali ke UI thread untuk membuka dialog cetak.
+            webView.post { startPrint(webView) }
+        }
+    }, "RajawaliPrintBridge")
     webView.webViewClient = object : WebViewClient() {
         override fun onPageFinished(view: WebView, url: String) {
-            if (printStarted) return
-            printStarted = true
-            // Beri waktu font & logo selesai dimuat sebelum dicetak.
-            view.postDelayed({
-                try {
-                    val attributes = PrintAttributes.Builder()
-                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                        .setResolution(PrintAttributes.Resolution("rajawali-motor", "NEW RAJAWALI MOTOR", 300, 300))
-                        // Margin 14 mm sudah ada di dalam dokumen.
-                        .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
-                        .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
-                        .build()
-                    printManager.print(jobName, view.createPrintDocumentAdapter(jobName), attributes)
-                } catch (error: Exception) {
-                    Log.e("RajawaliMotor", "Could not start print job.", error)
-                    Toast.makeText(context, "Dokumen gagal dibuka untuk dicetak.", Toast.LENGTH_LONG).show()
-                    view.destroy()
-                }
-            }, 500)
+            // Cadangan bila skrip gagal: tetap cetak setelah konten pasti termuat.
+            view.postDelayed({ startPrint(view) }, 2500)
         }
     }
     webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
