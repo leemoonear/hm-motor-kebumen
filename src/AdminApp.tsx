@@ -21,6 +21,10 @@ import { supabase } from './lib/supabase'
 import { APP_RELEASE } from './lib/app-release'
 import { buildFinancialXlsx, type FinancialCell } from './lib/financial-xlsx'
 import { buildFinancialDocx } from './lib/financial-docx'
+import {
+  buildFinancialRows,
+  normalizeIncomeEvents,
+} from './lib/financial-events'
 import { CUSTOMER_SERVICE_DISPLAY_NUMBER } from './lib/contact'
 import { bookingDisplayCode } from './lib/booking'
 import { calculatePaidForInvoice } from './lib/payment'
@@ -298,11 +302,8 @@ const toJakartaDay = (value: string | Date) => {
   const parts = jakartaParts(value)
   return `${parts.year}-${parts.month}-${parts.day}`
 }
-const toJakartaDateTime = (value: string | Date) => {
-  const parts = jakartaParts(value)
-  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`
-}
-const NON_REVENUE_INVOICE_STATUSES = ['Draft', 'Dibatalkan', 'Gagal', 'Refund']
+// NON_REVENUE_INVOICE_STATUSES ada di lib/financial-events (aturan yang
+// sama dengan view finance_income_events).
 // Kas keluar dicatat pada tanggal bayar; utang yang belum lunas memakai tanggal tagihan.
 const invoiceCustomerName = (invoice: { customer_name_snapshot?: string | null; booking_id?: string | null } | undefined, bookings: { id: string; name?: string | null }[]) =>
   invoice?.customer_name_snapshot?.trim() || bookings.find((booking) => booking.id === invoice?.booking_id)?.name?.trim() || '-'
@@ -1389,27 +1390,21 @@ function AdminApp() {
     setDailyReportRefresh((current) => current + 1)
   }
 
+  // Satu dataset pemasukan untuk PDF, Excel, dan Word; aturannya sama
+  // dengan view finance_income_events (pembayaran ledger + invoice lama
+  // tanpa baris pembayaran, tanpa duplikasi).
+  const financialIncomeEvents = () =>
+    normalizeIncomeEvents(invoicePayments, adminInvoices, (invoice) => invoiceCustomerName(invoice, adminBookings))
   // Sumber baris sama untuk Excel dan Word.
   const financialExportRows = () => {
     const headers = ['Jenis', 'Tanggal (WIB)', 'Nomor', 'Invoice', 'Pelanggan', 'Kategori', 'Metode', 'Status', 'Nominal', 'Catatan']
-    const rows: FinancialCell[][] = []
-    const inRange = (iso: string) => {
-      const date = toJakartaDay(iso)
-      return date >= dailyReportRange.start && date <= dailyReportRange.end
-    }
-    const methodName = (method: string) => paymentMethods.find(([value]) => value === method)?.[1] ?? method
-    invoicePayments
-      .filter((payment) => payment.status === 'paid' && inRange(payment.paid_at || payment.created_at))
-      .sort((left, right) => (left.paid_at || left.created_at).localeCompare(right.paid_at || right.created_at))
-      .forEach((payment) => rows.push(['Pemasukan', toJakartaDateTime(payment.paid_at || payment.created_at), payment.transaction_number || '', adminInvoices.find((i) => i.id === payment.invoice_id)?.invoice_number || '', invoiceCustomerName(adminInvoices.find((i) => i.id === payment.invoice_id), adminBookings), '', methodName(payment.payment_method), 'Terbayar', Number(payment.amount), payment.notes || payment.reference || '']))
-    expenses
-      .filter((expense) => expense.status !== 'voided' && inRange(expense.payment_status === 'unpaid' ? expense.incurred_at : expenseCashAt(expense)))
-      .sort((left, right) => (left.payment_status === 'unpaid' ? left.incurred_at : expenseCashAt(left)).localeCompare(right.payment_status === 'unpaid' ? right.incurred_at : expenseCashAt(right)))
-      .forEach((expense) => {
-        const unpaid = expense.payment_status === 'unpaid'
-        // Utang memakai jenis berbeda supaya tidak ikut total "Pengeluaran" (kas keluar) di Excel.
-        rows.push([unpaid ? 'Utang belum dibayar' : 'Pengeluaran', toJakartaDateTime(unpaid ? expense.incurred_at : expenseCashAt(expense)), expense.transaction_number || '', '', expense.recipient_name || '', expense.category, methodName(expense.payment_method), unpaid ? 'Belum dibayar' : 'Terbayar', Number(expense.amount), [expense.description, expense.notes].filter(Boolean).join(' · ')])
-      })
+    const rows: FinancialCell[][] = buildFinancialRows({
+      incomeEvents: financialIncomeEvents(),
+      expenses,
+      start: dailyReportRange.start,
+      end: dailyReportRange.end,
+      methodName: (method) => paymentMethods.find(([value]) => value === method)?.[1],
+    })
     return { headers, rows, amountColumn: 8 }
   }
   const exportPeriodLabel = () => `${dailyReportRange.start} s/d ${dailyReportRange.end}`
@@ -3004,17 +2999,9 @@ function AdminApp() {
     .reduce((sum, item) => sum + Number(item.line_total), 0)
   const currentMonthKey = getJakartaDateInput().slice(0, 7)
   const inCurrentMonth = (value: string) => toJakartaDay(value).slice(0, 7) === currentMonthKey
-  const monthlyRevenue =
-    invoicePayments
-      .filter((payment) => payment.status === 'paid' && inCurrentMonth(payment.paid_at || payment.created_at))
-      .reduce((sum, payment) => sum + Number(payment.amount), 0) +
-    adminInvoices
-      .filter((invoice) =>
-        !NON_REVENUE_INVOICE_STATUSES.includes(invoice.payment_status) &&
-        !invoicePayments.some((payment) => payment.invoice_id === invoice.id && payment.status === 'paid') &&
-        inCurrentMonth(invoice.created_at),
-      )
-      .reduce((sum, invoice) => sum + (invoice.payment_status === 'Dibayar' ? Number(invoice.amount) : Number(invoice.deposit_amount)), 0)
+  const monthlyRevenue = financialIncomeEvents()
+    .filter((event) => inCurrentMonth(event.date))
+    .reduce((sum, event) => sum + event.amount, 0)
   // Hanya kas keluar: pengeluaran void dan utang (belum dibayar) tidak dihitung.
   const monthlyExpenses = expenses
     .filter((expense) => expense.status !== 'voided' && (expense.payment_status ?? 'paid') === 'paid' && inCurrentMonth(expenseCashAt(expense)))
@@ -3032,16 +3019,13 @@ function AdminApp() {
       startDate: dailyReportRange.start,
       endDate: dailyReportRange.end,
       printedAt: new Date().toISOString(),
-      payments: invoicePayments.filter((payment) => payment.status === 'paid').map((payment) => {
-        const invoice = adminInvoices.find((candidate) => candidate.id === payment.invoice_id)
-        return {
-          date: payment.paid_at || payment.created_at,
-          amount: Number(payment.amount),
-          method: payment.payment_method,
-          invoice: invoice?.invoice_number || payment.transaction_number,
-          customer: invoice?.customer_name_snapshot || adminBookings.find((booking) => booking.id === invoice?.booking_id)?.name,
-        }
-      }),
+      payments: financialIncomeEvents().map((event) => ({
+        date: event.date,
+        amount: event.amount,
+        method: event.method,
+        invoice: event.invoiceNumber || event.reference,
+        customer: event.customer,
+      })),
       expenses: expenses.map((expense) => ({
         // Kas keluar dicatat pada tanggal bayar; utang memakai tanggal tagihan.
         date: expense.payment_status === 'unpaid' ? expense.incurred_at : expenseCashAt(expense),
@@ -3730,9 +3714,11 @@ function AdminApp() {
                         <article><span><Smartphone size={14} /> Saldo e-wallet</span><strong>{money(Number(financialDashboard.ewallet_balance))}</strong></article>
                       </div>
                       {([
-                        ['Pendapatan per kategori', financialDashboard.revenue_by_category],
-                        ['Pemasukan per metode', financialDashboard.income_by_method],
-                        ['Pengeluaran per kategori', financialDashboard.expense_by_category],
+                        // Basis berbeda: kategori dari item invoice memakai
+                        // tanggal TERBIT invoice, bukan tanggal kas diterima.
+                        ['Pendapatan invoice per kategori (tgl terbit)', financialDashboard.revenue_by_category],
+                        ['Pemasukan per metode (kas)', financialDashboard.income_by_method],
+                        ['Pengeluaran per kategori (kas)', financialDashboard.expense_by_category],
                       ] as [string, Record<string, number>][]).map(([title, breakdown]) => {
                         const entries = Object.entries((breakdown ?? {}) as Record<string, number>).sort((a, b) => Number(b[1]) - Number(a[1]))
                         const max = Math.max(1, ...entries.map(([, value]) => Math.abs(Number(value))))

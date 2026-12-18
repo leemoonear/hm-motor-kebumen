@@ -127,12 +127,13 @@ function financeBody(data) {
     return [longDate(date), num(sum(a)), a.length, num(sum(b)), b.length, num(sum(a) - sum(b))]
   })
 
-  // Saldo awal = saldo sekarang dikurangi arus kas sejak tanggal awal periode.
+  // Saldo yang dikirim dashboard adalah saldo AKHIR pada endDate.
+  // Saldo awal = saldo akhir - pemasukan periode + pengeluaran periode,
+  // sehingga transaksi setelah periode tidak pernah ikut mengurangi saldo awal.
   const total = balances
     ? ['cash', 'bank', 'qris', 'ewallet', 'other'].reduce((t, k) => t + Number(balances[k] || 0), 0)
     : null
-  const since = (row) => day(row.date) >= startDate
-  const opening = balances ? total - (sum(data.payments.filter(since)) - sum(paidExpenses.filter(since))) : null
+  const opening = balances ? total - totalIn + totalOut : null
   const bal = (value) => (value === null ? '—' : num(value))
 
   const two = [['Uraian'], ['Nominal (Rp)', 'r']]
@@ -182,7 +183,7 @@ ${table(two, [
     ['Dikurangi: total pengeluaran terbayar', num(totalOut)],
     [`<b>SALDO AKHIR PERIODE (${longDate(endDate)})</b>`, `<b>${bal(opening === null ? null : opening + totalIn - totalOut)}</b>`],
   ])}</div>
-<div class="keep"><h2>G. Posisi keuangan per ${longDate(data.printedAt)}</h2>
+<div class="keep"><h2>G. Posisi keuangan per ${longDate(endDate)}</h2>
 ${table([['Pos'], ['Nominal (Rp)', 'r']], position, 'Data saldo tidak tersedia.')}</div>
 <div class="keep"><div class="sign"><div class="place">Kebumen, ${longDate(data.printedAt)}</div>
 <div class="cols">${['Dibuat oleh', 'Diperiksa oleh', 'Disetujui oleh'].map((label) => `<div><b>${label}</b><div class="line">Nama / Jabatan</div></div>`).join('')}</div></div>
