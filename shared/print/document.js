@@ -45,12 +45,14 @@ table{font:inherit;color:inherit}
 .sheet{width:100%;border-collapse:collapse;table-layout:fixed}
 .sheet>thead>tr>td,.sheet>tfoot>tr>td{height:14mm}
 .sheet>tbody>tr>td{padding:0 14mm;vertical-align:top}
-.head{display:flex;align-items:center;gap:12px;padding-bottom:10px;border-bottom:2px solid #17202a}
-.head img{height:44px;width:auto}
-.head .shop{flex:1;font-size:8pt;color:#59636e}
-.head .shop strong{display:block;font-size:14pt;color:#17202a}
-.head .title{text-align:right;font-size:8pt;color:#59636e}
-.head .title strong{display:block;font-size:14pt;color:#C40023}
+.head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6mm;padding-bottom:10px;border-bottom:2px solid #17202a}
+.head .shop{display:flex;align-items:center;gap:2.5mm;min-width:0;font-size:7pt;line-height:1.4;color:#59636e}
+.head .shop img{height:38px;width:auto;flex:0 0 auto}
+.head .shop strong{display:block;font-size:10pt;line-height:1.2;color:#17202a}
+.head .kop{justify-self:center;text-align:center;white-space:nowrap}
+.head .kop strong{display:block;font-size:13pt;line-height:1.15;letter-spacing:.3px;color:#C40023}
+.head .kop span{display:block;margin-top:1px;font-size:8pt;font-weight:800;letter-spacing:2px;color:#17202a}
+.head .title{justify-self:end;text-align:right;font-size:7.5pt;line-height:1.45;color:#59636e}
 .meta{margin:10px 0;display:grid;grid-template-columns:38mm 1fr;row-gap:2px}
 .meta span{color:#59636e}
 .cards{display:flex;gap:8px;margin:10px 0}
@@ -88,9 +90,10 @@ const table = (columns, rows, emptyText, foot) => `<table class="data">
     ? rows.map((row) => `<tr>${row.map((cell, i) => `<td class="${columns[i][1] || ''}">${cell}</td>`).join('')}</tr>`).join('') + (foot || '')
     : `<tr><td class="empty" colspan="${columns.length}">${emptyText}</td></tr>`}</tbody></table>`
 
-const header = (logoUrl, title, lines) => `<div class="head"><img src="${esc(logoUrl)}" alt="">
-<div class="shop"><strong>${SHOP.name}</strong>${SHOP.address}<br>${SHOP.phone}</div>
-<div class="title"><strong>${title}</strong>${lines.join('<br>')}</div></div>`
+const header = (logoUrl, title, lines) => `<div class="head">
+<div class="shop"><img src="${esc(logoUrl)}" alt=""><div>${SHOP.address}<br>${SHOP.phone}</div></div>
+<div class="kop"><strong>${title}</strong><span>RAJAWALI MOTOR KEBUMEN</span></div>
+<div class="title">${lines.join('<br>')}</div></div>`
 
 const group = (rows, key) => {
   const map = new Map()
