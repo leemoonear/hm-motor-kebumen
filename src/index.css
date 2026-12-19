@@ -1415,7 +1415,6 @@ section[id^="admin-"] { scroll-margin-top: 24px; }
 }
 .admin-proposal-total span { font-weight: 800; }
 .admin-proposal-total small { color: #a4a6ad; font-size: 11px; }
-.admin-proposal-qris { width: min(100%, 240px); max-height: 260px; object-fit: contain; border-radius: 8px; background: #fff; }
 .admin-proposal-note { white-space: pre-line; overflow-wrap: anywhere; }
 .admin-proposal-attachment { display: grid; gap: 4px; }
 .admin-proposal-actions { display: grid; gap: 7px; padding-top: 4px; }

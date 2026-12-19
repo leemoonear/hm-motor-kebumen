@@ -2449,7 +2449,7 @@ private fun AdminBillingProposalCard(
                 else -> "Belum ada konfirmasi pembayaran"
             }
             Text(
-                "$statusText · ${if (proposal.paymentMethod == "qris") "QRIS" else "Transfer bank"} · $paymentStateText",
+                "$statusText · $paymentStateText",
                 color = if (proposal.paymentStatus == "verified" || proposal.adminPaymentStatus == "paid") {
                     SuccessTint
                 } else {
@@ -2457,25 +2457,6 @@ private fun AdminBillingProposalCard(
                 },
                 fontSize = 12.sp
             )
-            if (proposal.paymentInstructions.isNotBlank()) {
-                Text(proposal.paymentInstructions, color = Muted, fontSize = 12.sp)
-            }
-            if (proposal.qrisImageUrl.isNotBlank()) {
-                AsyncImage(
-                    model = proposal.qrisImageUrl,
-                    contentDescription = localizedUiText("Gambar QRIS penawaran"),
-                    modifier = Modifier.fillMaxWidth().height(170.dp),
-                    contentScale = ContentScale.Fit
-                )
-                StoredFileActions(
-                    fileName = "QRIS pembayaran",
-                    contentType = "image/jpeg",
-                    onOpen = { proposal.qrisImageUrl },
-                    onDownload = { destination ->
-                        writePublicDocument(context, proposal.qrisImageUrl, destination)
-                    }
-                )
-            }
             proposal.proofObjectPath?.let { path ->
                 StoredFileActions(
                     fileName = path.substringAfterLast('/'),

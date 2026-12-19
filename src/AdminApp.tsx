@@ -600,13 +600,9 @@ function AdminBillingProposalCard({
       </div>
       <div className="admin-proposal-total">
         <span>{'Total'} {formatRupiah(Number(proposal.amount))}</span>
-        <small>{proposal.payment_method === 'qris' ? 'QRIS' : 'Transfer bank'} · {paymentStateText}</small>
+        <small>{paymentStateText}</small>
       </div>
       {proposal.due_at && <small>{'Batas penawaran'} {new Date(proposal.due_at).toLocaleDateString(locale)}</small>}
-      {proposal.payment_instructions && <small className="admin-proposal-note">{proposal.payment_instructions}</small>}
-      {proposal.payment_method === 'qris' && proposal.qris_image_url && (
-        <img className="admin-proposal-qris" src={proposal.qris_image_url} alt="QRIS penawaran" />
-      )}
       {proposal.proof_object_path && (
         <PaymentFileActions
           fileName={proposal.proof_object_path.split('/').pop() || 'proposal-proof'}
