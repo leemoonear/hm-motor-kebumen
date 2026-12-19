@@ -1428,6 +1428,20 @@ function AdminApp() {
         } catch {
           if (active) setFinancialDashboardError('Dashboard keuangan belum tersedia. Terapkan migration 20261218130000_finance_integrity.sql.')
         }
+        // Sumber baris laporan dimuat ulang bersamaan dengan dashboard supaya
+        // peringatan integritas tidak membandingkan dashboard baru dengan
+        // daftar pembayaran/pengeluaran lama (mis. input dari perangkat lain).
+        const [paymentRefresh, expenseRefresh, manualRefresh, manualPayRefresh] = await Promise.all([
+          supabase.from('invoice_payments').select('id, invoice_id, amount, payment_method, status, provider, reference, receipt_object_path, created_at, transaction_number, paid_at, notes').order('created_at', { ascending: false }),
+          supabase.from('expenses').select('id, category, description, amount, payment_method, incurred_at, paid_at, transaction_number, supplier_id, recipient_name, attachment_path, status, payment_status, notes, void_reason').order('incurred_at', { ascending: false }),
+          supabase.from('manual_transactions').select(manualTransactionColumns).order('created_at', { ascending: false }),
+          supabase.from('manual_transaction_payments').select(manualTransactionPaymentColumns).order('paid_at', { ascending: false }),
+        ])
+        if (!active) return
+        if (!paymentRefresh.error) setInvoicePayments(paymentRefresh.data || [])
+        if (!expenseRefresh.error) setExpenses(expenseRefresh.data || [])
+        if (!manualRefresh.error) setManualTransactions((manualRefresh.data as ManualTransaction[] | null) ?? [])
+        if (!manualPayRefresh.error) setManualTransactionPayments((manualPayRefresh.data as ManualTransactionPayment[] | null) ?? [])
       } catch (error) {
         if (active) {
           setDailyReportError(error instanceof Error ? error.message : 'Laporan keuangan tidak dapat dimuat.')
@@ -3889,7 +3903,7 @@ function AdminApp() {
                     </p>
                   )}
                   {financialDashboardError && <p className="daily-report-error" role="alert">{financialDashboardError}</p>}
-                  {financialDashboard && (() => {
+                  {financialDashboard && !dailyReportLoading && (() => {
                     const rec = financialReconciliation()
                     if (!rec) return null
                     const delta = rec.opening - Number(financialDashboard.opening_balance_total)

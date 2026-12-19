@@ -168,6 +168,7 @@ import io.github.jan.supabase.realtime.realtime
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
@@ -974,6 +975,22 @@ fun RajawaliMotorNativeApp(activity: Activity) {
             runCustomerRequest({ accountError = it }) { ProfileData.signedAvatarUrl(path) }.orEmpty()
         }.orEmpty()
         dataLoading = false
+    }
+
+    // Instruksi pembayaran dapat dikirim/diubah admin kapan saja. Tabel ini
+    // tidak ada di publikasi realtime, jadi disegarkan berkala seperti web.
+    LaunchedEffect(customerId, sessionReady) {
+        if (!sessionReady || customerId == null) return@LaunchedEffect
+        while (true) {
+            delay(30_000)
+            try {
+                paymentInstructions = CustomerData.paymentInstructions()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w("RajawaliMotorCustomer", "Could not refresh payment instructions.", error)
+            }
+        }
     }
 
     LaunchedEffect(customerId, sessionReady) {
@@ -3467,7 +3484,10 @@ private fun AccountScreen(
                         invoice = invoice,
                         booking = bookings.find { it.id == invoice.bookingId },
                         proposal = proposalByInvoice[invoice.id],
-                        instruction = paymentInstructions.firstOrNull { it.invoiceId == invoice.id },
+                        instruction = paymentInstructions.firstOrNull { it.invoiceId == invoice.id }
+                            ?: proposalByInvoice[invoice.id]?.let { linked ->
+                                paymentInstructions.firstOrNull { it.proposalId == linked.id }
+                            },
                         invoiceItems = invoiceItems.filter { it.invoiceId == invoice.id },
                         invoicePayments = invoicePayments.filter { it.invoiceId == invoice.id },
                         paymentProofs = paymentProofs.filter { it.invoiceId == invoice.id },

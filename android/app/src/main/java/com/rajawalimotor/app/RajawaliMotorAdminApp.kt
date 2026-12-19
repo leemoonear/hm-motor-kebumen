@@ -1558,6 +1558,9 @@ private fun AdminDashboard(
         } finally {
             dailyReportLoading = false
         }
+        // Daftar sumber (pembayaran/pengeluaran/manual) ikut disegarkan agar
+        // rekonsiliasi tidak membandingkan dashboard baru dengan data lama.
+        onRefreshData()
     }
 
     LaunchedEffect(userId, selectedTab, sessionReady) {
@@ -1791,7 +1794,7 @@ private fun AdminDashboard(
                                         onPreset = { applyReportPreset(it) },
                                         onExportExcel = { buildFinancialXlsx() },
                                         onExportWord = { buildFinancialDocx() },
-                                        integrityWarning = financialDashboard?.let { dash ->
+                                        integrityWarning = if (dataLoading) "" else financialDashboard?.let { dash ->
                                             val (_, reportRows, amountColumn) = financialReportRows()
                                             val (opening, _, _) = reconciliationFor(reportRows, amountColumn, dash.closingBalanceTotal)
                                             val delta = opening - dash.openingBalanceTotal
