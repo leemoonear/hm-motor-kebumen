@@ -4195,7 +4195,25 @@ private fun InvoiceCard(
             }
             if (invoice.paymentStatus == "Dibayar") {
                 OutlinedButton(
-                    onClick = { printInvoicePdf(context, invoice, booking, invoiceItems, paidAmount) },
+                    onClick = {
+                        printInvoicePdf(
+                            context = context,
+                            invoice = invoice,
+                            booking = booking,
+                            items = invoiceItems,
+                            paidAmount = paidAmount,
+                            payments = invoicePayments,
+                            bankLabel = instruction?.let {
+                                listOfNotNull(
+                                    it.providerName,
+                                    it.accountNumber,
+                                    it.accountName?.takeIf(String::isNotBlank)?.let { name -> "a.n. $name" }
+                                ).joinToString(" · ")
+                            }.orEmpty(),
+                            instructions = instruction?.notes.orEmpty(),
+                            issuerName = "NEW RAJAWALI MOTOR"
+                        )
+                    },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Filled.Print, contentDescription = null, tint = BrandRed)
