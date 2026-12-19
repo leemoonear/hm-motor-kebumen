@@ -834,6 +834,7 @@ function AdminApp() {
   const [dailyReportLoading, setDailyReportLoading] = useState(false)
   const [dailyReportError, setDailyReportError] = useState('')
   const [financialDashboard, setFinancialDashboard] = useState<FinancialDashboard | null>(null)
+  const [financialDashboardRange, setFinancialDashboardRange] = useState<{ start: string; end: string } | null>(null)
   const [financialDashboardError, setFinancialDashboardError] = useState('')
   const [openingBalances, setOpeningBalances] = useState<Record<string, number>>({})
   const [openingBusy, setOpeningBusy] = useState(false)
@@ -1415,10 +1416,12 @@ function AdminApp() {
           if (!active) return
           if (dashError) {
             setFinancialDashboard(null)
+            setFinancialDashboardRange(null)
             setFinancialDashboardError('Dashboard keuangan belum tersedia. Terapkan migration 20261218130000_finance_integrity.sql.')
           } else {
             const row = (Array.isArray(dashData) ? dashData[0] : dashData) as FinancialDashboard | null
             setFinancialDashboard(row ?? null)
+            setFinancialDashboardRange({ start: dailyReportRange.start, end: dailyReportRange.end })
             setFinancialDashboardError('')
             const { data: openingData } = await supabase.from('finance_opening_balances').select('account, amount')
             if (active && Array.isArray(openingData)) {
@@ -1426,7 +1429,10 @@ function AdminApp() {
             }
           }
         } catch {
-          if (active) setFinancialDashboardError('Dashboard keuangan belum tersedia. Terapkan migration 20261218130000_finance_integrity.sql.')
+          if (active) {
+            setFinancialDashboardRange(null)
+            setFinancialDashboardError('Dashboard keuangan belum tersedia. Terapkan migration 20261218130000_finance_integrity.sql.')
+          }
         }
         // Sumber baris laporan dimuat ulang bersamaan dengan dashboard supaya
         // peringatan integritas tidak membandingkan dashboard baru dengan
@@ -3903,7 +3909,10 @@ function AdminApp() {
                     </p>
                   )}
                   {financialDashboardError && <p className="daily-report-error" role="alert">{financialDashboardError}</p>}
-                  {financialDashboard && !dailyReportLoading && (() => {
+                  {financialDashboard && !dailyReportLoading
+                    && financialDashboardRange?.start === dailyReportRange.start
+                    && financialDashboardRange?.end === dailyReportRange.end
+                    && (() => {
                     const rec = financialReconciliation()
                     if (!rec) return null
                     const delta = rec.opening - Number(financialDashboard.opening_balance_total)

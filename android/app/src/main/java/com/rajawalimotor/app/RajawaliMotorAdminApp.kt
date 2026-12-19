@@ -1358,6 +1358,7 @@ private fun AdminDashboard(
     var dailyReportLoading by remember { mutableStateOf(false) }
     var dailyReportError by remember { mutableStateOf("") }
     var financialDashboard by remember { mutableStateOf<FinancialDashboardRecord?>(null) }
+    var financialDashboardRange by remember { mutableStateOf<Pair<String, String>?>(null) }
     var financialDashboardError by remember { mutableStateOf("") }
     var editingInvoiceId by rememberSaveable { mutableStateOf<String?>(null) }
     var supportConversations by remember { mutableStateOf<List<SupportConversationRecord>>(emptyList()) }
@@ -1543,11 +1544,13 @@ private fun AdminDashboard(
             dailyReport = AdminData.dailyFinancialSummary(reportStartDate, reportEndDate)
             try {
                 financialDashboard = AdminData.getFinancialDashboard(reportStartDate, reportEndDate)
+                financialDashboardRange = reportStartDate to reportEndDate
                 financialDashboardError = ""
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 financialDashboard = null
+                financialDashboardRange = null
                 financialDashboardError = "Dashboard keuangan v2 belum tersedia sampai migration keuangan diterapkan."
             }
         } catch (error: CancellationException) {
@@ -1794,7 +1797,7 @@ private fun AdminDashboard(
                                         onPreset = { applyReportPreset(it) },
                                         onExportExcel = { buildFinancialXlsx() },
                                         onExportWord = { buildFinancialDocx() },
-                                        integrityWarning = if (dataLoading) "" else financialDashboard?.let { dash ->
+                                        integrityWarning = if (dataLoading || dailyReportLoading || financialDashboardRange != (reportStartDate to reportEndDate)) "" else financialDashboard?.let { dash ->
                                             val (_, reportRows, amountColumn) = financialReportRows()
                                             val (opening, _, _) = reconciliationFor(reportRows, amountColumn, dash.closingBalanceTotal)
                                             val delta = opening - dash.openingBalanceTotal
