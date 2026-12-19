@@ -805,6 +805,7 @@ function AdminApp() {
   const [proposalError, setProposalError] = useState('')
   const [proposalFormBusy, setProposalFormBusy] = useState(false)
   const [expenses, setExpenses] = useState<Expense[]>([])
+  const [archivedHistory, setArchivedHistory] = useState<Set<string>>(new Set())
   const [manualTransactions, setManualTransactions] = useState<ManualTransaction[]>([])
   const [manualTransactionItems, setManualTransactionItems] = useState<ManualTransactionItem[]>([])
   const [manualTransactionPayments, setManualTransactionPayments] = useState<ManualTransactionPayment[]>([])
@@ -1230,6 +1231,7 @@ function AdminApp() {
         } catch { /* ignore: archive filtering is best-effort */ }
         if (!active) return
       }
+      setArchivedHistory(archivedKeys)
       if (bookingResult.error) {
         setAdminError(bookingResult.error.message)
         setAdminBookings([])
@@ -1250,7 +1252,7 @@ function AdminApp() {
       if (paymentResult.error) {
         setAdminError(paymentResult.error.message)
         setInvoicePayments([])
-      } else setInvoicePayments((paymentResult.data || []).filter((payment) => !archivedKeys.has(`invoice_payment:${payment.id}`)))
+      } else setInvoicePayments(paymentResult.data || [])
       if (proofResult.error) {
         setAdminError(proofResult.error.message)
         setPaymentProofs([])
@@ -1262,7 +1264,7 @@ function AdminApp() {
       if (expenseResult.error) {
         setAdminError(expenseResult.error.message)
         setExpenses([])
-      } else setExpenses((expenseResult.data || []).filter((expense) => !archivedKeys.has(`expense:${expense.id}`)))
+      } else setExpenses(expenseResult.data || [])
       if (inventoryResult.error) {
         setAdminError(inventoryResult.error.message)
         setInventoryItems([])
@@ -3295,7 +3297,9 @@ function AdminApp() {
   }, 0)
   const canManageInvoices = staffRole !== 'mekanik' && staffRole !== 'mechanic'
   const canVoidPayments = ['super_admin', 'owner', 'manager', 'admin'].includes(staffRole ?? '')
-  const visiblePayments = invoicePayments.filter((payment) => payment.status !== 'voided')
+  const visiblePayments = invoicePayments.filter((payment) =>
+    payment.status !== 'voided' && !archivedHistory.has(`invoice_payment:${payment.id}`))
+  const visibleExpenses = expenses.filter((expense) => !archivedHistory.has(`expense:${expense.id}`))
   const canManageInventory = ['super_admin', 'owner', 'manager', 'admin'].includes(staffRole ?? '')
   const lowStockCount = inventoryItems.filter((item) =>
     item.is_active && Number(item.stock_on_hand) <= Number(item.reorder_point),
@@ -4817,7 +4821,7 @@ function AdminApp() {
 
             {['super_admin', 'owner', 'manager', 'admin'].includes(staffRole) && (
               <section className="admin-table-card" data-page="admin-expenses">
-                <div className="admin-table-heading"><h2>Pengeluaran operasional</h2><span>{expenses.length} catatan</span></div>
+                <div className="admin-table-heading"><h2>Pengeluaran operasional</h2><span>{visibleExpenses.length} catatan</span></div>
                 <form className="admin-invoice-form" onSubmit={(event) => { void recordExpense(event) }}>
                   <div className="admin-invoice-amounts">
                     <label>Kategori
@@ -4864,11 +4868,11 @@ function AdminApp() {
                     {expenseBusy ? 'Menyimpan pengeluaran...' : 'Catat pengeluaran'}
                   </button>
                 </form>
-                {expenses.length > 0 && (
+                {visibleExpenses.length > 0 && (
                   <div className="admin-table-wrap">
                     <table className="admin-table">
                       <thead><tr><th>Tanggal</th><th>Kode</th><th>Kategori</th><th>Uraian</th><th>Penerima</th><th>Metode</th><th>Status</th><th>Nominal</th><th>Aksi</th></tr></thead>
-                      <tbody>{expenses.map((expense) => (
+                      <tbody>{visibleExpenses.map((expense) => (
                         <tr key={expense.id}>
                           <td>{new Date(expense.incurred_at).toLocaleDateString(locale)}</td>
                           <td>{expense.transaction_number || '—'}</td>

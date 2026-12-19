@@ -129,4 +129,73 @@ class FinanceEventsTest {
         assertEquals(50_000.0, expense, 0.0)
         assertEquals(1_000_000.0, opening + income - expense, 0.0)
     }
+
+    private fun manualTransaction(
+        id: String = "mtx-1",
+        kind: String = "income",
+        status: String = "recorded",
+        total: Double = 300_000.0,
+        paid: Double = 100_000.0,
+        paymentStatus: String = "partial"
+    ) = ManualTransactionRecord(
+        id = id,
+        transactionNumber = "RJW-MAN-IN-202612-00001",
+        kind = kind,
+        status = status,
+        customerName = "Walk-in Budi",
+        description = "Servis berkala",
+        totalAmount = total,
+        paidAmount = paid,
+        paymentStatus = paymentStatus,
+        createdAt = "2026-12-09T03:00:00Z"
+    )
+
+    private fun manualPayment(
+        id: String = "mp-1",
+        transactionId: String = "mtx-1",
+        amount: Double = 100_000.0,
+        status: String = "paid"
+    ) = ManualTransactionPaymentRecord(
+        id = id,
+        transactionId = transactionId,
+        amount = amount,
+        paymentMethod = "cash",
+        status = status,
+        paidAt = "2026-12-09T04:00:00Z"
+    )
+
+    @Test
+    fun manualIncomeOnlyCountsReceivedPayments() {
+        val events = manualIncomeEvents(listOf(manualTransaction()), listOf(manualPayment()))
+        assertEquals(1, events.size)
+        assertEquals(100_000.0, events[0].amount, 0.0)
+        assertEquals("manual", events[0].source)
+    }
+
+    @Test
+    fun manualVoidedPaymentOrTransactionIsExcluded() {
+        assertTrue(
+            manualIncomeEvents(
+                listOf(manualTransaction()),
+                listOf(manualPayment(status = "voided"))
+            ).isEmpty()
+        )
+        assertTrue(
+            manualIncomeEvents(
+                listOf(manualTransaction(status = "voided")),
+                listOf(manualPayment())
+            ).isEmpty()
+        )
+    }
+
+    @Test
+    fun manualUnpaidExpenseStaysLiabilityNotCash() {
+        val transaction = manualTransaction(kind = "expense", paid = 0.0, paymentStatus = "unpaid")
+        assertTrue(manualExpenseCash(listOf(transaction), emptyList()).isEmpty())
+        val liabilities = manualUnpaidExpenses(listOf(transaction))
+        assertEquals(1, liabilities.size)
+        val (paid, unpaid) = splitExpenses(liabilities)
+        assertTrue(paid.isEmpty())
+        assertEquals(1, unpaid.size)
+    }
 }

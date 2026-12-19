@@ -224,6 +224,8 @@ fun RajawaliMotorAdminApp() {
     var paymentProofs by remember { mutableStateOf<List<PaymentProofRecord>>(emptyList()) }
     var billingProposals by remember { mutableStateOf<List<BillingProposalRecord>>(emptyList()) }
     var expenses by remember { mutableStateOf<List<ExpenseRecord>>(emptyList()) }
+    var manualTransactions by remember { mutableStateOf<List<ManualTransactionRecord>>(emptyList()) }
+    var manualTransactionPayments by remember { mutableStateOf<List<ManualTransactionPaymentRecord>>(emptyList()) }
     var suppliers by remember { mutableStateOf<List<SupplierRecord>>(emptyList()) }
     var inventoryItems by remember { mutableStateOf<List<InventoryItemRecord>>(emptyList()) }
     var inventoryMovements by remember { mutableStateOf<List<InventoryMovementRecord>>(emptyList()) }
@@ -266,6 +268,8 @@ fun RajawaliMotorAdminApp() {
             billingProposals = AdminData.billingProposals()
             paymentSettings = AdminData.paymentSettings()
             expenses = AdminData.expenses()
+            manualTransactions = AdminData.manualTransactions()
+            manualTransactionPayments = AdminData.manualTransactionPayments()
             suppliers = AdminData.suppliers()
             inventoryItems = AdminData.inventoryItems()
             inventoryMovements = AdminData.inventoryMovements()
@@ -308,6 +312,8 @@ fun RajawaliMotorAdminApp() {
             paymentProofs = emptyList()
             billingProposals = emptyList()
             expenses = emptyList()
+            manualTransactions = emptyList()
+            manualTransactionPayments = emptyList()
             suppliers = emptyList()
             inventoryItems = emptyList()
             inventoryMovements = emptyList()
@@ -508,6 +514,8 @@ fun RajawaliMotorAdminApp() {
                     paymentSettings = paymentSettings,
                     staffMembers = staffMembers,
                     expenses = expenses,
+                    manualTransactions = manualTransactions,
+                    manualTransactionPayments = manualTransactionPayments,
                     suppliers = suppliers,
                     inventoryItems = inventoryItems,
                     inventoryMovements = inventoryMovements,
@@ -1203,6 +1211,8 @@ private fun AdminDashboard(
     paymentSettings: PaymentSettingsRecord,
     staffMembers: List<StaffMemberRecord>,
     expenses: List<ExpenseRecord>,
+    manualTransactions: List<ManualTransactionRecord> = emptyList(),
+    manualTransactionPayments: List<ManualTransactionPaymentRecord> = emptyList(),
     suppliers: List<SupplierRecord>,
     inventoryItems: List<InventoryItemRecord>,
     inventoryMovements: List<InventoryMovementRecord>,
@@ -1454,7 +1464,7 @@ private fun AdminDashboard(
                 ?: invoice?.bookingId?.let { id -> bookings.firstOrNull { it.id == id }?.name }
                 ?: ""
         },
-    )
+    ) + manualIncomeEvents(manualTransactions, manualTransactionPayments)
 
     fun financialReportRows(): Triple<List<String>, List<List<Any?>>, Int> {
         val headers = listOf("Jenis", "Tanggal (WIB)", "Nomor", "Invoice", "Pelanggan", "Kategori", "Metode", "Status", "Nominal", "Catatan")
@@ -1469,7 +1479,11 @@ private fun AdminDashboard(
             .forEach { event ->
                 rows += listOf<Any?>("Pemasukan", wibStamp(event.date), event.reference, event.invoiceNumber, event.customer, "", methodName(event.method), "Terbayar", event.amount, event.notes)
             }
-        val (paidExpenses, unpaidExpenses) = splitExpenses(expenses)
+        val (paidExpenses, unpaidExpenses) = splitExpenses(
+            expenses +
+                manualExpenseCash(manualTransactions, manualTransactionPayments) +
+                manualUnpaidExpenses(manualTransactions)
+        )
         paidExpenses
             .filter { inReportRange(expenseEventDate(it), reportStartDate, reportEndDate) }
             .sortedBy { expenseEventDate(it) }
@@ -1793,6 +1807,8 @@ private fun AdminDashboard(
                                                 invoices = invoices,
                                                 bookings = bookings,
                                                 expenses = expenses,
+                                                manualTransactions = manualTransactions,
+                                                manualTransactionPayments = manualTransactionPayments,
                                                 dashboard = financialDashboard
                                             )
                                         }

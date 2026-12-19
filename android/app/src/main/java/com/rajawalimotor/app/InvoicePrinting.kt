@@ -174,13 +174,20 @@ fun printFinancialReportPdf(
     invoices: List<InvoiceRecord>,
     bookings: List<BookingRecord>,
     expenses: List<ExpenseRecord>,
+    manualTransactions: List<ManualTransactionRecord> = emptyList(),
+    manualTransactionPayments: List<ManualTransactionPaymentRecord> = emptyList(),
     dashboard: FinancialDashboardRecord?
 ) {
     val incomeEvents = normalizeIncomeEvents(payments, invoices) { invoice ->
         invoice?.customerNameSnapshot?.takeIf { it.isNotBlank() }
             ?: invoice?.bookingId?.let { id -> bookings.firstOrNull { it.id == id }?.name }
             ?: ""
-    }
+    } + manualIncomeEvents(manualTransactions, manualTransactionPayments)
+    // Sumber pengeluaran sama dengan dashboard: pengeluaran admin + kas manual
+    // + utang manual yang belum dibayar (utang tidak mengurangi kas).
+    val allExpenses = expenses +
+        manualExpenseCash(manualTransactions, manualTransactionPayments) +
+        manualUnpaidExpenses(manualTransactions)
     val data = JSONObject()
         .put("startDate", startDate)
         .put("endDate", endDate)
@@ -193,7 +200,7 @@ fun printFinancialReportPdf(
                 .put("invoice", event.invoiceNumber.ifEmpty { event.reference })
                 .put("customer", event.customer)
         }))
-        .put("expenses", rows(expenses.map { expense ->
+        .put("expenses", rows(allExpenses.map { expense ->
             JSONObject()
                 // Kas keluar dicatat pada tanggal bayar; utang memakai tanggal tagihan.
                 .put("date", if (expense.paymentStatus == "unpaid") expense.incurredAt else expenseEventDate(expense))

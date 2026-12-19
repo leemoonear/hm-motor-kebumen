@@ -88,6 +88,81 @@ fun splitExpenses(expenses: List<ExpenseRecord>): Pair<List<ExpenseRecord>, List
         active.filter { it.paymentStatus == "unpaid" }
 }
 
+/**
+ * Pembayaran transaksi manual yang benar-benar diterima -> baris pemasukan.
+ * Sama dengan cabang manual pada view finance_income_events.
+ */
+fun manualIncomeEvents(
+    transactions: List<ManualTransactionRecord>,
+    payments: List<ManualTransactionPaymentRecord>,
+): List<FinanceIncomeEvent> {
+    val byId = transactions.associateBy { it.id }
+    return payments.filter { it.status == "paid" }.mapNotNull { payment ->
+        val transaction = byId[payment.transactionId] ?: return@mapNotNull null
+        if (transaction.status != "recorded" || transaction.kind != "income") return@mapNotNull null
+        FinanceIncomeEvent(
+            source = "manual",
+            date = payment.paidAt,
+            amount = payment.amount,
+            method = payment.paymentMethod,
+            invoiceId = "",
+            invoiceNumber = transaction.transactionNumber,
+            customer = transaction.customerName ?: "-",
+            reference = payment.reference ?: transaction.transactionNumber,
+            notes = listOfNotNull(transaction.description, payment.notes)
+                .filter(String::isNotBlank).joinToString(" · "),
+        )
+    }
+}
+
+/** Pembayaran transaksi manual untuk pengeluaran -> bentuk ExpenseRecord (kas keluar). */
+fun manualExpenseCash(
+    transactions: List<ManualTransactionRecord>,
+    payments: List<ManualTransactionPaymentRecord>,
+): List<ExpenseRecord> {
+    val byId = transactions.associateBy { it.id }
+    return payments.filter { it.status == "paid" }.mapNotNull { payment ->
+        val transaction = byId[payment.transactionId] ?: return@mapNotNull null
+        if (transaction.status != "recorded" || transaction.kind != "expense") return@mapNotNull null
+        ExpenseRecord(
+            id = payment.id,
+            category = transaction.category ?: "Lainnya",
+            description = transaction.description,
+            amount = payment.amount,
+            paymentMethod = payment.paymentMethod,
+            incurredAt = payment.paidAt,
+            paidAt = payment.paidAt,
+            transactionNumber = transaction.transactionNumber,
+            recipientName = transaction.customerName,
+            status = "recorded",
+            paymentStatus = "paid",
+            notes = payment.notes,
+        )
+    }
+}
+
+/** Sisa transaksi manual pengeluaran yang belum dibayar -> utang, bukan kas keluar. */
+fun manualUnpaidExpenses(transactions: List<ManualTransactionRecord>): List<ExpenseRecord> =
+    transactions
+        .filter { it.kind == "expense" && it.status == "recorded" && it.paymentStatus != "paid" }
+        .map { transaction ->
+            ExpenseRecord(
+                id = transaction.id,
+                category = transaction.category ?: "Lainnya",
+                description = transaction.description,
+                amount = transaction.remaining,
+                paymentMethod = "other",
+                incurredAt = transaction.createdAt,
+                paidAt = null,
+                transactionNumber = transaction.transactionNumber,
+                recipientName = transaction.customerName,
+                status = "recorded",
+                paymentStatus = "unpaid",
+                notes = transaction.notes,
+            )
+        }
+        .filter { it.amount > 0 }
+
 private val WIB: ZoneId = ZoneId.of("Asia/Jakarta")
 private val STAMP_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
