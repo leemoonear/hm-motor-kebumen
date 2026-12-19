@@ -9,8 +9,8 @@
 // Customers download from these URLs and install over the previous version
 // (same signing certificate, so app data is preserved).
 export const APP_RELEASE = {
-  versionName: '2.4.9',
-  versionCode: 18,
+  versionName: '2.5.0',
+  versionCode: 19,
   updatedAt: '19 Desember 2026',
   customerApkUrl: '/download/NEW-RAJAWALI-MOTOR-CUSTOMER-release.apk',
   adminApkUrl: '/download/NEW-RAJAWALI-MOTOR-ADMIN-release.apk',
