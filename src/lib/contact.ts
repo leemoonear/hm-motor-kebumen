@@ -3,3 +3,4 @@ export const WORKSHOP_ADDRESS = 'Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, 
 export const WORKSHOP_MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=-7.665361,109.661494'
 export const CUSTOMER_SERVICE_WHATSAPP = '6281213429736'
 export const CUSTOMER_SERVICE_DISPLAY_NUMBER = '0812-1342-9736'
+export const WORKSHOP_EMAIL = 'cvrajawaliperkasa888@gmail.com'

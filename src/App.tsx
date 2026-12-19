@@ -4,7 +4,7 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import PaymentFileActions from './PaymentFileActions'
 import { supabase } from './lib/supabase'
 import { APP_RELEASE } from './lib/app-release'
-import { CUSTOMER_SERVICE_DISPLAY_NUMBER, CUSTOMER_SERVICE_WHATSAPP } from './lib/contact'
+import { CUSTOMER_SERVICE_DISPLAY_NUMBER, CUSTOMER_SERVICE_WHATSAPP, WORKSHOP_EMAIL } from './lib/contact'
 import { bookingDisplayCode, createBookingId, withServerBookingCode } from './lib/booking'
 import { calculatePaidForInvoice } from './lib/payment'
 import { createPaymentContactLink, emptyPaymentSettings, paymentMethodColumns, type PaymentMethodRow, type PaymentSettings } from './lib/payment-settings'
@@ -21,6 +21,7 @@ import {
   Clock3,
   Disc3,
   Droplet,
+  Mail,
   Menu,
   MapPin,
   MessageCircle,
@@ -1309,6 +1310,10 @@ function App() {
                 <span className="contact-icon"><Phone size={20} /></span>
                 <span><small>Customer Service</small>{customerServiceDisplayNumber}</span>
               </a>
+              <a href={`mailto:${WORKSHOP_EMAIL}`}>
+                <span className="contact-icon"><Mail size={20} /></span>
+                <span><small>Email</small>{WORKSHOP_EMAIL}</span>
+              </a>
               <div>
                 <span className="contact-icon"><Clock3 size={20} /></span>
                 <span><small>Jam operasional</small>Senin – Sabtu, 08.00 – 17.00</span>
@@ -1324,7 +1329,7 @@ function App() {
       <footer>
         <a className="brand brand-footer" href="#"><span className="brand-mark"><img className="brand-logo-light" src="/logo/rajawali-logo-animated.svg" alt="" /><img className="brand-logo-dark" src="/logo/rajawali-logo-dark-animated.svg" alt="" /></span></a>
         <p>Profesional dalam Perawatan, Terpercaya dalam Pelayanan.</p>
-        <p>Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia · WhatsApp {customerServiceDisplayNumber}</p>
+        <p>Jl. Kusuma No. 79, sebelah Jadi Baru, Kebumen, Indonesia · WhatsApp {customerServiceDisplayNumber} · Email <a href={`mailto:${WORKSHOP_EMAIL}`}>{WORKSHOP_EMAIL}</a></p>
         <p><a href="/privacy.html">Privacy Policy</a> · <a href="/privacy.html#penghapusan-akun">Penghapusan Akun</a></p>
         <span>© {currentYear} NEW RAJAWALI MOTOR</span>
       </footer>
