@@ -214,6 +214,35 @@ data class PaymentProofRecord(
     @SerialName("created_at") val createdAt: String
 )
 
+// Instruksi pembayaran KHUSUS satu transaksi (invoice/penawaran/manual).
+// Metode pembayaran umum di beranda tidak dipakai sebagai pengganti.
+@Serializable
+data class PaymentInstructionRecord(
+    val id: String,
+    @SerialName("invoice_id") val invoiceId: String? = null,
+    @SerialName("proposal_id") val proposalId: String? = null,
+    @SerialName("manual_transaction_id") val manualTransactionId: String? = null,
+    val method: String,
+    @SerialName("provider_name") val providerName: String? = null,
+    @SerialName("account_number") val accountNumber: String? = null,
+    @SerialName("account_name") val accountName: String? = null,
+    val amount: Double? = null,
+    val notes: String? = null,
+    @SerialName("attachment_path") val attachmentPath: String? = null,
+    @SerialName("is_active") val isActive: Boolean = true,
+    @SerialName("updated_at") val updatedAt: String = ""
+) {
+    val methodLabel: String
+        get() = when (method) {
+            "bank_transfer" -> "Transfer bank"
+            "qris" -> "QRIS"
+            "e_wallet" -> "E-wallet"
+            "cash" -> "Tunai"
+            "midtrans" -> "Pembayaran online"
+            else -> providerName ?: method
+        }
+}
+
 @Serializable
 data class ArchivedHistoryRecord(
     @SerialName("record_type") val recordType: String,
@@ -393,6 +422,15 @@ object CustomerData {
         SupabaseBackend.client.from("payment_proofs").select()
             .decodeList<PaymentProofRecord>()
             .sortedByDescending(PaymentProofRecord::createdAt)
+
+    suspend fun paymentInstructions(): List<PaymentInstructionRecord> =
+        SupabaseBackend.client.from("payment_instructions").select {
+            filter { eq("is_active", true) }
+        }.decodeList<PaymentInstructionRecord>()
+
+    suspend fun signedPaymentInstructionAttachmentUrl(objectPath: String): String =
+        SupabaseBackend.client.storage.from("payment-instruction-attachments")
+            .createSignedUrl(path = objectPath, expiresIn = 5.minutes)
 
     suspend fun submitPaymentProof(
         context: Context,

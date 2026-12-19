@@ -2228,6 +2228,7 @@ main[data-landing-page="kontak"] [data-page]:not([data-page="kontak"]) { display
 .admin-main[data-admin-page="admin-invoices"] [data-page]:not([data-page="admin-invoices"]) { display: none !important; }
 .admin-main[data-admin-page="admin-payments"] [data-page]:not([data-page="admin-payments"]) { display: none !important; }
 .admin-main[data-admin-page="admin-expenses"] [data-page]:not([data-page="admin-expenses"]) { display: none !important; }
+.admin-main[data-admin-page="admin-transactions-manual"] [data-page]:not([data-page="admin-transactions-manual"]) { display: none !important; }
 .admin-main[data-admin-page="admin-inventory"] [data-page]:not([data-page="admin-inventory"]) { display: none !important; }
 .admin-main[data-admin-page="admin-customer-payments"] [data-page]:not([data-page="admin-customer-payments"]) { display: none !important; }
 .admin-main[data-admin-page="admin-staff"] [data-page]:not([data-page="admin-staff"]) { display: none !important; }

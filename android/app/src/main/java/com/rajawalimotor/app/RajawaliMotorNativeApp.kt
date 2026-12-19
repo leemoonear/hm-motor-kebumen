@@ -56,6 +56,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -133,6 +134,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -842,6 +844,7 @@ fun RajawaliMotorNativeApp(activity: Activity) {
     var invoiceItems by remember { mutableStateOf<List<InvoiceItemRecord>>(emptyList()) }
     var invoicePayments by remember { mutableStateOf<List<InvoicePaymentRecord>>(emptyList()) }
     var paymentProofs by remember { mutableStateOf<List<PaymentProofRecord>>(emptyList()) }
+    var paymentInstructions by remember { mutableStateOf<List<PaymentInstructionRecord>>(emptyList()) }
     var archivedHistory by remember { mutableStateOf<Set<String>>(emptySet()) }
     var billingProposals by remember { mutableStateOf<List<BillingProposalRecord>>(emptyList()) }
     var paymentSettings by remember { mutableStateOf(PaymentSettingsRecord()) }
@@ -908,6 +911,7 @@ fun RajawaliMotorNativeApp(activity: Activity) {
             invoiceItems = emptyList()
             invoicePayments = emptyList()
             paymentProofs = emptyList()
+            paymentInstructions = emptyList()
             archivedHistory = emptySet()
             billingProposals = emptyList()
             chatMessages = emptyList()
@@ -937,6 +941,10 @@ fun RajawaliMotorNativeApp(activity: Activity) {
             CustomerData.paymentProofs()
         }
         if (loadedPaymentProofs != null) paymentProofs = loadedPaymentProofs
+        val loadedPaymentInstructions = runCustomerRequest({ accountError = it }) {
+            CustomerData.paymentInstructions()
+        }
+        if (loadedPaymentInstructions != null) paymentInstructions = loadedPaymentInstructions
         val loadedArchivedHistory = runCustomerRequest({ accountError = it }) {
             CustomerData.archivedHistory()
         }
@@ -1350,6 +1358,7 @@ fun RajawaliMotorNativeApp(activity: Activity) {
                         invoiceItems = invoiceItems,
                         invoicePayments = invoicePayments,
                         paymentProofs = paymentProofs,
+                        paymentInstructions = paymentInstructions,
                         archivedHistory = archivedHistory,
                         billingProposals = billingProposals,
                         paymentSettings = paymentSettings,
@@ -3090,6 +3099,7 @@ private fun AccountScreen(
     invoiceItems: List<InvoiceItemRecord>,
     invoicePayments: List<InvoicePaymentRecord>,
     paymentProofs: List<PaymentProofRecord>,
+    paymentInstructions: List<PaymentInstructionRecord> = emptyList(),
     archivedHistory: Set<String>,
     billingProposals: List<BillingProposalRecord>,
     paymentSettings: PaymentSettingsRecord,
@@ -3163,6 +3173,8 @@ private fun AccountScreen(
     // No local avatar picker: MainActivity's central launcher writes the
     // picked uri into UploadSelections("cust_avatar"), observed above.
     val accountListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val accountSections = listOf("profile", "payments", "settings")
+    var horizontalDrag by remember { mutableStateOf(0f) }
     if (showDeleteAccountConfirm) {
         AccountDeletionConfirmDialog(
             busy = accountDeletionBusy,
@@ -3175,7 +3187,25 @@ private fun AccountScreen(
     }
     LazyColumn(
         state = accountListState,
-        modifier = Modifier.fillMaxSize().imePadding(),
+        modifier = Modifier.fillMaxSize().imePadding().pointerInput(accountSection) {
+            detectHorizontalDragGestures(
+                onDragStart = { horizontalDrag = 0f },
+                onDragEnd = {
+                    val index = accountSections.indexOf(accountSection)
+                    when {
+                        horizontalDrag < -60f && index in 0 until accountSections.lastIndex ->
+                            onAccountSectionChange(accountSections[index + 1])
+                        horizontalDrag > 60f && index > 0 ->
+                            onAccountSectionChange(accountSections[index - 1])
+                    }
+                    horizontalDrag = 0f
+                },
+                onHorizontalDrag = { change, dragAmount ->
+                    horizontalDrag += dragAmount
+                    change.consume()
+                }
+            )
+        },
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -3188,24 +3218,7 @@ private fun AccountScreen(
             }
         }
         if (signedInEmail != null) {
-            item {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                ) {
-                    listOf(
-                        "profile" to "Profil",
-                        "payments" to "Pembayaran",
-                        "settings" to "Pengaturan"
-                    ).forEach { (section, label) ->
-                        FilterChip(
-                            selected = accountSection == section,
-                            onClick = { onAccountSectionChange(section) },
-                            label = { Text(localizedUiText(label)) }
-                        )
-                    }
-                }
-            }
+            item { AccountSegmentedControl(accountSection, onAccountSectionChange) }
         }
         if (signedInEmail == null || accountSection == "settings") item {
             Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
@@ -3411,23 +3424,30 @@ private fun AccountScreen(
                 }
             }
             if (accountSection == "payments") {
-            item {
-                SectionHeading("Tagihan & invoice", "PEMBAYARAN")
-            }
-            item { SectionHeading("Penawaran tagihan", "MENUNGGU PERSETUJUAN") }
-            if (visibleBillingProposals.isEmpty()) {
-                item {
-                    Text(
-                        "Penawaran servis yang dikirim admin akan muncul di sini untuk ditinjau sebelum invoice resmi dibuat.",
-                        color = Muted,
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    )
+                item { SectionHeading("Tagihan & invoice", "PEMBAYARAN") }
+                val invoiceIds = invoices.map { it.id }.toSet()
+                val proposalByInvoice = visibleBillingProposals
+                    .mapNotNull { proposal ->
+                        proposal.invoiceId?.takeIf { it in invoiceIds }?.let { it to proposal }
+                    }
+                    .toMap()
+                val standaloneProposals = visibleBillingProposals.filter {
+                    it.invoiceId == null || it.invoiceId !in invoiceIds
                 }
-            } else {
-                items(visibleBillingProposals, key = { "billing-proposal-${it.id}" }) { proposal ->
+                if (standaloneProposals.isEmpty() && invoices.isEmpty()) {
+                    item {
+                        Text(
+                            "Tagihan servis akan muncul di sini setelah dibuat oleh bengkel.",
+                            color = Muted,
+                            modifier = Modifier.padding(vertical = 6.dp)
+                        )
+                    }
+                }
+                items(standaloneProposals, key = { "billing-proposal-${it.id}" }) { proposal ->
                     BillingProposalCard(
                         proposal = proposal,
                         booking = bookings.find { it.id == proposal.bookingId },
+                        instruction = paymentInstructions.firstOrNull { it.proposalId == proposal.id },
                         showProofForm = proposal.id in proofFormOpenProposalIds,
                         onShowProofFormChange = { open ->
                             proofFormOpenProposalIds = if (open) {
@@ -3442,32 +3462,21 @@ private fun AccountScreen(
                         onSubmitProof = { uri, date, note -> onSubmitProposalProof(proposal, uri, date, note) }
                     )
                 }
-            }
-            if (invoices.isEmpty()) {
-                item {
-                    Text(
-                        "Invoice resmi yang diterbitkan admin akan muncul di sini untuk dibayar atau dicetak.",
-                        color = Muted,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
-                }
-            } else {
                 items(invoices, key = InvoiceRecord::id) { invoice ->
                     InvoiceCard(
                         invoice = invoice,
                         booking = bookings.find { it.id == invoice.bookingId },
+                        proposal = proposalByInvoice[invoice.id],
+                        instruction = paymentInstructions.firstOrNull { it.invoiceId == invoice.id },
                         invoiceItems = invoiceItems.filter { it.invoiceId == invoice.id },
                         invoicePayments = invoicePayments.filter { it.invoiceId == invoice.id },
                         paymentProofs = paymentProofs.filter { it.invoiceId == invoice.id },
                         archivedHistory = archivedHistory,
-                        paymentSettings = paymentSettings,
-                        availableMethods = paymentMethods,
                         busy = payingInvoiceId == invoice.id,
                         onPay = onPay,
                         onSubmitProof = onSubmitProof
                     )
                 }
-            }
             }
         } else {
             item {
@@ -3579,6 +3588,62 @@ private fun AccountScreen(
                 Icon(Icons.Filled.Person, contentDescription = null, tint = BrandRed)
                 Spacer(Modifier.width(7.dp))
                 Text("Perlu bantuan? Hubungi NEW RAJAWALI MOTOR", color = BrandRed)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountSegmentedControl(section: String, onSectionChange: (String) -> Unit) {
+    val sections = listOf(
+        Triple("profile", "Profil", Icons.Filled.Person),
+        Triple("payments", "Pembayaran", Icons.Filled.CheckCircle),
+        Triple("settings", "Pengaturan", Icons.Filled.SettingsSuggest)
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(PanelSoft)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        sections.forEach { (id, label, icon) ->
+            val selected = section == id
+            val background by animateColorAsState(
+                targetValue = if (selected) RajawaliPremiumBlue else Color.Transparent,
+                animationSpec = tween(durationMillis = 220),
+                label = "account-segment-$id"
+            )
+            val contentColor by animateColorAsState(
+                targetValue = if (selected) Color.White else Muted,
+                animationSpec = tween(durationMillis = 220),
+                label = "account-segment-text-$id"
+            )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(background)
+                    .border(
+                        1.dp,
+                        if (selected) Color.Transparent else RajawaliPremiumBorder,
+                        RoundedCornerShape(10.dp)
+                    )
+                    .clickable { onSectionChange(id) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    localizedUiText(label),
+                    color = contentColor,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
             }
         }
     }
@@ -3699,9 +3764,93 @@ private fun PaymentMethodsCard(
 }
 
 @Composable
+private fun PaymentInstructionSummary(
+    instruction: PaymentInstructionRecord?,
+    fallbackMethod: String = "",
+    fallbackInstructions: String = "",
+    fallbackQrisUrl: String = ""
+) {
+    val context = LocalContext.current
+    val hasFallback = fallbackInstructions.isNotBlank() ||
+        (fallbackMethod == "qris" && fallbackQrisUrl.isNotBlank())
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(PanelSoft)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text("Instruksi pembayaran", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+        if (instruction != null) {
+            Text(instruction.methodLabel, color = RajawaliPremiumBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            instruction.providerName?.takeIf(String::isNotBlank)?.let { Text(it, color = Muted, fontSize = 12.sp) }
+            instruction.accountNumber?.takeIf(String::isNotBlank)?.let {
+                Text(it, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+            instruction.accountName?.takeIf(String::isNotBlank)?.let {
+                Text("Atas nama $it", color = Muted, fontSize = 12.sp)
+            }
+            instruction.amount?.let { Text("Nominal: ${formatRupiah(it)}", color = Muted, fontSize = 12.sp) }
+            instruction.notes?.takeIf(String::isNotBlank)?.let { Text(it, color = Muted, fontSize = 12.sp) }
+            instruction.attachmentPath?.let { path ->
+                StoredFileActions(
+                    fileName = genericDocumentFileName(documentMimeType(path), "Instruksi pembayaran"),
+                    contentType = documentMimeType(path),
+                    onOpen = { CustomerData.signedPaymentInstructionAttachmentUrl(path) },
+                    onDownload = { destination ->
+                        writeStorageDocument(context, "payment-instruction-attachments", path, destination)
+                    }
+                )
+            }
+        } else if (hasFallback) {
+            Text(
+                if (fallbackMethod == "qris") "QRIS" else "Transfer bank",
+                color = RajawaliPremiumBlue,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+            if (fallbackInstructions.isNotBlank()) {
+                Text(fallbackInstructions, color = Muted, fontSize = 12.sp)
+            }
+            if (fallbackMethod == "qris" && fallbackQrisUrl.isNotBlank()) {
+                AsyncImage(
+                    model = fallbackQrisUrl,
+                    contentDescription = localizedUiText("QRIS pembayaran"),
+                    modifier = Modifier.fillMaxWidth().height(180.dp).background(Panel, RoundedCornerShape(12.dp)),
+                    contentScale = ContentScale.Fit
+                )
+                StoredFileActions(
+                    fileName = "QRIS pembayaran.jpg",
+                    contentType = "image/jpeg",
+                    onOpen = { fallbackQrisUrl },
+                    onDownload = { destination ->
+                        writePublicDocument(context, fallbackQrisUrl, destination)
+                    }
+                )
+            }
+        } else {
+            Text("Menunggu instruksi pembayaran dari admin.", color = WarningTint, fontSize = 12.sp)
+        }
+    }
+}
+
+private fun genericDocumentFileName(contentType: String, label: String): String {
+    val extension = when (contentType.substringBefore(';').trim().lowercase()) {
+        "image/jpeg" -> "jpg"
+        "image/png" -> "png"
+        "image/webp" -> "webp"
+        "application/pdf" -> "pdf"
+        else -> "dat"
+    }
+    return "$label.$extension"
+}
+
+@Composable
 private fun BillingProposalCard(
     proposal: BillingProposalRecord,
     booking: BookingRecord?,
+    instruction: PaymentInstructionRecord? = null,
     // Proof-form open state is hoisted to AccountScreen (keyed by proposal
     // id) so switching account sections does not reset it; see there.
     showProofForm: Boolean,
@@ -3780,7 +3929,7 @@ private fun BillingProposalCard(
             )
             proposal.proofObjectPath?.let { path ->
                 StoredFileActions(
-                    fileName = path.substringAfterLast('/'),
+                    fileName = genericDocumentFileName(documentMimeType(path), "Bukti pembayaran"),
                     contentType = documentMimeType(path),
                     onOpen = { CustomerData.signedPaymentProofUrl(path) },
                     onDownload = { destination ->
@@ -3788,29 +3937,15 @@ private fun BillingProposalCard(
                     }
                 )
             }
-            if (proposal.paymentInstructions.isNotBlank()) {
-                Text(proposal.paymentInstructions, color = Muted, fontSize = 12.sp)
-            }
-            if (proposal.paymentMethod == "qris" && proposal.qrisImageUrl.isNotBlank()) {
-                AsyncImage(
-                    model = proposal.qrisImageUrl,
-                    contentDescription = localizedUiText("Gambar QRIS pembayaran"),
-                    modifier = Modifier.fillMaxWidth().height(180.dp).background(PanelSoft, RoundedCornerShape(12.dp)),
-                    contentScale = ContentScale.Fit
-                )
-                StoredFileActions(
-                    fileName = "QRIS pembayaran",
-                    contentType = "image/jpeg",
-                    onOpen = { proposal.qrisImageUrl },
-                    onDownload = { destination ->
-                        writePublicDocument(context, proposal.qrisImageUrl, destination)
-                    }
-                )
-            }
+            PaymentInstructionSummary(
+                instruction = instruction,
+                fallbackMethod = proposal.paymentMethod,
+                fallbackInstructions = proposal.paymentInstructions,
+                fallbackQrisUrl = proposal.qrisImageUrl
+            )
             proposal.attachments.forEach { attachment ->
-                Text(attachment.fileName, color = Muted, fontSize = 12.sp)
                 StoredFileActions(
-                    fileName = attachment.fileName,
+                    fileName = genericDocumentFileName(attachment.contentType, "Lampiran"),
                     contentType = attachment.contentType,
                     onOpen = { CustomerData.signedBillingProposalAttachmentUrl(attachment.path) },
                     onDownload = { destination ->
@@ -3937,12 +4072,12 @@ private fun BillingProposalCard(
 private fun InvoiceCard(
     invoice: InvoiceRecord,
     booking: BookingRecord?,
+    proposal: BillingProposalRecord? = null,
+    instruction: PaymentInstructionRecord? = null,
     invoiceItems: List<InvoiceItemRecord>,
     invoicePayments: List<InvoicePaymentRecord>,
     paymentProofs: List<PaymentProofRecord>,
     archivedHistory: Set<String>,
-    paymentSettings: PaymentSettingsRecord,
-    availableMethods: List<PaymentMethodRecord> = emptyList(),
     busy: Boolean,
     onPay: (InvoiceRecord, Double, String) -> Unit,
     onSubmitProof: (InvoiceRecord, Double, String, Uri, String, String) -> Unit
@@ -3962,39 +4097,14 @@ private fun InvoiceCard(
     LaunchedEffect(selectedProofUriString) {
         if (selectedProofUriString != null) proofSelectionError = ""
     }
-    val paymentMethods = if (availableMethods.isNotEmpty()) {
-        // Data-driven rows: only the kinds the legacy payment flow already
-        // supports can be selected; every row is still displayed below.
-        availableMethods
-            .filter { it.kind in setOf("bank_transfer", "qris", "midtrans") }
-            .distinctBy(PaymentMethodRecord::kind)
-            .map { it.kind to it.label }
-    } else {
-        buildList {
-            if ("bank_transfer" in paymentSettings.enabledMethods) add("bank_transfer" to "Transfer bank")
-            if ("qris" in paymentSettings.enabledMethods) add("qris" to "QRIS")
-            if ("midtrans" in paymentSettings.enabledMethods) add("midtrans" to "Midtrans (online)")
-        }
-    }
+    val instructionMethod = instruction?.method.orEmpty()
+    val canSubmitProof = instructionMethod == "bank_transfer" || instructionMethod == "qris"
     val visiblePayments = invoicePayments.filterNot { "invoice_payment:${it.id}" in archivedHistory }
     val visibleProofs = paymentProofs.filterNot { "payment_proof:${it.id}" in archivedHistory }
     val paymentProofsWithoutLedgerEntry = visibleProofs.filterNot {
         isPaymentProofLinkedToLedger(it, visiblePayments)
     }
     val paymentProofsByReference = visibleProofs.associateBy { "payment-proof:${it.id}" }
-    // rememberSaveable keyed by invoice id: the previously plain remember
-    // reset whenever this lazy item (or its parent branch) left the
-    // composition. The effect below re-validates against the currently
-    // available methods if the saved choice is no longer offered.
-    var selectedMethod by rememberSaveable(invoice.id) {
-        mutableStateOf(paymentMethods.firstOrNull()?.first.orEmpty())
-    }
-    LaunchedEffect(paymentMethods) {
-        if (paymentMethods.isNotEmpty() && paymentMethods.none { it.first == selectedMethod }) {
-            selectedMethod = paymentMethods.first().first
-        }
-    }
-    var methodMenuExpanded by remember(invoice.id) { mutableStateOf(false) }
     val paidAmount = if (invoicePayments.isEmpty() && invoice.paymentStatus == "Dibayar") {
         invoice.amount
     } else {
@@ -4041,6 +4151,28 @@ private fun InvoiceCard(
                     }
                 }
             }
+            if (invoiceItems.isEmpty() && proposal != null && proposal.items.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Rincian penawaran", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    proposal.items.forEach { item ->
+                        Text(
+                            "${item.description} · ${item.quantity} × ${formatRupiah(item.unitPrice)}",
+                            color = Muted,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+            proposal?.attachments?.forEach { attachment ->
+                StoredFileActions(
+                    fileName = genericDocumentFileName(attachment.contentType, "Lampiran"),
+                    contentType = attachment.contentType,
+                    onOpen = { CustomerData.signedBillingProposalAttachmentUrl(attachment.path) },
+                    onDownload = { destination ->
+                        writeStorageDocument(context, "billing-attachments", attachment.path, destination)
+                    }
+                )
+            }
             if (invoice.paymentStatus == "Dibayar") {
                 OutlinedButton(
                     onClick = { printInvoicePdf(context, invoice, booking, invoiceItems, paidAmount) },
@@ -4064,7 +4196,7 @@ private fun InvoiceCard(
                         )
                         (payment.receiptObjectPath ?: linkedProof?.objectPath)?.let { path ->
                             StoredFileActions(
-                                fileName = path.substringAfterLast('/'),
+                                fileName = genericDocumentFileName(documentMimeType(path), "Bukti pembayaran"),
                                 contentType = documentMimeType(path),
                                 onOpen = { CustomerData.signedPaymentProofUrl(path) },
                                 onDownload = { destination ->
@@ -4085,7 +4217,7 @@ private fun InvoiceCard(
                             fontSize = 11.sp
                         )
                         StoredFileActions(
-                            fileName = proof.objectPath.substringAfterLast('/'),
+                            fileName = genericDocumentFileName(documentMimeType(proof.objectPath), "Bukti pembayaran"),
                             contentType = documentMimeType(proof.objectPath),
                             onOpen = { CustomerData.signedPaymentProofUrl(proof.objectPath) },
                             onDownload = { destination ->
@@ -4108,31 +4240,16 @@ private fun InvoiceCard(
                     fontSize = 12.sp
                 )
             }
-            if (remainder > 0 && !manualPaymentPending && paymentMethods.isNotEmpty()) {
-                Box {
-                    OutlinedButton(
-                        onClick = { methodMenuExpanded = true },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(paymentMethods.firstOrNull { it.first == selectedMethod }?.second ?: "Pilih metode pembayaran")
-                    }
-                    DropdownMenu(
-                        expanded = methodMenuExpanded,
-                        onDismissRequest = { methodMenuExpanded = false }
-                    ) {
-                        paymentMethods.forEach { (method, label) ->
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                onClick = {
-                                    selectedMethod = method
-                                    methodMenuExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-                if (selectedMethod != "midtrans") {
+            PaymentInstructionSummary(instruction = instruction)
+            if (remainder > 0 && !manualPaymentPending && instructionMethod.isNotBlank()) {
+                if (!canSubmitProof) {
+                    Text(
+                        if (instructionMethod == "midtrans") "Lanjutkan pembayaran online melalui tombol di bawah."
+                        else "Ikuti instruksi pembayaran dari admin.",
+                        color = Muted,
+                        fontSize = 12.sp
+                    )
+                } else {
                     OutlinedButton(
                         onClick = {
                             showTransactionDatePicker = true
@@ -4188,16 +4305,16 @@ private fun InvoiceCard(
                 }
                 Button(
                     onClick = {
-                        if (selectedMethod == "midtrans") {
-                            onPay(invoice, remainder, selectedMethod)
+                        if (instructionMethod == "midtrans") {
+                            onPay(invoice, remainder, instructionMethod)
                         } else {
                             selectedProofUri?.let { uri ->
-                                onSubmitProof(invoice, remainder, selectedMethod, uri, transactionDate, customerNote)
+                                onSubmitProof(invoice, remainder, instructionMethod, uri, transactionDate, customerNote)
                             }
                         }
                     },
-                    enabled = !busy && selectedMethod.isNotBlank() &&
-                        (selectedMethod == "midtrans" || selectedProofUri != null),
+                    enabled = !busy && instructionMethod.isNotBlank() &&
+                        (instructionMethod == "midtrans" || (canSubmitProof && selectedProofUri != null)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (busy) {
@@ -4205,11 +4322,11 @@ private fun InvoiceCard(
                     } else {
                         Icon(Icons.Filled.CheckCircle, contentDescription = null)
                         Spacer(Modifier.width(7.dp))
-                        Text(if (selectedMethod == "midtrans") "Bayar dengan Midtrans" else "Kirim bukti pembayaran")
+                        Text(if (instructionMethod == "midtrans") "Bayar dengan Midtrans" else "Kirim bukti pembayaran")
                     }
                 }
-            } else if (remainder > 0 && paymentMethods.isEmpty()) {
-                Text("Admin belum mempublikasikan metode pembayaran.", color = Muted, fontSize = 12.sp)
+            } else if (remainder > 0 && instruction == null) {
+                Text("Menunggu instruksi pembayaran dari admin.", color = Muted, fontSize = 12.sp)
             }
         }
     }

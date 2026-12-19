@@ -102,6 +102,7 @@ type FileUploadFieldProps = {
   disabled?: boolean
   name?: string
   keepValue?: boolean
+  hideFileName?: boolean
   previewUrl?: string
   progress?: number | null
   className?: string
@@ -119,6 +120,7 @@ export function FileUploadField({
   disabled,
   name,
   keepValue,
+  hideFileName,
   previewUrl,
   progress,
   className,
@@ -141,7 +143,7 @@ export function FileUploadField({
     <div className={`field-wrap file-field-wrap ${className ?? ''}`}>
       <span className="field-label" id={undefined}>{label}</span>
       <label className={effectiveDisabled ? 'file-upload-button disabled' : 'file-upload-button'}>
-        {busy ? 'Memproses...' : (fileName || 'Pilih file')}
+        {busy ? 'Memproses...' : fileName ? (hideFileName ? 'File dipilih' : fileName) : 'Pilih file'}
         <input
           type="file"
           name={name}

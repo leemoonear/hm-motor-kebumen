@@ -14,7 +14,7 @@ if (typeof document !== 'undefined') {
  * Sengaja sinkron: window.print() harus dipanggil di dalam gesture pengguna,
  * karena browser HP memblokir cetak setelah await/promise.
  */
-export function printDocument(kind: 'invoice' | 'finance', data: Record<string, unknown>) {
+export function printDocument(kind: 'invoice' | 'finance' | 'receipt', data: Record<string, unknown>) {
   document.getElementById(HOST_ID)?.remove()
   document.getElementById(`${HOST_ID}-style`)?.remove()
 

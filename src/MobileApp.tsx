@@ -37,7 +37,9 @@ import {
   MessageCircle,
   Moon,
   Paintbrush,
+  Printer,
   Search,
+  Settings,
   ShieldCheck,
   Snowflake,
   Sparkles,
@@ -59,9 +61,17 @@ import { emptyPaymentSettings, paymentMethodColumns, type PaymentMethodRow, type
 import { readThemePreference, saveThemePreference } from './lib/theme'
 import { localizeUiNode, readLanguagePreference, saveLanguagePreference, translateUi } from './lib/language'
 import { findService, services, type ServiceDefinition, type ServicePart } from './lib/services'
+import { printDocument } from './lib/print-document'
+import {
+  manualPaymentMethodLabels,
+  paymentInstructionColumns,
+  paymentStatusLabel,
+  type PaymentInstruction,
+} from './lib/manual-transactions'
 
 type Screen = 'home' | 'service' | 'booking' | 'history' | 'account' | 'chat'
 type AccountMode = 'login' | 'signup'
+type AccountTab = 'profil' | 'pembayaran' | 'pengaturan'
 type Booking = {
   id: string
   booking_code?: string | null
@@ -87,6 +97,9 @@ type Invoice = {
   deposit_amount: number
   payment_status: string
   due_at: string | null
+  booking_id?: string | null
+  payment_method?: string | null
+  created_at?: string
 }
 
 type InvoiceItem = {
@@ -155,6 +168,13 @@ type BillingProposal = {
   created_at: string
 }
 type ChatTurn = { role: 'user' | 'assistant'; content: string; at?: number }
+
+type CustomerTransactionEntry = {
+  key: string
+  invoice?: Invoice
+  proposal?: BillingProposal
+  createdAt: string
+}
 
 const chatTimestamp = () => new Date().getTime()
 
@@ -402,7 +422,9 @@ function MobileApp() {
   const [paymentSettings, setPaymentSettings] = useState<PaymentSettings>(emptyPaymentSettings)
   const [paymentSettingsError, setPaymentSettingsError] = useState('')
   const [paymentMethodsRows, setPaymentMethodsRows] = useState<PaymentMethodRow[]>([])
-  const [invoicePaymentSelections, setInvoicePaymentSelections] = useState<Record<string, string>>({})
+  const [paymentInstructions, setPaymentInstructions] = useState<PaymentInstruction[]>([])
+  const [accountTab, setAccountTab] = useState<AccountTab>('profil')
+  const [expandedTransactionKey, setExpandedTransactionKey] = useState('')
   const [paymentBusyInvoiceId, setPaymentBusyInvoiceId] = useState('')
   const [paymentActionNotice, setPaymentActionNotice] = useState('')
   const [billingProposals, setBillingProposals] = useState<BillingProposal[]>([])
@@ -717,7 +739,7 @@ function MobileApp() {
     if (!customerId) return
     let active = true
     const refresh = async () => {
-      const [bookingResult, invoiceResult, itemResult, paymentResult, proofResult, proposalResult, profileResult] = await Promise.all([
+      const [bookingResult, invoiceResult, itemResult, paymentResult, proofResult, proposalResult, profileResult, instructionResult] = await Promise.all([
         // booking_code exists only after the master-fix migration; fall
         // back to the pre-migration column list so older databases still work.
         (async () => {
@@ -728,7 +750,7 @@ function MobileApp() {
         })(),
         supabase
           .from('invoices')
-          .select('id, invoice_number, description, amount, deposit_amount, payment_status, due_at, snap_redirect_url, payment_method')
+          .select('id, invoice_number, description, amount, deposit_amount, payment_status, due_at, booking_id, payment_method, created_at, snap_redirect_url')
           .order('created_at', { ascending: false }),
         supabase
           .from('invoice_items')
@@ -750,6 +772,11 @@ function MobileApp() {
           .from('customer_profiles')
           .select('full_name, phone, avatar_path')
           .maybeSingle(),
+        supabase
+          .from('payment_instructions')
+          .select(paymentInstructionColumns)
+          .eq('is_active', true)
+          .order('updated_at', { ascending: false }),
       ])
       if (!active) return
       if (bookingResult.error) setAccountError(bookingResult.error.message)
@@ -779,6 +806,11 @@ function MobileApp() {
       else setPaymentProofs(proofResult.data || [])
       if (proposalResult.error) setProposalError(proposalResult.error.message)
       else setBillingProposals((proposalResult.data as BillingProposal[] | null) || [])
+      // Tabel instruksi pembayaran mungkin belum diterapkan pada database lama;
+      // abaikan error supaya aplikasi tetap berjalan (kartu menampilkan pesan tunggu).
+      if (!instructionResult.error) {
+        setPaymentInstructions((instructionResult.data as PaymentInstruction[] | null) || [])
+      }
       if (profileResult.error) setAccountError(profileResult.error.message)
       else {
         setProfileName(profileResult.data?.full_name || '')
@@ -837,6 +869,17 @@ function MobileApp() {
           if (!active) return
           if (error) setProposalError(error.message)
           else setBillingProposals((data as BillingProposal[] | null) || [])
+        })
+      // Instruksi pembayaran bisa diperbarui admin kapan saja; poll singkat
+      // ini memastikan customer melihat instruksi terbaru tanpa reload.
+      void supabase
+        .from('payment_instructions')
+        .select(paymentInstructionColumns)
+        .eq('is_active', true)
+        .order('updated_at', { ascending: false })
+        .then(({ data, error }) => {
+          if (!active || error) return
+          setPaymentInstructions((data as PaymentInstruction[] | null) || [])
         })
     }, 15000)
     const handleVisibility = () => {
@@ -1080,6 +1123,64 @@ function MobileApp() {
     } finally {
       setPaymentBusyInvoiceId('')
     }
+  }
+
+  // Cetak invoice dari aplikasi customer memakai dokumen yang sama dengan
+  // admin. Instruksi yang tercetak hanya instruksi transaksi ini, bukan
+  // metode pembayaran umum di beranda.
+  const printCustomerInvoice = (invoice: Invoice, proposal: BillingProposal | undefined, booking: Booking | undefined) => {
+    const invoiceLineItems = invoiceItems.filter((item) => item.invoice_id === invoice.id)
+    const printableItems = invoiceLineItems.length
+      ? invoiceLineItems.map((item) => ({
+          description: item.description,
+          type: 'service',
+          category: '',
+          unit: '',
+          qty: Number(item.quantity),
+          price: Number(item.unit_price),
+          total: Number(item.line_total),
+        }))
+      : (proposal?.items ?? []).map((item) => ({
+          description: item.description,
+          type: item.item_type,
+          category: '',
+          unit: '',
+          qty: Number(item.quantity),
+          price: Number(item.unit_price),
+          total: Math.round(Number(item.quantity) * Number(item.unit_price) * 100) / 100,
+        }))
+    const instruction = instructionFor({ invoiceId: invoice.id, proposalId: proposal?.id })
+    printDocument('invoice', {
+      number: invoice.invoice_number,
+      date: invoice.created_at || new Date().toISOString(),
+      dueDate: invoice.due_at,
+      bookingCode: booking ? bookingDisplayCode(booking) : invoice.booking_id,
+      customer: profileName.trim() || booking?.name || 'Pelanggan',
+      phone: profilePhone.trim() || booking?.phone || '',
+      address: '',
+      vehicle: [booking?.brand, booking?.model, booking?.plate].filter(Boolean).join(' '),
+      description: invoice.description,
+      items: printableItems,
+      amount: Number(invoice.amount),
+      deposit: Number(invoice.deposit_amount),
+      paidAmount: paidForInvoice(invoice),
+      status: invoice.payment_status,
+      payments: invoicePayments
+        .filter((payment) => payment.invoice_id === invoice.id && payment.status === 'paid')
+        .map((payment) => ({
+          date: payment.created_at,
+          number: payment.id.slice(0, 8).toUpperCase(),
+          amount: Number(payment.amount),
+          method: payment.payment_method,
+          reference: payment.provider || '',
+          notes: '',
+        })),
+      bank: instruction
+        ? [instruction.provider_name, instruction.account_number, instruction.account_name ? `a.n. ${instruction.account_name}` : ''].filter(Boolean).join(' · ')
+        : '',
+      instructions: instruction?.notes || '',
+      issuer: 'NEW RAJAWALI MOTOR',
+    })
   }
 
   useEffect(() => {
@@ -1603,11 +1704,40 @@ function MobileApp() {
 
   const userName = profileName.trim() || session?.user.email?.split('@')[0]?.split(/[._-]/)[0] || 'Pelanggan'
   const detailService = findService(serviceDetailId)
-  const availablePaymentMethods = paymentSettings.enabled_methods.filter((method) =>
-    (method === 'bank_transfer' && Boolean(paymentSettings.bank_account_number)) ||
-    (method === 'qris' && Boolean(paymentSettings.qris_image_url)) ||
-    method === 'midtrans',
-  )
+  const accountTabOrder: AccountTab[] = ['profil', 'pembayaran', 'pengaturan']
+  const changeAccountTab = (next: AccountTab) => {
+    setTopbarHidden(false)
+    setAccountTab(next)
+  }
+  const instructionFor = (target: { invoiceId?: string; proposalId?: string }) =>
+    paymentInstructions.find((row) => row.is_active && (
+      (target.invoiceId && row.invoice_id === target.invoiceId) ||
+      (target.proposalId && row.proposal_id === target.proposalId)
+    ))
+  // Satu entri = satu transaksi. Penawaran yang sudah diterbitkan menjadi
+  // invoice digabung ke kartu invoice yang sama, bukan dua kartu terpisah.
+  const transactionEntries = (() => {
+    const invoiceIds = new Set(invoices.map((invoice) => invoice.id))
+    const proposalByInvoice = new Map<string, BillingProposal>()
+    const standalone: BillingProposal[] = []
+    for (const proposal of billingProposals) {
+      if (proposal.invoice_id && invoiceIds.has(proposal.invoice_id)) proposalByInvoice.set(proposal.invoice_id, proposal)
+      else standalone.push(proposal)
+    }
+    return [
+      ...invoices.map((invoice): CustomerTransactionEntry => ({
+        key: `invoice-${invoice.id}`,
+        invoice,
+        proposal: proposalByInvoice.get(invoice.id),
+        createdAt: invoice.created_at || '',
+      })),
+      ...standalone.map((proposal): CustomerTransactionEntry => ({
+        key: `proposal-${proposal.id}`,
+        proposal,
+        createdAt: proposal.created_at,
+      })),
+    ].sort((left, right) => String(right.createdAt).localeCompare(String(left.createdAt)))
+  })()
 
   return localizeUiNode((
     <MotionConfig reducedMotion="user">
@@ -2015,20 +2145,67 @@ function MobileApp() {
               {screen === 'account' && (
                 <section className="account-screen">
                   <div className="mobile-page-heading"><div><span className="mobile-eyebrow">{t('AKUN PELANGGAN')}</span><h1>{t('Akun saya')}</h1></div><span className="page-heading-icon"><UserRound size={20} /></span></div>
-                  <label className="mobile-field mobile-account-language">
-                    <span>{language === 'en' ? 'Language' : 'Bahasa'}</span>
-                    <select
-                      aria-label={t('Pilih bahasa')}
-                      value={language}
-                      onChange={(event) => setLanguage(event.target.value === 'en' ? 'en' : 'id')}
-                    >
-                      <option value="id">ID — Indonesia</option>
-                      <option value="en">EN — English</option>
-                    </select>
-                  </label>
+                  {!authLoading && !session && (
+                    <label className="mobile-field mobile-account-language">
+                      <span>{language === 'en' ? 'Language' : 'Bahasa'}</span>
+                      <select
+                        aria-label={t('Pilih bahasa')}
+                        value={language}
+                        onChange={(event) => setLanguage(event.target.value === 'en' ? 'en' : 'id')}
+                      >
+                        <option value="id">ID — Indonesia</option>
+                        <option value="en">EN — English</option>
+                      </select>
+                    </label>
+                  )}
                   {authLoading ? (
                     <div className="account-loading"><span className="loading-spinner" /> {t('Memeriksa akun...')}</div>
                   ) : session ? (
+                    <>
+                      <div className="account-segmented" role="tablist" aria-label={t('Navigasi akun')}>
+                        {([
+                          ['profil', 'Profil', UserRound],
+                          ['pembayaran', 'Pembayaran', WalletCards],
+                          ['pengaturan', 'Pengaturan', Settings],
+                        ] as const).map(([tab, label, Icon]) => (
+                          <button
+                            key={tab}
+                            type="button"
+                            role="tab"
+                            aria-selected={accountTab === tab}
+                            className={accountTab === tab ? 'account-segment active' : 'account-segment'}
+                            onClick={() => changeAccountTab(tab)}
+                          >
+                            {accountTab === tab && (
+                              <motion.span
+                                className="account-segment-indicator"
+                                layoutId="account-segment-indicator"
+                                transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                              />
+                            )}
+                            <span className="account-segment-label"><Icon size={15} /> {t(label)}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <motion.div
+                        className="account-tab-panel"
+                        key={accountTab}
+                        role="tabpanel"
+                        drag="x"
+                        dragDirectionLock
+                        dragConstraints={{ left: 0, right: 0 }}
+                        dragElastic={0.12}
+                        onDragEnd={(_event, info) => {
+                          const index = accountTabOrder.indexOf(accountTab)
+                          if (info.offset.x < -56 && index < accountTabOrder.length - 1) changeAccountTab(accountTabOrder[index + 1])
+                          else if (info.offset.x > 56 && index > 0) changeAccountTab(accountTabOrder[index - 1])
+                        }}
+                        initial={{ opacity: 0, x: 10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ duration: 0.18, ease: 'easeOut' }}
+                        style={{ touchAction: 'pan-y' }}
+                      >
+                      {accountTab === 'profil' && (
                     <div className="signed-in-card">
                       <div className="profile-summary">
                         {pendingProfileAvatarUrl || profileAvatarUrl
@@ -2054,8 +2231,8 @@ function MobileApp() {
                           onFileSelect={(file) => selectCustomerAvatar(file)}
                         />
                         {pendingProfileAvatar && (
-                          <div className="mobile-profile-avatar-actions">
-                            <small>{pendingProfileAvatar.name}</small>
+                            <div className="mobile-profile-avatar-actions">
+                            <small>{language === 'en' ? 'New photo selected' : 'Foto baru dipilih'}</small>
                             <button type="button" className="text-button" onClick={() => { setPendingProfileAvatar(null); setPendingProfileAvatarUrl('') }} disabled={profileBusy}>
                               {language === 'en' ? 'Cancel photo selection' : 'Batalkan pilihan foto'}
                             </button>
@@ -2078,6 +2255,73 @@ function MobileApp() {
                       <p>{t('Booking setelah login akan otomatis tersimpan di akun ini.')}</p>
                       <div className="account-stat-row"><span><CalendarDays size={17} /> {t('Booking tersimpan')}</span><strong>{bookings.length}</strong></div>
                       <button className="mobile-secondary-button full-width" onClick={() => changeScreen('history')}>{t('Lihat riwayat booking')} <ArrowRight size={16} /></button>
+                    </div>
+                  )}
+                  {accountTab === 'pembayaran' && (
+                    <div className="signed-in-card mobile-payment-tab">
+                      <div className="mobile-invoice-section">
+                        <div className="mobile-section-heading"><div><span className="mobile-eyebrow">{t('PEMBAYARAN')}</span><h2>{t('Tagihan & invoice')}</h2></div><WalletCards size={19} /></div>
+                        <p className="mobile-payment-note">{t('Instruksi pembayaran hanya berlaku untuk transaksi yang bersangkutan.')}</p>
+                        {paymentActionNotice && <p className="mobile-notice" role="status">{paymentActionNotice}</p>}
+                        {proposalNotice && <p className="mobile-notice" role="status">{proposalNotice}</p>}
+                        {proposalError && <p className="mobile-error" role="alert">{proposalError}</p>}
+                        {accountError && <p className="mobile-error" role="alert">{accountError}</p>}
+                        {transactionEntries.length ? transactionEntries.map((entry) => (
+                          <CustomerTransactionCard
+                            key={entry.key}
+                            entry={entry}
+                            booking={bookings.find((item) => item.id === (entry.invoice?.booking_id ?? entry.proposal?.booking_id))}
+                            items={entry.invoice ? invoiceItems.filter((item) => item.invoice_id === entry.invoice?.id) : []}
+                            payments={entry.invoice ? invoicePayments.filter((payment) => payment.invoice_id === entry.invoice?.id && payment.status !== 'voided') : []}
+                            proofs={entry.invoice ? paymentProofs.filter((proof) => proof.invoice_id === entry.invoice?.id) : []}
+                            instruction={instructionFor({ invoiceId: entry.invoice?.id, proposalId: entry.proposal?.id })}
+                            language={language}
+                            locale={locale}
+                            busy={Boolean((entry.invoice && paymentBusyInvoiceId === entry.invoice.id) || (entry.proposal && proposalBusyId === entry.proposal.id))}
+                            expanded={expandedTransactionKey === entry.key}
+                            onToggleDetail={() => setExpandedTransactionKey((current) => current === entry.key ? '' : entry.key)}
+                            onPayNow={() => setExpandedTransactionKey(entry.key)}
+                            onRespondProposal={(decision) => { if (entry.proposal) void respondToProposal(entry.proposal, decision) }}
+                            onConfirmUnpaid={() => { if (entry.proposal) void confirmProposalUnpaid(entry.proposal) }}
+                            onSubmitProposalProof={(amount, transactionAt, file, note, onProgress) => entry.proposal
+                              ? submitProposalProof(entry.proposal, amount, transactionAt, file, note, onProgress)
+                              : Promise.resolve(false)}
+                            onSubmitInvoiceProof={(method, amount, transactionAt, file, note, onProgress) => entry.invoice
+                              ? submitPaymentProof(entry.invoice.id, amount, method, transactionAt, file, note, onProgress)
+                              : Promise.resolve(false)}
+                            onPayMidtrans={() => { if (entry.invoice) void requestInvoicePayment(entry.invoice, 'midtrans') }}
+                            onPrint={() => { if (entry.invoice) printCustomerInvoice(entry.invoice, entry.proposal, bookings.find((item) => item.id === entry.invoice?.booking_id)) }}
+                            onFilePickerStart={startFilePicker}
+                            onFilePickerEnd={releaseFilePickerGuard}
+                          />
+                        )) : <p className="mobile-invoice-empty">{t('Tagihan servis akan muncul di sini setelah dibuat oleh bengkel.')}</p>}
+                      </div>
+                    </div>
+                  )}
+                  {accountTab === 'pengaturan' && (
+                    <div className="signed-in-card mobile-settings-tab">
+                      <label className="mobile-field mobile-account-language">
+                        <span>{language === 'en' ? 'Language' : 'Bahasa'}</span>
+                        <select
+                          aria-label={t('Pilih bahasa')}
+                          value={language}
+                          onChange={(event) => setLanguage(event.target.value === 'en' ? 'en' : 'id')}
+                        >
+                          <option value="id">ID — Indonesia</option>
+                          <option value="en">EN — English</option>
+                        </select>
+                      </label>
+                      <div className="account-setting-row">
+                        <span>{t('Tampilan')}</span>
+                        <button type="button" className="mobile-secondary-button" onClick={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}>
+                          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+                          {t(theme === 'dark' ? 'Mode terang' : 'Mode gelap')}
+                        </button>
+                      </div>
+                      <div className="account-setting-links">
+                        <a href="/privacy.html">{t('Privacy Policy')}</a>
+                        <a href="/privacy.html#penghapusan-akun">{t('Penghapusan Akun')}</a>
+                      </div>
                       <button className="account-signout" onClick={() => { void signOut() }}><LogOut size={16} /> {t('Keluar dari akun')}</button>
                       <div className="mobile-account-delete-zone">
                         <strong>{t('Hapus akun')}</strong>
@@ -2096,160 +2340,10 @@ function MobileApp() {
                           </div>
                         )}
                       </div>
-                      <div className="mobile-invoice-section">
-                        <div className="mobile-section-heading"><div><span className="mobile-eyebrow">{t('PEMBAYARAN')}</span><h2>{t('Tagihan & invoice')}</h2></div><WalletCards size={19} /></div>
-                        <p className="mobile-payment-note">{t('Setelah pembayaran diterima dan dicatat admin, invoice resmi akan tampil di sini.')}</p>
-                        {paymentActionNotice && <p className="mobile-notice" role="status">{paymentActionNotice}</p>}
-                        {accountError && <p className="mobile-error" role="alert">{accountError}</p>}
-                        <div className="mobile-section-heading mobile-proposal-heading"><div><span className="mobile-eyebrow">{t('MENUNGGU PERSETUJUAN')}</span><h2>{t('Penawaran tagihan')}</h2></div><WalletCards size={19} /></div>
-                        {proposalNotice && <p className="mobile-notice" role="status">{proposalNotice}</p>}
-                        {proposalError && <p className="mobile-error" role="alert">{proposalError}</p>}
-                        {billingProposals.length ? billingProposals.map((proposal) => (
-                          <CustomerBillingProposalCard
-                            key={proposal.id}
-                            proposal={proposal}
-                            booking={bookings.find((item) => item.id === proposal.booking_id)}
-                            language={language}
-                            busy={proposalBusyId === proposal.id}
-                            onRespond={(decision) => { void respondToProposal(proposal, decision) }}
-                            onConfirmUnpaid={() => { void confirmProposalUnpaid(proposal) }}
-                            onSubmitProof={(amount, transactionAt, file, note, onProgress) => submitProposalProof(proposal, amount, transactionAt, file, note, onProgress)}
-                            onFilePickerStart={startFilePicker}
-                            onFilePickerEnd={releaseFilePickerGuard}
-                          />
-                        )) : <p className="mobile-payment-note">{t('Penawaran servis dari admin akan muncul di sini untuk ditinjau sebelum invoice resmi dibuat.')}</p>}
-                        {invoices.length ? invoices.map((invoice) => (
-                          <article className="mobile-invoice" key={invoice.id}>
-                            <div>
-                              <strong>{invoice.payment_status === 'Dibayar' ? invoice.invoice_number : 'Tagihan servis'}</strong>
-                              <small>Total Rp {Number(invoice.amount).toLocaleString(locale)}</small>
-                              <small>{language === 'en' ? 'Paid' : 'Terbayar'} Rp {paidForInvoice(invoice).toLocaleString(locale)}</small>
-                              <small>{language === 'en' ? 'Balance due' : 'Sisa tagihan'} Rp {Math.max(0, Number(invoice.amount) - paidForInvoice(invoice)).toLocaleString(locale)}</small>
-                            </div>
-                            <small>{invoice.description}</small>
-                            <span>{invoice.payment_status}</span>
-                            {invoice.due_at && <small>{language === 'en' ? 'Due date' : 'Jatuh tempo'} {new Date(invoice.due_at).toLocaleDateString(locale)}</small>}
-                            {invoice.payment_status === 'Dibayar' && invoiceItems.some((item) => item.invoice_id === invoice.id) && (
-                              <div className="mobile-invoice-detail">
-                                <strong>{t('Rincian tagihan')}</strong>
-                                {invoiceItems.filter((item) => item.invoice_id === invoice.id).map((item) => (
-                                  <small key={item.id}>{item.description} · {Number(item.quantity).toLocaleString(locale)} × Rp {Number(item.unit_price).toLocaleString(locale)}</small>
-                                ))}
-                              </div>
-                            )}
-                            {invoicePayments.some((payment) => payment.invoice_id === invoice.id && payment.status !== 'voided') && (
-                              <div className="mobile-invoice-detail">
-                                <strong>{t('Riwayat pembayaran')}</strong>
-                                {invoicePayments.filter((payment) => payment.invoice_id === invoice.id && payment.status !== 'voided').map((payment) => (
-                                  <div className="mobile-invoice-proof" key={payment.id}>
-                                    <small>{new Date(payment.created_at).toLocaleDateString(locale)} · Rp {Number(payment.amount).toLocaleString(locale)} · {payment.payment_method} · {t(payment.status)}</small>
-                                    {payment.receipt_object_path && (
-                                      <PaymentFileActions
-                                        fileName={payment.receipt_object_path.split('/').pop() || 'payment-receipt'}
-                                        contentType={contentTypeFromFileName(payment.receipt_object_path)}
-                                        language={language}
-                                        resolveUrl={async () => {
-                                          const receiptPath = payment.receipt_object_path
-                                          if (!receiptPath) throw new Error('Bukti transaksi tidak tersedia.')
-                                          const { data, error } = await supabase.storage
-                                            .from('payment-proofs')
-                                            .createSignedUrl(receiptPath, 60)
-                                          if (error) throw error
-                                          return data.signedUrl
-                                        }}
-                                      />
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                            {paymentProofs.some((proof) => proof.invoice_id === invoice.id && proof.status !== 'verified') && (
-                              <div className="mobile-invoice-detail">
-                                <strong>{t('Bukti pembayaran')}</strong>
-                                {paymentProofs.filter((proof) => proof.invoice_id === invoice.id && proof.status !== 'verified').map((proof) => (
-                                  <div className="mobile-invoice-proof" key={proof.id}>
-                                    <small>
-                                      {new Date(proof.transaction_at).toLocaleString(locale)} · Rp {Number(proof.amount).toLocaleString(locale)} · {customerPaymentMethodLabels[proof.payment_method] ?? proof.payment_method} · {
-                                        proof.status === 'verified' ? (language === 'en' ? 'Verified' : 'Terverifikasi') : proof.status === 'rejected' ? (language === 'en' ? 'Rejected' : 'Ditolak') : (language === 'en' ? 'Awaiting verification' : 'Menunggu verifikasi')
-                                      }
-                                      {proof.reviewer_note ? ` · Catatan admin: ${proof.reviewer_note}` : ''}
-                                    </small>
-                                    <PaymentFileActions
-                                      fileName={proof.object_path.split('/').pop() || 'payment-proof'}
-                                      contentType={contentTypeFromFileName(proof.object_path)}
-                                      language={language}
-                                      resolveUrl={async () => {
-                                        const { data, error } = await supabase.storage
-                                          .from('payment-proofs')
-                                          .createSignedUrl(proof.object_path, 60)
-                                        if (error) throw error
-                                        return data.signedUrl
-                                      }}
-                                    />
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                            {Number(invoice.amount) > paidForInvoice(invoice) && <>
-                              {availablePaymentMethods.length > 0 ? (() => {
-                                const pendingManual = invoicePayments.some((payment) =>
-                                  payment.invoice_id === invoice.id && payment.provider == null && payment.status === 'pending',
-                                )
-                                const selectedMethod = invoicePaymentSelections[invoice.id] ?? availablePaymentMethods[0]
-                                return (
-                                  <div className="mobile-payment-options">
-                                    <label>Metode pembayaran
-                                      <select
-                                        aria-label={t('Metode pembayaran')}
-                                        value={selectedMethod}
-                                        onChange={(event) => setInvoicePaymentSelections((current) => ({
-                                          ...current,
-                                          [invoice.id]: event.target.value,
-                                        }))}
-                                        disabled={paymentBusyInvoiceId === invoice.id || pendingManual}
-                                      >
-                                        {availablePaymentMethods.map((method) => (
-                                          <option key={method} value={method}>{t(customerPaymentMethodLabels[method])}</option>
-                                        ))}
-                                      </select>
-                                    </label>
-                                    {selectedMethod === 'midtrans' && (
-                                      <button
-                                        className="mobile-primary-button full-width"
-                                        type="button"
-                                        disabled={paymentBusyInvoiceId === invoice.id}
-                                        onClick={() => { void requestInvoicePayment(invoice, selectedMethod) }}
-                                      >
-                                        {paymentBusyInvoiceId === invoice.id ? t('Memproses pembayaran...') : t('Bayar aman via Midtrans')}
-                                        <ArrowRight size={16} />
-                                      </button>
-                                    )}
-                                    {selectedMethod !== 'midtrans' && !pendingManual && (
-                                      <PaymentProofForm
-                                        key={`${invoice.id}-${selectedMethod}`}
-                                        invoiceId={invoice.id}
-                                        outstanding={Math.max(0, Number(invoice.amount) - paidForInvoice(invoice))}
-                                        method={selectedMethod}
-                                        language={language}
-                                        busy={paymentBusyInvoiceId === invoice.id}
-                                        hasPendingProof={paymentProofs.some((proof) => proof.invoice_id === invoice.id && proof.status === 'pending')}
-                                        onFilePickerStart={startFilePicker}
-                                        onFilePickerEnd={releaseFilePickerGuard}
-                                        onSubmit={(amount, transactionAt, file, note, onProgress) =>
-                                          submitPaymentProof(invoice.id, amount, selectedMethod, transactionAt, file, note, onProgress)}
-                                      />
-                                    )}
-                                    {pendingManual && <small>{t('Pembayaran manual sedang menunggu verifikasi admin.')}</small>}
-                                  </div>
-                                )
-                              })() : (
-                                <p className="mobile-payment-note">{t('Belum ada metode pembayaran yang dipublikasikan oleh admin.')}</p>
-                              )}
-                            </>}
-                          </article>
-                        )) : <p className="mobile-invoice-empty">{t('Tagihan servis akan muncul di sini setelah dibuat oleh bengkel. Invoice resmi tersedia setelah lunas.')}</p>}
-                      </div>
                     </div>
+                  )}
+                  </motion.div>
+                </>
                   ) : (
                     <div className="mobile-auth-card">
                       <div className="auth-icon"><UserRound size={24} /></div>
@@ -2366,159 +2460,392 @@ function MobileApp() {
   ), language)
 }
 
-function CustomerBillingProposalCard({
-  proposal,
+function CustomerTransactionCard({
+  entry,
   booking,
+  items,
+  payments,
+  proofs,
+  instruction,
   language,
+  locale,
   busy,
-  onRespond,
+  expanded,
+  onToggleDetail,
+  onPayNow,
+  onRespondProposal,
   onConfirmUnpaid,
-  onSubmitProof,
+  onSubmitProposalProof,
+  onSubmitInvoiceProof,
+  onPayMidtrans,
+  onPrint,
   onFilePickerStart,
   onFilePickerEnd,
 }: {
-  proposal: BillingProposal
+  entry: CustomerTransactionEntry
   booking: Booking | undefined
+  items: InvoiceItem[]
+  payments: InvoicePayment[]
+  proofs: PaymentProof[]
+  instruction: PaymentInstruction | undefined
   language: 'id' | 'en'
+  locale: string
   busy: boolean
-  onRespond: (decision: 'accepted' | 'declined') => void
+  expanded: boolean
+  onToggleDetail: () => void
+  onPayNow: () => void
+  onRespondProposal: (decision: 'accepted' | 'declined') => void
   onConfirmUnpaid: () => void
-  onSubmitProof: (amount: string, transactionAt: string, file: File, note: string, onProgress?: (percent: number) => void) => Promise<boolean>
+  onSubmitProposalProof: (amount: string, transactionAt: string, file: File, note: string, onProgress?: (percent: number) => void) => Promise<boolean>
+  onSubmitInvoiceProof: (method: string, amount: string, transactionAt: string, file: File, note: string, onProgress?: (percent: number) => void) => Promise<boolean>
+  onPayMidtrans: () => void
+  onPrint: () => void
   onFilePickerStart: () => void
   onFilePickerEnd: () => void
 }) {
   const t = (text: string) => translateUi(text, language)
-  const locale = language === 'en' ? 'en-US' : 'id-ID'
-  const formatRupiah = (value: number) => `Rp ${Number(value).toLocaleString(locale)}`
-  const [showProofForm, setShowProofForm] = useState(false)
-  const statusLabel = proposal.status === 'sent'
-    ? t('Menunggu keputusan Anda')
-    : proposal.status === 'accepted'
-      ? t('Disetujui')
-      : proposal.status === 'declined'
-        ? t('Ditolak')
-        : proposal.status === 'invoiced'
-          ? t('Invoice resmi diterbitkan')
-          : proposal.status
-  const paymentStatusLabel = proposal.payment_status === 'pending'
-    ? t('Bukti menunggu verifikasi admin')
-    : proposal.payment_status === 'verified'
-      ? t('Pembayaran terverifikasi admin')
-      : proposal.admin_payment_status === 'paid'
-        ? t('Admin konfirmasi sudah dibayar')
-        : proposal.admin_payment_status === 'unpaid'
-          ? t('Admin konfirmasi belum dibayar')
-          : proposal.payment_status === 'rejected'
-            ? t('Bukti perlu dikirim ulang')
-            : proposal.customer_payment_status === 'unpaid'
-              ? t('Anda mengonfirmasi belum membayar')
-              : proposal.customer_payment_status === 'paid'
-                ? t('Anda mengonfirmasi sudah membayar')
-                : t('Belum ada konfirmasi pembayaran')
-  return (
-    <article className="mobile-invoice mobile-proposal-card">
-      <div className="mobile-proposal-head">
-        <div>
-          <span className="mobile-eyebrow">{t('PENAWARAN SERVIS')}</span>
-          <strong>{proposal.description}</strong>
-        </div>
-        <span className="mobile-proposal-status">{statusLabel}</span>
-      </div>
-      {booking && <small>{booking.brand} {booking.model} · {booking.plate}</small>}
-      <div className="mobile-proposal-items">
-        {(proposal.items || []).map((item, index) => (
-          <div className="mobile-proposal-item" key={`${proposal.id}-item-${index}`}>
-            <small>{item.description} · {Number(item.quantity).toLocaleString(locale)} × {formatRupiah(item.unit_price)}</small>
-            <strong>{formatRupiah(Number(item.quantity) * Number(item.unit_price))}</strong>
-          </div>
-        ))}
-      </div>
-      <div className="mobile-proposal-total">
-        <small>{t('Total penawaran')}</small>
-        <strong>{formatRupiah(proposal.amount)}</strong>
-      </div>
-      {proposal.due_at && <small>{t('Batas penawaran:')} {new Date(proposal.due_at).toLocaleDateString(locale)}</small>}
-      <small>{t('Metode')}: {proposal.payment_method === 'qris' ? 'QRIS' : t('Transfer bank')} · {paymentStatusLabel}</small>
-      {proposal.proof_object_path && (
-        <PaymentFileActions
-          fileName={proposal.proof_object_path.split('/').pop() || 'proposal-proof'}
-          contentType={contentTypeFromFileName(proposal.proof_object_path)}
-          language={language}
-          resolveUrl={async () => {
-            const { data, error } = await supabase.storage
-              .from('payment-proofs')
-              .createSignedUrl(proposal.proof_object_path as string, 60)
-            if (error) throw error
-            return data.signedUrl
-          }}
-        />
-      )}
-      {proposal.payment_instructions && <small>{proposal.payment_instructions}</small>}
-      {proposal.payment_method === 'qris' && proposal.qris_image_url && (
-        <img className="mobile-proposal-qris" src={proposal.qris_image_url} alt={t('QRIS pembayaran')} />
-      )}
-      {(proposal.attachments || []).map((attachment) => (
-        <div className="mobile-proposal-attachment" key={attachment.path}>
-          <small>{attachment.file_name}</small>
-          <PaymentFileActions
-            fileName={attachment.file_name}
-            contentType={attachment.content_type}
-            language={language}
-            resolveUrl={async () => {
-              const { data, error } = await supabase.storage
-                .from('billing-attachments')
-                .createSignedUrl(attachment.path, 60)
-              if (error) throw error
-              return data.signedUrl
-            }}
-          />
-        </div>
-      ))}
-      {proposal.reviewer_note && <p className="mobile-error" role="status">{t('Catatan admin:')} {proposal.reviewer_note}</p>}
-      {proposal.status === 'sent' && (
+  const { invoice, proposal } = entry
+  const [showProposalProof, setShowProposalProof] = useState(false)
+  const formatRupiah = (value: number) => `Rp ${Number(value || 0).toLocaleString(locale)}`
+
+  const total = invoice ? Number(invoice.amount) : Number(proposal?.amount ?? 0)
+  const paid = invoice
+    ? calculatePaidForInvoice(invoice, payments)
+    : proposal
+      ? (proposal.admin_payment_status === 'paid' || proposal.payment_status === 'verified'
+          ? Number(proposal.amount)
+          : 0)
+      : 0
+  const remaining = Math.max(0, total - paid)
+  const overdue = remaining > 0
+    && Boolean(invoice?.due_at ?? proposal?.due_at)
+    && new Date((invoice?.due_at ?? proposal?.due_at) as string).getTime() < Date.now()
+    && !(invoice && ['Dibatalkan', 'Gagal', 'Refund', 'Dibayar'].includes(invoice.payment_status))
+  const statusText = overdue
+    ? t('Jatuh tempo')
+    : invoice
+    ? invoice.payment_status
+    : proposal?.status === 'sent'
+      ? t('Menunggu persetujuan')
+      : proposal?.status === 'accepted'
+        ? paymentStatusLabel(proposal.payment_status, language)
+        : proposal?.status === 'declined'
+          ? t('Ditolak')
+          : proposal?.status === 'invoiced'
+            ? t('Invoice diterbitkan')
+            : proposal?.status ?? ''
+  const statusTone = invoice
+    ? ['Dibatalkan', 'Gagal', 'Refund'].includes(invoice.payment_status)
+      ? 'danger'
+      : invoice.payment_status === 'Dibayar'
+        ? 'success'
+        : 'warning'
+    : proposal?.status === 'declined'
+      ? 'danger'
+      : paid > 0 || proposal?.payment_status === 'verified'
+        ? 'success'
+        : 'warning'
+
+  const instructionMethod = instruction?.method ?? proposal?.payment_method ?? ''
+  const instructionLabel = instructionMethod === 'qris'
+    ? 'QRIS'
+    : instructionMethod === 'midtrans'
+      ? t('Pembayaran online')
+      : manualPaymentMethodLabels[instructionMethod] ?? instruction?.provider_name ?? ''
+  const hasInstruction = Boolean(
+    instruction ||
+    proposal?.payment_instructions ||
+    (proposal?.payment_method === 'qris' && proposal?.qris_image_url),
+  )
+  const pendingManual = payments.some((payment) => payment.provider == null && payment.status === 'pending')
+  const hasPendingProof = proofs.some((proof) => proof.status === 'pending')
+  const dueDate = invoice?.due_at ?? proposal?.due_at
+  const description = invoice?.description ?? proposal?.description ?? ''
+  const transactionNumber = invoice?.invoice_number
+    ?? (proposal ? `PROP-${proposal.id.slice(0, 8).toUpperCase()}` : '')
+
+  const displayItems = proposal?.items?.length
+    ? proposal.items.map((item, index) => ({
+        key: `proposal-${index}`,
+        label: item.description,
+        meta: `${Number(item.quantity).toLocaleString(locale)} × ${formatRupiah(item.unit_price)}`,
+        amount: Number(item.quantity) * Number(item.unit_price),
+      }))
+    : items.map((item) => ({
+        key: item.id,
+        label: item.description,
+        meta: `${Number(item.quantity).toLocaleString(locale)} × ${formatRupiah(item.unit_price)}`,
+        amount: Number(item.line_total),
+      }))
+
+  const genericFileName = (path: string, label: string) => {
+    const extension = paymentFileExtension(contentTypeFromFileName(path)) ?? 'pdf'
+    return `${label}.${extension}`
+  }
+
+  const instructionBlock = (
+    <div className="transaction-instruction">
+      <strong>{t('Instruksi pembayaran')}</strong>
+      {hasInstruction ? (
         <>
-          <small>{t('Periksa rincian dan metode pembayaran sebelum menyetujui.')}</small>
-          <div className="mobile-proposal-actions">
-            <button type="button" className="mobile-secondary-button" disabled={busy} onClick={() => onRespond('declined')}>{t('Tolak')}</button>
-            <button type="button" className="mobile-primary-button" disabled={busy} onClick={() => onRespond('accepted')}>{t('Setujui penawaran')}</button>
-          </div>
-        </>
-      )}
-      {proposal.status === 'accepted' && (
-        <>
-          {proposal.admin_payment_status !== 'unconfirmed' ? (
-            <small>{t('Status pembayaran sudah dikonfirmasi admin:')} {paymentStatusLabel}.</small>
-          ) : proposal.payment_status === 'pending' ? (
-            <small>{t('Bukti sudah dikirim. Admin akan memeriksa sebelum invoice diterbitkan.')}</small>
-          ) : proposal.payment_status === 'verified' ? (
-            <small>{t('Pembayaran telah diverifikasi. Invoice resmi akan diterbitkan admin.')}</small>
-          ) : (
-            <>
-              {proposal.customer_payment_status !== 'unpaid' && (
-                <button type="button" className="mobile-secondary-button full-width" disabled={busy} onClick={onConfirmUnpaid}>{t('Konfirmasi belum dibayar')}</button>
-              )}
-              <button type="button" className="mobile-secondary-button full-width" disabled={busy} onClick={() => setShowProofForm((value) => !value)}>
-                {showProofForm ? t('Tutup kirim bukti') : t('Konfirmasi sudah dibayar · kirim bukti')}
-              </button>
-              {showProofForm && (
-                <PaymentProofForm
-                  invoiceId={proposal.id}
-                  outstanding={Number(proposal.amount)}
-                  method={proposal.payment_method}
-                  language={language}
-                  busy={busy}
-                  hasPendingProof={false}
-                  onFilePickerStart={onFilePickerStart}
-                  onFilePickerEnd={onFilePickerEnd}
-                  onSubmit={onSubmitProof}
-                />
-              )}
-            </>
+          {instructionLabel && <span className="transaction-instruction-method">{instructionLabel}</span>}
+          {instruction?.provider_name && <small>{instruction.provider_name}</small>}
+          {instruction?.account_number && <b className="transaction-account-number">{instruction.account_number}</b>}
+          {instruction?.account_name && <small>{t('Atas nama')} {instruction.account_name}</small>}
+          {instruction?.amount != null && <small>{t('Nominal')}: {formatRupiah(Number(instruction.amount))}</small>}
+          {instruction?.notes && <small>{instruction.notes}</small>}
+          {instruction?.attachment_path && (
+            <PaymentFileActions
+              fileName={genericFileName(instruction.attachment_path, language === 'en' ? 'Payment instruction' : 'Instruksi pembayaran')}
+              contentType={contentTypeFromFileName(instruction.attachment_path)}
+              language={language}
+              resolveUrl={async () => {
+                const { data, error } = await supabase.storage
+                  .from('payment-instruction-attachments')
+                  .createSignedUrl(instruction.attachment_path as string, 60)
+                if (error) throw error
+                return data.signedUrl
+              }}
+            />
+          )}
+          {!instruction && proposal?.payment_instructions && <small>{proposal.payment_instructions}</small>}
+          {!instruction && proposal?.payment_method === 'qris' && proposal.qris_image_url && (
+            <img className="mobile-proposal-qris" src={proposal.qris_image_url} alt={t('QRIS pembayaran')} />
           )}
         </>
+      ) : (
+        <small className="transaction-waiting">{t('Menunggu instruksi pembayaran dari admin.')}</small>
       )}
-      {proposal.status === 'invoiced' && (
-        <small>{t('Invoice resmi dapat dibuka pada bagian invoice di bawah.')}{proposal.invoice_id ? ` · ${proposal.invoice_id}` : ''}</small>
+    </div>
+  )
+
+  return (
+    <article className="transaction-card">
+      <header className="transaction-card-head">
+        <div className="transaction-card-title">
+          <span className="mobile-eyebrow">{invoice ? t('INVOICE SERVIS') : t('PENAWARAN SERVIS')}</span>
+          <strong>{transactionNumber}</strong>
+          <small>{description}</small>
+        </div>
+        <span className={`transaction-status ${statusTone}`}>{statusText}</span>
+      </header>
+
+      <div className="transaction-vehicle">
+        <CarFront size={15} aria-hidden="true" />
+        <span>
+          {booking
+            ? [booking.brand, booking.model].filter(Boolean).join(' ') || t('Kendaraan')
+            : t('Kendaraan belum tercatat')}
+        </span>
+        {booking?.plate && <b>{booking.plate}</b>}
+      </div>
+
+      <div className="transaction-amounts">
+        <div><span>{t('Total tagihan')}</span><strong>{formatRupiah(total)}</strong></div>
+        <div><span>{t('Sudah dibayar')}</span><strong>{formatRupiah(paid)}</strong></div>
+        <div className={remaining > 0 ? 'transaction-remaining due' : 'transaction-remaining'}>
+          <span>{t('Sisa tagihan')}</span><strong>{formatRupiah(remaining)}</strong>
+        </div>
+      </div>
+
+      <div className="transaction-meta-row">
+        {dueDate && <span>{t('Jatuh tempo')}: {new Date(dueDate).toLocaleDateString(locale)}</span>}
+        {booking && <span>{booking.service}</span>}
+      </div>
+
+      <div className="transaction-actions">
+        <button type="button" className="mobile-secondary-button" onClick={onToggleDetail}>
+          {expanded ? t('Tutup detail') : t('Detail')}
+        </button>
+        {remaining > 0 && (
+          <button type="button" className="mobile-primary-button" onClick={onPayNow}>
+            {t('Bayar sekarang')}
+          </button>
+        )}
+        {invoice && (
+          <button type="button" className="mobile-secondary-button" onClick={onPrint}>
+            <Printer size={14} /> {t('Cetak / PDF')}
+          </button>
+        )}
+      </div>
+
+      {expanded && (
+        <div className="transaction-detail">
+          {displayItems.length > 0 && (
+            <div className="transaction-items">
+              <strong>{t('Rincian tagihan')}</strong>
+              {displayItems.map((item) => (
+                <div className="transaction-item" key={item.key}>
+                  <span><small>{item.label}</small><em>{item.meta}</em></span>
+                  <strong>{formatRupiah(item.amount)}</strong>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {instructionBlock}
+
+          {invoice && remaining > 0 && (
+            <div className="transaction-payment-zone">
+              {instructionMethod === 'midtrans' ? (
+                <button type="button" className="mobile-primary-button full-width" disabled={busy} onClick={onPayMidtrans}>
+                  {busy ? t('Memproses pembayaran...') : t('Bayar aman via Midtrans')}
+                  <ArrowRight size={16} />
+                </button>
+              ) : hasInstruction && instructionMethod ? (
+                pendingManual ? (
+                  <small>{t('Pembayaran manual sedang menunggu verifikasi admin.')}</small>
+                ) : instructionMethod === 'bank_transfer' || instructionMethod === 'qris' ? (
+                  <PaymentProofForm
+                    key={`${invoice.id}-${instructionMethod}`}
+                    invoiceId={invoice.id}
+                    outstanding={remaining}
+                    method={instructionMethod}
+                    language={language}
+                    busy={busy}
+                    hasPendingProof={hasPendingProof}
+                    onFilePickerStart={onFilePickerStart}
+                    onFilePickerEnd={onFilePickerEnd}
+                    onSubmit={(amount, transactionAt, file, note, onProgress) =>
+                      onSubmitInvoiceProof(instructionMethod, amount, transactionAt, file, note, onProgress)}
+                  />
+                ) : (
+                  <small>{t('Ikuti instruksi pembayaran dari admin. Hubungi admin bila perlu bantuan.')}</small>
+                )
+              ) : null}
+            </div>
+          )}
+
+          {proposal && !invoice && (
+            <>
+              {proposal.status === 'sent' && (
+                <>
+                  <small>{t('Periksa rincian dan instruksi pembayaran sebelum menyetujui.')}</small>
+                  <div className="mobile-proposal-actions">
+                    <button type="button" className="mobile-secondary-button" disabled={busy} onClick={() => onRespondProposal('declined')}>{t('Tolak')}</button>
+                    <button type="button" className="mobile-primary-button" disabled={busy} onClick={() => onRespondProposal('accepted')}>{t('Setujui penawaran')}</button>
+                  </div>
+                </>
+              )}
+              {proposal.status === 'accepted' && (
+                <>
+                  {proposal.admin_payment_status !== 'unconfirmed' ? (
+                    <small>{t('Status pembayaran sudah dikonfirmasi admin:')} {paymentStatusLabel(proposal.payment_status, language)}.</small>
+                  ) : proposal.payment_status === 'pending' ? (
+                    <small>{t('Bukti sudah dikirim. Admin akan memeriksa sebelum invoice diterbitkan.')}</small>
+                  ) : proposal.payment_status === 'verified' ? (
+                    <small>{t('Pembayaran telah diverifikasi. Invoice resmi akan diterbitkan admin.')}</small>
+                  ) : (
+                    <>
+                      {proposal.customer_payment_status !== 'unpaid' && (
+                        <button type="button" className="mobile-secondary-button full-width" disabled={busy} onClick={onConfirmUnpaid}>{t('Konfirmasi belum dibayar')}</button>
+                      )}
+                      <button type="button" className="mobile-secondary-button full-width" disabled={busy} onClick={() => setShowProposalProof((value) => !value)}>
+                        {showProposalProof ? t('Tutup kirim bukti') : t('Konfirmasi sudah dibayar · kirim bukti')}
+                      </button>
+                      {showProposalProof && (
+                        <PaymentProofForm
+                          invoiceId={proposal.id}
+                          outstanding={Number(proposal.amount)}
+                          method={proposal.payment_method}
+                          language={language}
+                          busy={busy}
+                          hasPendingProof={proposal.payment_status === 'pending'}
+                          onFilePickerStart={onFilePickerStart}
+                          onFilePickerEnd={onFilePickerEnd}
+                          onSubmit={onSubmitProposalProof}
+                        />
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+              {proposal.reviewer_note && <p className="mobile-error" role="status">{t('Catatan admin:')} {proposal.reviewer_note}</p>}
+              {proposal.customer_note && <small>{t('Catatan Anda:')} {proposal.customer_note}</small>}
+              {proposal.proof_object_path && (
+                <PaymentFileActions
+                  fileName={genericFileName(proposal.proof_object_path, language === 'en' ? 'Payment proof' : 'Bukti pembayaran')}
+                  contentType={contentTypeFromFileName(proposal.proof_object_path)}
+                  language={language}
+                  resolveUrl={async () => {
+                    const { data, error } = await supabase.storage
+                      .from('payment-proofs')
+                      .createSignedUrl(proposal.proof_object_path as string, 60)
+                    if (error) throw error
+                    return data.signedUrl
+                  }}
+                />
+              )}
+              {(proposal.attachments || []).map((attachment) => (
+                <div className="mobile-proposal-attachment" key={attachment.path}>
+                  <PaymentFileActions
+                    fileName={genericFileName(attachment.path, language === 'en' ? 'Attachment' : 'Lampiran')}
+                    contentType={attachment.content_type}
+                    language={language}
+                    resolveUrl={async () => {
+                      const { data, error } = await supabase.storage
+                        .from('billing-attachments')
+                        .createSignedUrl(attachment.path, 60)
+                      if (error) throw error
+                      return data.signedUrl
+                    }}
+                  />
+                </div>
+              ))}
+            </>
+          )}
+
+          {invoice && payments.length > 0 && (
+            <div className="mobile-invoice-detail">
+              <strong>{t('Riwayat pembayaran')}</strong>
+              {payments.map((payment) => (
+                <div className="mobile-invoice-proof" key={payment.id}>
+                  <small>{new Date(payment.created_at).toLocaleDateString(locale)} · {formatRupiah(Number(payment.amount))} · {manualPaymentMethodLabels[payment.payment_method] ?? payment.payment_method} · {paymentStatusLabel(payment.status, language)}</small>
+                  {payment.receipt_object_path && (
+                    <PaymentFileActions
+                      fileName={genericFileName(payment.receipt_object_path, language === 'en' ? 'Payment receipt' : 'Bukti pembayaran')}
+                      contentType={contentTypeFromFileName(payment.receipt_object_path)}
+                      language={language}
+                      resolveUrl={async () => {
+                        const { data, error } = await supabase.storage
+                          .from('payment-proofs')
+                          .createSignedUrl(payment.receipt_object_path as string, 60)
+                        if (error) throw error
+                        return data.signedUrl
+                      }}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {invoice && proofs.filter((proof) => proof.status !== 'verified').length > 0 && (
+            <div className="mobile-invoice-detail">
+              <strong>{t('Bukti pembayaran')}</strong>
+              {proofs.filter((proof) => proof.status !== 'verified').map((proof) => (
+                <div className="mobile-invoice-proof" key={proof.id}>
+                  <small>
+                    {new Date(proof.transaction_at).toLocaleString(locale)} · {formatRupiah(Number(proof.amount))} · {customerPaymentMethodLabels[proof.payment_method] ?? proof.payment_method} · {paymentStatusLabel(proof.status, language)}
+                    {proof.reviewer_note ? ` · ${t('Catatan admin:')} ${proof.reviewer_note}` : ''}
+                  </small>
+                  <PaymentFileActions
+                    fileName={genericFileName(proof.object_path, language === 'en' ? 'Payment proof' : 'Bukti pembayaran')}
+                    contentType={contentTypeFromFileName(proof.object_path)}
+                    language={language}
+                    resolveUrl={async () => {
+                      const { data, error } = await supabase.storage
+                        .from('payment-proofs')
+                        .createSignedUrl(proof.object_path, 60)
+                      if (error) throw error
+                      return data.signedUrl
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
     </article>
   )
@@ -2646,6 +2973,7 @@ function PaymentProofForm({
         accept="image/jpeg,image/png,application/pdf"
         busy={busy}
         disabled={busy}
+        hideFileName
         previewUrl={previewUrl || undefined}
         progress={uploadProgress}
         onPickerStart={onFilePickerStart}
@@ -2661,7 +2989,6 @@ function PaymentProofForm({
           })
         }}
       />
-      {file && <small>File siap dikirim: {file.name}</small>}
       {file && (
         <button
           type="button"
@@ -2680,7 +3007,6 @@ function PaymentProofForm({
         </button>
       )}
       {fileDraftError && <p className="mobile-error" role="alert">{fileDraftError}</p>}
-      {file?.type === 'application/pdf' && <small>PDF siap dikirim: {file.name}</small>}
       <label>Catatan (opsional)
         <input maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Contoh: transfer dari rekening atas nama..." />
       </label>

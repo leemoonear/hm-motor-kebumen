@@ -16,7 +16,7 @@ export function buildFinancialDocx(headers: string[], rows: FinancialCell[][], a
   const income = total('Pemasukan')
   const expense = total('Pengeluaran')
   // Lebar kolom (twips) berjumlah 15398 = lebar isi A4 landscape dikurangi margin 720+720.
-  const widths = [1100, 1500, 1500, 1500, 1700, 1500, 1300, 1200, 1400, 2698]
+  const widths = [1000, 1400, 1400, 1400, 1600, 1400, 1250, 1150, 1350, 2598, 900]
   const line = (cells: string[], header = false, shaded = false) =>
     `<w:tr><w:trPr><w:cantSplit/>${header ? '<w:tblHeader/>' : ''}</w:trPr>${cells.map((cell, i) => `<w:tc><w:tcPr><w:tcW w:w="${widths[i] ?? 1600}" w:type="dxa"/>${header || shaded ? `<w:shd w:val="clear" w:fill="${header ? 'C40023' : 'F5F6F8'}"/>` : ''}</w:tcPr>${paragraph(cell, header, 16, header ? 'FFFFFF' : '17202A', i === amountColumn ? 'right' : 'left')}</w:tc>`).join('')}</w:tr>`
   const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']

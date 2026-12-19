@@ -43,11 +43,25 @@ export type ExpenseLike = {
   recipient_name?: string | null
   transaction_number?: string | null
   notes?: string | null
+  /** Penanda sumber untuk filter laporan; tidak memengaruhi perhitungan. */
+  origin?: TransactionOrigin
 }
 
-/** Satu baris pemasukan kas: pembayaran ledger atau invoice lama. */
+/**
+ * Sumber transaksi yang ditampilkan di filter keuangan:
+ * aplikasi (customer), manual/walk-in (admin), atau penyesuaian.
+ */
+export type TransactionOrigin = 'app' | 'manual' | 'adjustment'
+
+export const ORIGIN_LABELS: Record<TransactionOrigin, string> = {
+  app: 'Aplikasi',
+  manual: 'Manual / Walk-in',
+  adjustment: 'Penyesuaian',
+}
+
+/** Satu baris pemasukan kas: pembayaran ledger, invoice lama, atau manual. */
 export type IncomeEvent = {
-  source: 'payment' | 'legacy'
+  source: 'payment' | 'legacy' | 'manual'
   date: string
   amount: number
   method: string
@@ -56,9 +70,10 @@ export type IncomeEvent = {
   customer: string
   reference: string
   notes: string
+  origin?: TransactionOrigin
 }
 
-export type FinancialRow = [string, string, string, string, string, string, string, string, number, string]
+export type FinancialRow = [string, string, string, string, string, string, string, string, number, string, string]
 
 /** Status invoice yang tidak dihitung sebagai pemasukan (sama dengan view DB). */
 export const NON_REVENUE_INVOICE_STATUSES = ['Draft', 'Dibatalkan', 'Gagal', 'Refund']
@@ -109,6 +124,7 @@ export function normalizeIncomeEvents(
   payments: PaymentLike[],
   invoices: InvoiceLike[],
   customerName?: (invoice: InvoiceLike | undefined) => string,
+  extraIncomeEvents: IncomeEvent[] = [],
 ): IncomeEvent[] {
   const invoiceById = new Map(invoices.map((invoice) => [invoice.id, invoice]))
   const events: IncomeEvent[] = []
@@ -128,6 +144,7 @@ export function normalizeIncomeEvents(
       customer: customerName?.(invoice) || invoice?.customer_name_snapshot?.trim() || '-',
       reference: payment.transaction_number || payment.reference || '',
       notes: payment.notes || payment.reference || '',
+      origin: 'app',
     })
   }
 
@@ -148,9 +165,13 @@ export function normalizeIncomeEvents(
       customer: customerName?.(invoice) || invoice.customer_name_snapshot?.trim() || '-',
       reference: '',
       notes: 'Invoice lama tanpa catatan pembayaran',
+      origin: 'app',
     })
   }
 
+  // Transaksi manual sudah dinormalisasi pemanggil dari pembayaran yang
+  // benar-benar diterima (bukan nilai invoice), sama dengan view database.
+  events.push(...extraIncomeEvents)
   return events
 }
 
@@ -187,7 +208,7 @@ export function buildFinancialRows(params: {
     .forEach((event) => rows.push([
       'Pemasukan', jakartaDateTime(event.date), event.reference, event.invoiceNumber,
       event.customer, '', methodLabel(event.method, methodName), 'Terbayar',
-      event.amount, event.notes,
+      event.amount, event.notes, ORIGIN_LABELS[event.origin ?? 'app'],
     ]))
 
   const { paid, unpaid } = splitExpenseEvents(expenses)
@@ -199,6 +220,7 @@ export function buildFinancialRows(params: {
       expense.recipient_name || '', expense.category, methodLabel(expense.payment_method, methodName),
       'Terbayar', Number(expense.amount),
       [expense.description, expense.notes].filter(Boolean).join(' · '),
+      ORIGIN_LABELS[expense.origin ?? 'manual'],
     ]))
   unpaid
     .filter((expense) => inRange(expense.incurred_at))
@@ -208,6 +230,7 @@ export function buildFinancialRows(params: {
       expense.recipient_name || '', expense.category, methodLabel(expense.payment_method, methodName),
       'Belum dibayar', Number(expense.amount),
       [expense.description, expense.notes].filter(Boolean).join(' · '),
+      ORIGIN_LABELS[expense.origin ?? 'manual'],
     ]))
 
   return rows

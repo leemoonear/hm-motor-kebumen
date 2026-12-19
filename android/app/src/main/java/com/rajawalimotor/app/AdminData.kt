@@ -103,6 +103,56 @@ data class ExpenseRecord(
 )
 
 @Serializable
+data class ManualTransactionRecord(
+    val id: String,
+    @SerialName("transaction_number") val transactionNumber: String,
+    val kind: String,
+    val source: String = "manual",
+    val status: String = "recorded",
+    @SerialName("customer_name") val customerName: String? = null,
+    @SerialName("customer_phone") val customerPhone: String? = null,
+    @SerialName("vehicle_brand") val vehicleBrand: String? = null,
+    @SerialName("vehicle_model") val vehicleModel: String? = null,
+    @SerialName("vehicle_plate") val vehiclePlate: String? = null,
+    val description: String,
+    val category: String? = null,
+    @SerialName("total_amount") val totalAmount: Double,
+    @SerialName("paid_amount") val paidAmount: Double = 0.0,
+    @SerialName("payment_status") val paymentStatus: String = "unpaid",
+    @SerialName("due_at") val dueAt: String? = null,
+    val notes: String? = null,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("void_reason") val voidReason: String? = null
+) {
+    val remaining: Double get() = (totalAmount - paidAmount).coerceAtLeast(0.0)
+}
+
+@Serializable
+data class ManualTransactionItemRecord(
+    val id: String,
+    @SerialName("transaction_id") val transactionId: String,
+    val category: String,
+    val description: String,
+    val quantity: Double,
+    @SerialName("unit_price") val unitPrice: Double,
+    val discount: Double = 0.0,
+    val tax: Double = 0.0,
+    @SerialName("line_total") val lineTotal: Double
+)
+
+@Serializable
+data class ManualTransactionPaymentRecord(
+    val id: String,
+    @SerialName("transaction_id") val transactionId: String,
+    val amount: Double,
+    @SerialName("payment_method") val paymentMethod: String,
+    val status: String = "paid",
+    @SerialName("paid_at") val paidAt: String,
+    val reference: String? = null,
+    val notes: String? = null
+)
+
+@Serializable
 data class FinancialDashboardRecord(
     @SerialName("income_cash") val incomeCash: Double,
     @SerialName("expense_total") val expenseTotal: Double,
@@ -644,6 +694,160 @@ object AdminData {
         SupabaseBackend.client.from("expenses").select()
             .decodeList<ExpenseRecord>()
             .sortedByDescending(ExpenseRecord::incurredAt)
+
+    // ------------------------------------------------------------------
+    // Transaksi manual / walk-in + instruksi pembayaran per transaksi
+    // ------------------------------------------------------------------
+    suspend fun manualTransactions(): List<ManualTransactionRecord> =
+        SupabaseBackend.client.from("manual_transactions").select()
+            .decodeList<ManualTransactionRecord>()
+            .sortedByDescending(ManualTransactionRecord::createdAt)
+
+    suspend fun manualTransactionItems(): List<ManualTransactionItemRecord> =
+        SupabaseBackend.client.from("manual_transaction_items").select()
+            .decodeList<ManualTransactionItemRecord>()
+
+    suspend fun manualTransactionPayments(): List<ManualTransactionPaymentRecord> =
+        SupabaseBackend.client.from("manual_transaction_payments").select()
+            .decodeList<ManualTransactionPaymentRecord>()
+            .sortedByDescending(ManualTransactionPaymentRecord::paidAt)
+
+    suspend fun paymentInstructions(): List<PaymentInstructionRecord> =
+        SupabaseBackend.client.from("payment_instructions").select {
+            filter { eq("is_active", true) }
+        }.decodeList<PaymentInstructionRecord>()
+
+    suspend fun paymentInstruction(targetColumn: String, targetId: String): PaymentInstructionRecord? =
+        SupabaseBackend.client.from("payment_instructions").select {
+            filter {
+                eq(targetColumn, targetId)
+                eq("is_active", true)
+            }
+        }.decodeList<PaymentInstructionRecord>().firstOrNull()
+
+    suspend fun recordManualTransaction(
+        kind: String,
+        description: String,
+        items: List<InvoiceDraftItem>,
+        customerName: String?,
+        customerPhone: String?,
+        vehicleBrand: String?,
+        vehicleModel: String?,
+        vehiclePlate: String?,
+        dueAt: String?,
+        initialPayment: Long,
+        paymentMethod: String,
+        notes: String?,
+        source: String = "manual"
+    ) {
+        SupabaseBackend.client.postgrest.rpc(
+            function = "record_manual_transaction",
+            parameters = buildJsonObject {
+                put("p_kind", kind)
+                put("p_description", description.trim())
+                put("p_items", JsonArray(items.map { item ->
+                    buildJsonObject {
+                        put("category", item.category ?: "Lainnya")
+                        put("description", item.description.trim())
+                        put("quantity", item.quantity)
+                        put("unit_price", item.unitPrice)
+                        put("discount", 0)
+                        put("tax", 0)
+                    }
+                }))
+                put("p_customer_name", customerName?.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
+                put("p_customer_phone", customerPhone?.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
+                put("p_vehicle_brand", vehicleBrand?.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
+                put("p_vehicle_model", vehicleModel?.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
+                put("p_vehicle_plate", vehiclePlate?.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
+                put("p_due_at", dueAt?.takeIf(String::isNotBlank)?.let { JsonPrimitive("${it}T23:59:59Z") } ?: JsonNull)
+                put("p_initial_payment", initialPayment)
+                put("p_payment_method", if (initialPayment > 0) JsonPrimitive(paymentMethod) else JsonNull)
+                put("p_notes", notes?.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
+                put("p_source", source)
+            }
+        )
+    }
+
+    suspend fun addManualTransactionPayment(
+        transactionId: String,
+        amount: Long,
+        method: String,
+        notes: String?
+    ) {
+        SupabaseBackend.client.postgrest.rpc(
+            function = "add_manual_transaction_payment",
+            parameters = buildJsonObject {
+                put("p_transaction_id", transactionId)
+                put("p_amount", amount)
+                put("p_payment_method", method)
+                put("p_notes", notes?.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
+            }
+        )
+    }
+
+    suspend fun voidManualTransaction(transactionId: String, reason: String) {
+        SupabaseBackend.client.postgrest.rpc(
+            function = "void_manual_transaction",
+            parameters = buildJsonObject {
+                put("p_transaction_id", transactionId)
+                put("p_reason", reason.trim())
+            }
+        )
+    }
+
+    /** Simpan instruksi pembayaran khusus untuk invoice/penawaran/transaksi manual. */
+    suspend fun savePaymentInstruction(
+        instructionId: String?,
+        targetColumn: String,
+        targetId: String,
+        method: String,
+        providerName: String?,
+        accountNumber: String?,
+        accountName: String?,
+        amount: Long?,
+        notes: String?
+    ) {
+        require(targetColumn in setOf("invoice_id", "proposal_id", "manual_transaction_id")) {
+            "Target instruksi pembayaran tidak valid."
+        }
+        if (instructionId != null) {
+            SupabaseBackend.client.from("payment_instructions").update({
+                set("method", method)
+                set("provider_name", providerName?.let(::JsonPrimitive) ?: JsonNull)
+                set("account_number", accountNumber?.let(::JsonPrimitive) ?: JsonNull)
+                set("account_name", accountName?.let(::JsonPrimitive) ?: JsonNull)
+                set("amount", amount)
+                set("notes", notes?.let(::JsonPrimitive) ?: JsonNull)
+                set("is_active", true)
+            }) {
+                filter { eq("id", instructionId) }
+            }
+        } else {
+            SupabaseBackend.client.from("payment_instructions").insert(buildJsonObject {
+                put(targetColumn, targetId)
+                put("method", method)
+                put("provider_name", providerName?.let(::JsonPrimitive) ?: JsonNull)
+                put("account_number", accountNumber?.let(::JsonPrimitive) ?: JsonNull)
+                put("account_name", accountName?.let(::JsonPrimitive) ?: JsonNull)
+                put("amount", amount)
+                put("notes", notes?.let(::JsonPrimitive) ?: JsonNull)
+                put("is_active", true)
+            })
+        }
+    }
+
+    suspend fun deactivatePaymentInstruction(instructionId: String) {
+        SupabaseBackend.client.from("payment_instructions").update({
+            set("is_active", false)
+        }) {
+            filter { eq("id", instructionId) }
+        }
+    }
+
+    suspend fun signedPaymentInstructionAttachmentUrl(objectPath: String): String =
+        SupabaseBackend.client.storage.from("payment-instruction-attachments")
+            .createSignedUrl(path = objectPath, expiresIn = 5.minutes)
 
     suspend fun suppliers(): List<SupplierRecord> =
         SupabaseBackend.client.from("suppliers").select()

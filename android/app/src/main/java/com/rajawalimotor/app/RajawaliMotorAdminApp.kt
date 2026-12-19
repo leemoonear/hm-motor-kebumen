@@ -1728,14 +1728,14 @@ private fun AdminDashboard(
                 AccessMessage("Role ini tidak memiliki akses ke data keuangan.")
             } else {
                 var financePage by rememberSaveable { mutableStateOf(0) }
-                val financePager = rememberPagerState(initialPage = financePage.coerceIn(0, 4), pageCount = { 5 })
+                val financePager = rememberPagerState(initialPage = financePage.coerceIn(0, 5), pageCount = { 6 })
                 LaunchedEffect(financePager.currentPage) { financePage = financePager.currentPage }
                 Column(Modifier.fillMaxSize()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        listOf("Ringkasan", "Penawaran", "Invoice", "Pembayaran", "Pengeluaran").forEachIndexed { index, label ->
+                        listOf("Ringkasan", "Penawaran", "Invoice", "Pembayaran", "Pengeluaran", "Manual").forEachIndexed { index, label ->
                             if (financePager.currentPage == index) {
                                 Button(
                                     onClick = { scope.launch { financePager.animateScrollToPage(index) } },
@@ -1831,6 +1831,7 @@ private fun AdminDashboard(
                                     item { AdminEmptyCard("Belum ada penawaran tagihan.") }
                                 }
                                 items(visibleProposals, key = { "proposal-${it.id}" }) { proposal ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     AdminBillingProposalCard(
                                         proposal = proposal,
                                         booking = bookings.find { it.id == proposal.bookingId },
@@ -1848,6 +1849,12 @@ private fun AdminDashboard(
                                             scope.launch { onIssueBillingProposalInvoice(proposal) }
                                         }
                                     )
+                                    AdminPaymentInstructionEditor(
+                                        targetColumn = "proposal_id",
+                                        targetId = proposal.id,
+                                        defaultAmount = proposal.amount
+                                    )
+                                    }
                                 }
                             }
                             2 -> LazyColumn(
@@ -1887,6 +1894,7 @@ private fun AdminDashboard(
                                 item { AdminSectionTitle("INVOICE DITERBITKAN", "${invoices.size} data") }
                                 if (invoices.isEmpty()) item { AdminEmptyCard("Belum ada invoice.") }
                                 items(invoices, key = { "invoice-${it.id}" }) { invoice ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     AdminInvoiceCard(
                                         invoice = invoice,
                                         booking = bookings.find { it.id == invoice.bookingId },
@@ -1906,6 +1914,15 @@ private fun AdminDashboard(
                                         onEdit = { editingInvoiceId = invoice.id },
                                         onCancel = { reason -> scope.launch { onCancelInvoice(invoice.id, reason) } }
                                     )
+                                    AdminPaymentInstructionEditor(
+                                        targetColumn = "invoice_id",
+                                        targetId = invoice.id,
+                                        defaultAmount = (
+                                            invoice.amount -
+                                                paidForInvoice(invoice, invoicePayments.filter { it.invoiceId == invoice.id })
+                                            ).coerceAtLeast(0.0)
+                                    )
+                                    }
                                 }
                             }
                             3 -> LazyColumn(
@@ -1969,7 +1986,7 @@ private fun AdminDashboard(
                                     )
                                 }
                             }
-                            else -> LazyColumn(
+                            4 -> LazyColumn(
                                 contentPadding = PaddingValues(bottom = 20.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
@@ -1995,6 +2012,10 @@ private fun AdminDashboard(
                                     }
                                 }
                             }
+                            5 -> AdminManualTransactionsPanel(
+                                canManage = canManage,
+                                onDataChanged = onRefreshData
+                            )
                         }
                     }
                 }
@@ -5414,4 +5435,461 @@ private fun AccessPanel(
 @Composable
 private fun LoadingPanel(message: String, modifier: Modifier = Modifier) {
     RajawaliLoadingState(message, modifier)
+}
+
+// ---------------------------------------------------------------------------
+// Transaksi manual / walk-in + instruksi pembayaran per transaksi
+// ---------------------------------------------------------------------------
+private data class ManualItemDraft(
+    val category: String,
+    val description: String = "",
+    val quantity: String = "1",
+    val unitPrice: String = ""
+)
+
+private val manualPaymentMethodOptions = listOf(
+    "cash" to "Tunai",
+    "bank_transfer" to "Transfer bank",
+    "qris" to "QRIS",
+    "e_wallet" to "E-wallet",
+    "other" to "Lainnya"
+)
+
+@Composable
+private fun AdminPaymentInstructionEditor(
+    targetColumn: String,
+    targetId: String,
+    defaultAmount: Double,
+    title: String = "Instruksi pembayaran transaksi"
+) {
+    val scope = rememberCoroutineScope()
+    var instruction by remember(targetId) { mutableStateOf<PaymentInstructionRecord?>(null) }
+    var expanded by rememberSaveable(targetId) { mutableStateOf(false) }
+    var method by rememberSaveable(targetId) { mutableStateOf("bank_transfer") }
+    var providerName by rememberSaveable(targetId) { mutableStateOf("") }
+    var accountNumber by rememberSaveable(targetId) { mutableStateOf("") }
+    var accountName by rememberSaveable(targetId) { mutableStateOf("") }
+    var amount by rememberSaveable(targetId) { mutableStateOf("") }
+    var notes by rememberSaveable(targetId) { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf("") }
+
+    fun applyInstruction(value: PaymentInstructionRecord?) {
+        instruction = value
+        method = value?.method ?: "bank_transfer"
+        providerName = value?.providerName.orEmpty()
+        accountNumber = value?.accountNumber.orEmpty()
+        accountName = value?.accountName.orEmpty()
+        amount = value?.amount?.toLong()?.toString()
+            ?: defaultAmount.takeIf { it > 0 }?.toLong()?.toString().orEmpty()
+        notes = value?.notes.orEmpty()
+    }
+
+    LaunchedEffect(targetColumn, targetId) {
+        try {
+            applyInstruction(AdminData.paymentInstruction(targetColumn, targetId))
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: Exception) {
+            error = failure.toCustomerError()
+        }
+    }
+
+    Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(title, fontWeight = FontWeight.Bold)
+                    Text(
+                        instruction?.let {
+                            listOf(it.methodLabel, it.providerName, it.accountNumber)
+                                .filterNotNull().filter(String::isNotBlank).joinToString(" · ")
+                        } ?: "Belum ada instruksi pembayaran.",
+                        color = Muted,
+                        fontSize = 12.sp
+                    )
+                }
+                OutlinedButton(onClick = { expanded = !expanded }) {
+                    Text(if (expanded) "Tutup" else "Atur")
+                }
+            }
+            if (expanded) {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        "bank_transfer" to "Transfer", "qris" to "QRIS", "midtrans" to "Midtrans",
+                        "cash" to "Tunai", "e_wallet" to "E-wallet"
+                    ).forEach { (value, label) ->
+                        FilterChip(selected = method == value, onClick = { method = value }, label = { Text(label) })
+                    }
+                }
+                RajawaliTextField(value = providerName, onValueChange = { providerName = it.take(100) }, label = { Text("Bank / penyedia") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                RajawaliTextField(value = accountNumber, onValueChange = { accountNumber = it.take(120) }, label = { Text("Nomor rekening / tujuan pembayaran") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                RajawaliTextField(value = accountName, onValueChange = { accountName = it.take(160) }, label = { Text("Atas nama penerima") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                RajawaliTextField(value = amount, onValueChange = { amount = it.filter(Char::isDigit).take(12) }, label = { Text("Nominal yang harus dibayar (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
+                RajawaliTextField(value = notes, onValueChange = { notes = it.take(1000) }, label = { Text("Catatan / instruksi tambahan") }, maxLines = 3, modifier = Modifier.fillMaxWidth())
+                if (error.isNotBlank()) Text(error, color = DangerTint, fontSize = 12.sp)
+                if (notice.isNotBlank()) Text(notice, color = SuccessTint, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        enabled = !busy && (method !in setOf("bank_transfer", "e_wallet", "other") || accountNumber.isNotBlank()),
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                error = ""
+                                notice = ""
+                                try {
+                                    AdminData.savePaymentInstruction(
+                                        instructionId = instruction?.id,
+                                        targetColumn = targetColumn,
+                                        targetId = targetId,
+                                        method = method,
+                                        providerName = providerName.takeIf(String::isNotBlank),
+                                        accountNumber = accountNumber.takeIf(String::isNotBlank),
+                                        accountName = accountName.takeIf(String::isNotBlank),
+                                        amount = amount.toLongOrNull(),
+                                        notes = notes.takeIf(String::isNotBlank)
+                                    )
+                                    applyInstruction(AdminData.paymentInstruction(targetColumn, targetId))
+                                    notice = "Instruksi pembayaran tersimpan."
+                                } catch (failure: CancellationException) {
+                                    throw failure
+                                } catch (failure: Exception) {
+                                    error = failure.toCustomerError()
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        }
+                    ) { Text(if (busy) "Menyimpan..." else "Simpan instruksi") }
+                    if (instruction != null) {
+                        OutlinedButton(
+                            enabled = !busy,
+                            onClick = {
+                                scope.launch {
+                                    busy = true
+                                    error = ""
+                                    try {
+                                        AdminData.deactivatePaymentInstruction(instruction!!.id)
+                                        applyInstruction(null)
+                                        notice = "Instruksi dinonaktifkan."
+                                    } catch (failure: CancellationException) {
+                                        throw failure
+                                    } catch (failure: Exception) {
+                                        error = failure.toCustomerError()
+                                    } finally {
+                                        busy = false
+                                    }
+                                }
+                            }
+                        ) { Text("Nonaktifkan") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminManualTransactionsPanel(canManage: Boolean, onDataChanged: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var transactions by remember { mutableStateOf<List<ManualTransactionRecord>>(emptyList()) }
+    var transactionItems by remember { mutableStateOf<List<ManualTransactionItemRecord>>(emptyList()) }
+    var transactionPayments by remember { mutableStateOf<List<ManualTransactionPaymentRecord>>(emptyList()) }
+    var refreshToken by remember { mutableStateOf(0) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf("") }
+    LaunchedEffect(refreshToken) {
+        loading = true
+        try {
+            transactions = AdminData.manualTransactions()
+            transactionItems = AdminData.manualTransactionItems()
+            transactionPayments = AdminData.manualTransactionPayments()
+            error = ""
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: Exception) {
+            error = failure.toCustomerError()
+        } finally {
+            loading = false
+        }
+    }
+
+    var showForm by rememberSaveable { mutableStateOf(false) }
+    var kind by rememberSaveable { mutableStateOf("income") }
+    var description by rememberSaveable { mutableStateOf("") }
+    var customerName by rememberSaveable { mutableStateOf("") }
+    var customerPhone by rememberSaveable { mutableStateOf("") }
+    var vehicleBrand by rememberSaveable { mutableStateOf("") }
+    var vehicleModel by rememberSaveable { mutableStateOf("") }
+    var vehiclePlate by rememberSaveable { mutableStateOf("") }
+    var initialPayment by rememberSaveable { mutableStateOf("") }
+    var method by rememberSaveable { mutableStateOf("cash") }
+    var notes by rememberSaveable { mutableStateOf("") }
+    var itemDrafts by remember { mutableStateOf(listOf(ManualItemDraft(category = INCOME_CATEGORIES.first()))) }
+    var busy by remember { mutableStateOf(false) }
+    var formError by remember { mutableStateOf("") }
+    var search by rememberSaveable { mutableStateOf("") }
+    var payingTransactionId by rememberSaveable { mutableStateOf("") }
+    var paymentAmount by rememberSaveable { mutableStateOf("") }
+    var paymentMethod by rememberSaveable { mutableStateOf("cash") }
+
+    val categories = if (kind == "income") INCOME_CATEGORIES else EXPENSE_CATEGORIES
+    val draftTotal = itemDrafts.sumOf {
+        (it.quantity.toDoubleOrNull() ?: 0.0) * (it.unitPrice.toDoubleOrNull() ?: 0.0)
+    }
+    val visibleTransactions = transactions.filter {
+        search.isBlank() || listOf(
+            it.transactionNumber, it.description, it.customerName, it.vehiclePlate, it.category
+        ).any { value -> value?.contains(search, ignoreCase = true) == true }
+    }
+
+    fun refresh() {
+        refreshToken += 1
+        onDataChanged()
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("TRANSAKSI MANUAL / WALK-IN", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Satu pembukuan dengan transaksi aplikasi", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(onClick = { showForm = !showForm }) { Text(if (showForm) "Tutup" else "Tambah") }
+            }
+        }
+        if (error.isNotBlank()) item { Text(error, color = DangerTint, fontSize = 13.sp) }
+        if (notice.isNotBlank()) item { Text(notice, color = SuccessTint, fontSize = 13.sp) }
+        if (canManage && showForm) item {
+            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = kind == "income", onClick = {
+                            kind = "income"
+                            itemDrafts = itemDrafts.map { it.copy(category = INCOME_CATEGORIES.first()) }
+                        }, label = { Text("Pemasukan") })
+                        FilterChip(selected = kind == "expense", onClick = {
+                            kind = "expense"
+                            itemDrafts = itemDrafts.map { it.copy(category = EXPENSE_CATEGORIES.first()) }
+                        }, label = { Text("Pengeluaran") })
+                    }
+                    RajawaliTextField(value = description, onValueChange = { description = it.take(500) }, label = { Text("Keterangan transaksi") }, singleLine = false, maxLines = 2, modifier = Modifier.fillMaxWidth())
+                    RajawaliTextField(value = customerName, onValueChange = { customerName = it.take(160) }, label = { Text("Nama pelanggan (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    RajawaliTextField(value = customerPhone, onValueChange = { customerPhone = it.take(30) }, label = { Text("Nomor WhatsApp (opsional)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    RajawaliTextField(value = vehicleBrand, onValueChange = { vehicleBrand = it.take(80) }, label = { Text("Merek kendaraan") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    RajawaliTextField(value = vehicleModel, onValueChange = { vehicleModel = it.take(80) }, label = { Text("Model kendaraan") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    RajawaliTextField(value = vehiclePlate, onValueChange = { vehiclePlate = it.uppercase().take(20) }, label = { Text("Nomor polisi") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+
+                    HorizontalDivider()
+                    Text("Rincian ${if (kind == "income") "pemasukan" else "pengeluaran"}", fontWeight = FontWeight.Bold)
+                    itemDrafts.forEachIndexed { index, draft ->
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                                categories.forEach { category ->
+                                    FilterChip(
+                                        selected = draft.category == category,
+                                        onClick = { itemDrafts = itemDrafts.mapIndexed { i, item -> if (i == index) item.copy(category = category) else item } },
+                                        label = { Text(category, fontSize = 11.sp) }
+                                    )
+                                }
+                            }
+                            RajawaliTextField(value = draft.description, onValueChange = { itemDrafts = itemDrafts.mapIndexed { i, item -> if (i == index) item.copy(description = it.take(250)) else item } }, label = { Text("Uraian item") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                RajawaliTextField(value = draft.quantity, onValueChange = { itemDrafts = itemDrafts.mapIndexed { i, item -> if (i == index) item.copy(quantity = it.filter { c -> c.isDigit() || c == '.' }.take(10)) else item } }, label = { Text("Jumlah") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.weight(1f))
+                                RajawaliTextField(value = draft.unitPrice, onValueChange = { itemDrafts = itemDrafts.mapIndexed { i, item -> if (i == index) item.copy(unitPrice = it.filter(Char::isDigit).take(12)) else item } }, label = { Text("Harga satuan") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
+                                IconButton(onClick = { itemDrafts = itemDrafts.filterIndexed { i, _ -> i != index } }, enabled = itemDrafts.size > 1) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Hapus item")
+                                }
+                            }
+                        }
+                    }
+                    OutlinedButton(onClick = { itemDrafts = itemDrafts + ManualItemDraft(category = categories.first()) }) { Text("Tambah item") }
+                    HorizontalDivider()
+                    Text("Total transaksi: ${formatRupiah(draftTotal)}", fontWeight = FontWeight.Bold)
+                    RajawaliTextField(value = initialPayment, onValueChange = { initialPayment = it.filter(Char::isDigit).take(12) }, label = { Text(if (kind == "income") "Sudah diterima (Rp)" else "Sudah dibayar (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        manualPaymentMethodOptions.forEach { (value, label) ->
+                            FilterChip(selected = method == value, onClick = { method = value }, label = { Text(label) })
+                        }
+                    }
+                    RajawaliTextField(value = notes, onValueChange = { notes = it.take(1000) }, label = { Text("Catatan transaksi") }, maxLines = 2, modifier = Modifier.fillMaxWidth())
+                    if (formError.isNotBlank()) Text(formError, color = DangerTint, fontSize = 12.sp)
+                    Button(
+                        enabled = !busy && description.isNotBlank() && draftTotal > 0 &&
+                            itemDrafts.all { it.description.isNotBlank() && (it.quantity.toDoubleOrNull() ?: 0.0) > 0 },
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                formError = ""
+                                notice = ""
+                                try {
+                                    val initial = initialPayment.toLongOrNull() ?: 0L
+                                    require(initial in 0..draftTotal.toLong()) { "Nominal pembayaran awal tidak valid." }
+                                    AdminData.recordManualTransaction(
+                                        kind = kind,
+                                        description = description,
+                                        items = itemDrafts.map {
+                                            InvoiceDraftItem(
+                                                itemType = "service",
+                                                description = it.description,
+                                                quantity = it.quantity.toDoubleOrNull() ?: 0.0,
+                                                unitPrice = it.unitPrice.toDoubleOrNull() ?: 0.0,
+                                                category = it.category
+                                            )
+                                        },
+                                        customerName = customerName,
+                                        customerPhone = customerPhone,
+                                        vehicleBrand = vehicleBrand,
+                                        vehicleModel = vehicleModel,
+                                        vehiclePlate = vehiclePlate,
+                                        dueAt = null,
+                                        initialPayment = initial,
+                                        paymentMethod = method,
+                                        notes = notes
+                                    )
+                                    notice = "Transaksi manual tersimpan."
+                                    description = ""
+                                    customerName = ""
+                                    customerPhone = ""
+                                    vehicleBrand = ""
+                                    vehicleModel = ""
+                                    vehiclePlate = ""
+                                    initialPayment = ""
+                                    notes = ""
+                                    itemDrafts = listOf(ManualItemDraft(category = categories.first()))
+                                    showForm = false
+                                    refresh()
+                                } catch (failure: CancellationException) {
+                                    throw failure
+                                } catch (failure: Exception) {
+                                    formError = failure.toCustomerError()
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (busy) "Menyimpan..." else "Simpan transaksi manual") }
+                }
+            }
+        }
+        item {
+            RajawaliTextField(
+                value = search,
+                onValueChange = { search = it.take(80) },
+                label = { Text("Cari nomor / pelanggan / plat") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        if (loading) item { LoadingPanel("Memuat transaksi manual...") }
+        if (!loading && visibleTransactions.isEmpty()) item { AdminEmptyCard("Belum ada transaksi manual.") }
+        items(visibleTransactions, key = { "manual-${it.id}" }) { transaction ->
+            val itemsForTransaction = transactionItems.filter { it.transactionId == transaction.id }
+            val paymentsForTransaction = transactionPayments.filter { it.transactionId == transaction.id }
+            var expanded by rememberSaveable(transaction.id) { mutableStateOf(false) }
+            var voidReason by rememberSaveable(transaction.id) { mutableStateOf("") }
+            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "${if (transaction.kind == "income") "Pemasukan" else "Pengeluaran"} · ${if (transaction.source == "adjustment") "Penyesuaian" else "Manual / Walk-in"}",
+                                color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold
+                            )
+                            Text(transaction.transactionNumber, fontWeight = FontWeight.Bold)
+                            Text(transaction.description, color = Muted, fontSize = 12.sp)
+                        }
+                        Text(
+                            if (transaction.status == "voided") "Dibatalkan" else when (transaction.paymentStatus) {
+                                "paid" -> "Lunas"
+                                "partial" -> "Sebagian"
+                                else -> "Belum dibayar"
+                            },
+                            color = if (transaction.paymentStatus == "paid") SuccessTint else Muted,
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        listOfNotNull(transaction.customerName, transaction.customerPhone, listOfNotNull(transaction.vehicleBrand, transaction.vehicleModel, transaction.vehiclePlate).joinToString(" ").takeIf(String::isNotBlank)).joinToString(" · "),
+                        color = Muted, fontSize = 12.sp
+                    )
+                    Text("Total ${formatRupiah(transaction.totalAmount)} · Dibayar ${formatRupiah(transaction.paidAmount)} · Sisa ${formatRupiah(transaction.remaining)}", color = Muted, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Tutup" else "Detail") }
+                        if (canManage && transaction.status == "recorded" && transaction.remaining > 0) {
+                            OutlinedButton(onClick = { payingTransactionId = if (payingTransactionId == transaction.id) "" else transaction.id }) { Text("Catat bayar") }
+                        }
+                        if (canManage && transaction.status == "recorded") {
+                            OutlinedButton(onClick = { scope.launch {
+                                try { AdminData.voidManualTransaction(transaction.id, voidReason.ifBlank { "Dibatalkan admin" }); refresh() }
+                                catch (failure: CancellationException) { throw failure }
+                                catch (failure: Exception) { error = failure.toCustomerError() }
+                            } }) { Text("Batalkan") }
+                        }
+                    }
+                    if (expanded) {
+                        HorizontalDivider()
+                        itemsForTransaction.forEach { item ->
+                            Row(Modifier.fillMaxWidth()) {
+                                Text("${item.category} · ${item.description} · ${item.quantity} × ${formatRupiah(item.unitPrice)}", Modifier.weight(1f), color = Muted, fontSize = 11.sp)
+                                Text(formatRupiah(item.lineTotal), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        if (paymentsForTransaction.isNotEmpty()) {
+                            Text("Riwayat pembayaran", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            paymentsForTransaction.forEach { payment ->
+                                val statusSuffix = if (payment.status == "voided") " · DIBATALKAN" else ""
+                                Text("${formatDate(payment.paidAt.take(10))} · ${formatRupiah(payment.amount)} · ${payment.paymentMethod}$statusSuffix", color = Muted, fontSize = 11.sp)
+                            }
+                        }
+                        AdminPaymentInstructionEditor(
+                            targetColumn = "manual_transaction_id",
+                            targetId = transaction.id,
+                            defaultAmount = transaction.remaining,
+                            title = "Instruksi pembayaran ke customer"
+                        )
+                    }
+                    if (payingTransactionId == transaction.id) {
+                        HorizontalDivider()
+                        RajawaliTextField(value = paymentAmount, onValueChange = { paymentAmount = it.filter(Char::isDigit).take(12) }, label = { Text("Nominal diterima") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            manualPaymentMethodOptions.forEach { (value, label) ->
+                                FilterChip(selected = paymentMethod == value, onClick = { paymentMethod = value }, label = { Text(label) })
+                            }
+                        }
+                        Button(
+                            enabled = !busy && (paymentAmount.toLongOrNull() ?: 0L) in 1..transaction.remaining.toLong(),
+                            onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        AdminData.addManualTransactionPayment(transaction.id, paymentAmount.toLong(), paymentMethod, null)
+                                        paymentAmount = ""
+                                        payingTransactionId = ""
+                                        refresh()
+                                    } catch (failure: CancellationException) {
+                                        throw failure
+                                    } catch (failure: Exception) {
+                                        error = failure.toCustomerError()
+                                    } finally {
+                                        busy = false
+                                    }
+                                }
+                            }
+                        ) { Text(if (busy) "Menyimpan..." else "Simpan pembayaran") }
+                    }
+                }
+            }
+        }
+    }
 }

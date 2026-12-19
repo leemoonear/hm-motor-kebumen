@@ -45,16 +45,16 @@ table{font:inherit;color:inherit}
 .sheet{width:100%;border-collapse:collapse;table-layout:fixed}
 .sheet>thead>tr>td,.sheet>tfoot>tr>td{height:14mm}
 .sheet>tbody>tr>td{padding:0 14mm;vertical-align:top}
-.head{display:block;padding:0 0 1.5mm;border-bottom:2px solid #17202a}
+.head{display:block;padding:0 0 2mm;border-bottom:2px solid #17202a}
 .head .shop{display:flex;justify-content:center;margin-bottom:2mm}
-.head .shop img{height:52px;width:auto}
+.head .shop img{height:62px;width:auto}
 .head .kop{text-align:center}
-.head .kop-line{font-size:12pt;line-height:1.2;white-space:nowrap}
+.head .kop-line{font-size:14pt;line-height:1.2;white-space:nowrap}
 .head .kop-line strong{color:#C40023;font-weight:800}
 .head .kop-line b{color:#17202a;font-weight:800}
-.head .kop-meta{display:flex;justify-content:center;flex-wrap:wrap;gap:0 5px;margin-top:2px;font-size:7pt;line-height:1.4;color:#59636e}
+.head .kop-meta{display:flex;justify-content:center;flex-wrap:wrap;gap:0 5px;margin-top:2px;font-size:8pt;line-height:1.4;color:#59636e}
 .head .kop-meta span + span::before{content:'·';margin-right:5px}
-.head .contact{margin-top:8mm;font-size:7pt;line-height:1.4;color:#59636e}
+.head .contact{margin-top:8mm;font-size:8pt;line-height:1.4;color:#59636e}
 .meta{margin:10px 0;display:grid;grid-template-columns:38mm 1fr;row-gap:2px}
 .meta span{color:#59636e}
 .cards{display:flex;gap:8px;margin:10px 0}
@@ -219,9 +219,49 @@ ${table([['Tanggal'], ['No. transaksi'], ['Metode'], ['Keterangan'], ['Nominal (
 <div class="note">Terima kasih telah mempercayakan perawatan kendaraan kepada ${SHOP.name}. Hubungi ${SHOP.phone} untuk bantuan pembayaran.</div></div>`
 }
 
+// Bukti transaksi manual/walk-in. Bukan invoice booking aplikasi: nomornya
+// memakai seri RJW-MAN dan tidak terhubung ke invoices.
+function receiptBody(data) {
+  const items = data.items || []
+  const payments = data.payments || []
+  const line = (label, value, cls) => `<div class="${cls || ''}"><span>${label}</span><span>${value}</span></div>`
+  const status = data.status === 'voided'
+    ? `Dibatalkan${data.voidReason ? `: ${esc(data.voidReason)}` : ''}`
+    : data.paymentStatus === 'paid' ? 'Lunas' : data.paymentStatus === 'partial' ? 'Pembayaran sebagian' : 'Belum dibayar'
+  return header(data.logoUrl, data.kind === 'income' ? 'BUKTI TRANSAKSI' : 'BUKTI PENGELUARAN', [
+    `No. ${esc(data.number)}`,
+    'Mata uang: Rupiah (IDR)',
+  ]) + `
+<div class="meta"><span>Tanggal</span><b>: ${longDate(data.date)}</b>
+<span>Jenis</span><div>: ${data.kind === 'income' ? 'Pemasukan' : 'Pengeluaran'} · ${data.source === 'adjustment' ? 'Penyesuaian' : 'Manual / Walk-in'}</div>
+<span>Pelanggan</span><div>: ${esc(data.customer || 'Walk-in')}</div>
+<span>Telepon</span><div>: ${esc(data.phone || '—')}</div>
+<span>Alamat</span><div>: ${esc(data.address || '—')}</div>
+<span>Kendaraan</span><div>: ${esc(data.vehicle || '—')}</div>
+<span>Status pembayaran</span><div>: ${esc(status)}</div></div>
+<p>${esc(data.description)}</p>
+<h2>Rincian</h2>
+${table([['No', 'n'], ['Uraian'], ['Kategori'], ['Jumlah', 'r'], ['Harga (Rp)', 'r'], ['Diskon (Rp)', 'r'], ['Pajak (Rp)', 'r'], ['Total (Rp)', 'r']],
+    items.map((item, i) => [i + 1, esc(item.description), esc(item.category || '—'), String(Number(item.qty)).replace('.', ','), num(item.price), num(item.discount), num(item.tax), num(item.total)]),
+    'Tidak ada rincian.')}
+<div class="keep totals">${line('Total transaksi', rp(data.total))}${line('Sudah dibayar', rp(data.paid))}
+${line('Sisa tagihan', rp(data.remaining), 'grand')}${line('Status', esc(status))}</div>
+<h2>Riwayat pembayaran</h2>
+${table([['Tanggal'], ['No. transaksi'], ['Metode'], ['Keterangan'], ['Nominal (Rp)', 'r']],
+    payments.map((row) => [longDate(row.date), esc(row.number || '—'), esc(method(row.method)), esc(row.notes || '—'), num(row.amount)]),
+    'Belum ada pembayaran tercatat.')}
+<div class="keep"><div class="sign"><div class="place">Kebumen, ${longDate(data.printedAt || new Date().toISOString())}</div>
+<div class="cols">${['Dibuat oleh', 'Diterima oleh'].map((label) => `<div><b>${label}</b><div class="line">Nama / Jabatan</div></div>`).join('')}</div></div>
+<div class="note">Bukti transaksi manual ${SHOP.name}. Nomor RJW-MAN bukan nomor invoice booking aplikasi. Simpan bukti ini untuk keperluan pembukuan; nilai dalam Rupiah (IDR).</div></div>`
+}
+
 /** pageCss harus dipasang di level dokumen; css + body boleh di dalam shadow root. */
 export function renderDocument(kind, data) {
-  const body = kind === 'invoice' ? invoiceBody(data) : financeBody(data)
+  const body = kind === 'invoice'
+    ? invoiceBody(data)
+    : kind === 'receipt'
+      ? receiptBody(data)
+      : financeBody(data)
   return {
     pageCss: `@font-face{font-family:'RajawaliDoc';src:url('${data.fontUrl}') format('truetype');font-weight:200 800}
 @page{size:A4;margin:0}`,

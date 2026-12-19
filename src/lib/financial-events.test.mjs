@@ -14,6 +14,13 @@ import {
   splitExpenseEvents,
   sumByKind,
 } from './financial-events.ts'
+import {
+  manualExpenseCash,
+  manualIncomeEvents,
+  manualPayableItems,
+  manualReceivableItems,
+  manualUnpaidExpenses,
+} from './manual-transactions.ts'
 import { renderDocument } from '../../shared/print/document.js'
 import { buildFinancialXlsx } from './financial-xlsx.ts'
 import { buildFinancialDocx } from './financial-docx.ts'
@@ -298,4 +305,65 @@ test('file Excel dan Word memuat rekonsiliasi saldo yang sama dengan PDF', () =>
   const document = decoder.decode(docx['word/document.xml'])
   assert.match(document, /Saldo Awal Periode/)
   assert.match(document, /Saldo Akhir Periode/)
+})
+
+// ---------------------------------------------------------------------------
+// Transaksi manual / walk-in: aturan kas harus sama dengan transaksi aplikasi.
+// ---------------------------------------------------------------------------
+const manualTx = (overrides = {}) => ({
+  id: 'mtx-1', transaction_number: 'RJW-MAN-IN-202612-00001', kind: 'income',
+  source: 'manual', status: 'recorded', customer_name: 'Walk-in Budi',
+  total_amount: 300000, paid_amount: 100000, payment_status: 'partial',
+  created_at: '2026-12-09T03:00:00Z', due_at: null, ...overrides,
+})
+const manualPayment = (overrides = {}) => ({
+  id: 'mp-1', transaction_id: 'mtx-1', amount: 100000, payment_method: 'cash',
+  status: 'paid', paid_at: '2026-12-09T04:00:00Z', ...overrides,
+})
+
+test('transaksi manual: hanya pembayaran yang diterima menjadi kas', () => {
+  const events = manualIncomeEvents([manualTx()], [manualPayment()])
+  assert.equal(events.length, 1)
+  assert.equal(events[0].amount, 100000)
+  assert.equal(events[0].origin, 'manual')
+  const rows = buildFinancialRows({ incomeEvents: events, expenses: [], ...range })
+  assert.equal(sumByKind(rows, 'Pemasukan'), 100000)
+})
+
+test('transaksi manual: pembayaran void atau transaksi void tidak dihitung', () => {
+  assert.equal(manualIncomeEvents([manualTx()], [manualPayment({ status: 'voided' })]).length, 0)
+  assert.equal(manualIncomeEvents([manualTx({ status: 'voided' })], [manualPayment()]).length, 0)
+})
+
+test('transaksi manual pengeluaran belum dibayar bukan kas keluar tetapi utang', () => {
+  const unpaid = manualTx({ id: 'mtx-2', kind: 'expense', payment_status: 'unpaid', paid_amount: 0, total_amount: 50000 })
+  assert.equal(manualExpenseCash([unpaid], []).length, 0)
+  const liabilities = manualUnpaidExpenses([unpaid])
+  assert.equal(liabilities.length, 1)
+  const rows = buildFinancialRows({ incomeEvents: [], expenses: liabilities, ...range })
+  assert.equal(rows[0][0], 'Utang belum dibayar')
+  assert.equal(sumByKind(rows, 'Pengeluaran'), 0)
+})
+
+test('transaksi manual: piutang dan utang = total - dibayar', () => {
+  const today = '2026-12-10'
+  assert.equal(manualReceivableItems([manualTx()], today)[0].amount, 200000)
+  assert.equal(manualPayableItems([manualTx({ id: 'mtx-3', kind: 'expense', total_amount: 80000, paid_amount: 30000 })], today)[0].amount, 50000)
+})
+
+test('Excel multi-sheet diturunkan dari baris yang sama dengan lembar utama', () => {
+  const incomeEvents = normalizeIncomeEvents([payment()], [invoice({ payment_status: 'Dibayar' })])
+  const rows = buildFinancialRows({ incomeEvents, expenses: [expense()], ...range })
+  const headers = ['Jenis', 'Tanggal (WIB)', 'Nomor', 'Invoice', 'Pelanggan', 'Kategori', 'Metode', 'Status', 'Nominal', 'Catatan', 'Sumber']
+  const decoder = new TextDecoder()
+  const xlsx = readStoredZip(buildFinancialXlsx(headers, rows, 8, '2026-12-01 s/d 2026-12-15', '2026-12-16', undefined, [
+    { name: 'Pemasukan', headers, rows: rows.filter((row) => row[0] === 'Pemasukan'), amountColumnIndex: 8 },
+    { name: 'Rekap Kategori', headers: ['Kategori', 'Nominal'], rows: [['Servis Mesin', 125000]], amountColumnIndex: 1 },
+  ]))
+  const workbook = decoder.decode(xlsx['xl/workbook.xml'])
+  assert.match(workbook, /name="Pemasukan"/)
+  assert.match(workbook, /name="Rekap Kategori"/)
+  const incomeSheet = decoder.decode(xlsx['xl/worksheets/sheet2.xml'])
+  assert.match(incomeSheet, /Pemasukan/)
+  assert.ok(incomeSheet.includes('<v>50000</v>'), 'nominal pemasukan pada sheet 2')
 })

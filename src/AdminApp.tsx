@@ -11,6 +11,24 @@ import {
 import { AnimatePresence, motion } from 'framer-motion'
 import PaymentFileActions from './PaymentFileActions'
 import AdminSupportChat from './AdminSupportChat'
+import { ManualTransactionsPanel, PaymentInstructionEditor } from './ManualTransactionsAdmin'
+import {
+  manualExpenseCash,
+  manualIncomeEvents,
+  manualPayableItems,
+  manualReceivableItems,
+  manualUnpaidExpenses,
+  manualTransactionAuditColumns,
+  manualTransactionColumns,
+  manualTransactionItemColumns,
+  manualTransactionPaymentColumns,
+  paymentInstructionColumns,
+  type ManualTransaction,
+  type ManualTransactionAudit,
+  type ManualTransactionItem,
+  type ManualTransactionPayment,
+  type PaymentInstruction,
+} from './lib/manual-transactions'
 import {
   contentTypeFromFileName,
   PAYMENT_FILE_MAX_BYTES,
@@ -28,6 +46,8 @@ import {
   payableItems,
   receivableItems,
   reconciliationFor,
+  sumByKind,
+  type TransactionOrigin,
 } from './lib/financial-events'
 import { CUSTOMER_SERVICE_DISPLAY_NUMBER } from './lib/contact'
 import { bookingDisplayCode } from './lib/booking'
@@ -431,6 +451,7 @@ function AdminMobileNav({
         { id: 'admin-invoices', label: t('Invoice') },
         { id: 'admin-payments', label: t('Pembayaran') },
         { id: 'admin-expenses', label: t('Pengeluaran') },
+        ...(canReadFinance ? [{ id: 'admin-transactions-manual', label: t('Transaksi Manual') }] : []),
         ...(canManageCustomerPayments ? [{ id: 'admin-customer-payments', label: t('Customer') }] : []),
       ],
     },
@@ -784,6 +805,13 @@ function AdminApp() {
   const [proposalError, setProposalError] = useState('')
   const [proposalFormBusy, setProposalFormBusy] = useState(false)
   const [expenses, setExpenses] = useState<Expense[]>([])
+  const [manualTransactions, setManualTransactions] = useState<ManualTransaction[]>([])
+  const [manualTransactionItems, setManualTransactionItems] = useState<ManualTransactionItem[]>([])
+  const [manualTransactionPayments, setManualTransactionPayments] = useState<ManualTransactionPayment[]>([])
+  const [manualTransactionAudit, setManualTransactionAudit] = useState<ManualTransactionAudit[]>([])
+  const [paymentInstructions, setPaymentInstructions] = useState<PaymentInstruction[]>([])
+  const [financeSourceFilter, setFinanceSourceFilter] = useState<'all' | TransactionOrigin>('all')
+  const [instructionInvoiceId, setInstructionInvoiceId] = useState('')
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [inventoryMovements, setInventoryMovements] = useState<InventoryMovement[]>([])
@@ -1116,7 +1144,7 @@ function AdminApp() {
       setDailyReportError('')
       setDailyReportLoading(isFinanceStaffRole(role.role))
       setStaffRole(role.role)
-      const [bookingResult, invoiceResult, itemResult, paymentResult, proofResult, proposalResult, expenseResult, inventoryResult, supplierResult, movementResult, paymentSettingsResult] = await Promise.all([
+      const [bookingResult, invoiceResult, itemResult, paymentResult, proofResult, proposalResult, expenseResult, inventoryResult, supplierResult, movementResult, paymentSettingsResult, manualTxResult, manualItemResult, manualPaymentResult, manualAuditResult, instructionResult] = await Promise.all([
         // booking_code exists only after the master-fix migration; fall
         // back to the pre-migration column list so older databases still work.
         (async () => {
@@ -1167,6 +1195,28 @@ function AdminApp() {
           .select('id, bank_name, bank_account_number, bank_account_name, qris_image_url, instructions, enabled_methods, customer_service_whatsapp, updated_at')
           .eq('id', true)
           .maybeSingle(),
+        supabase
+          .from('manual_transactions')
+          .select(manualTransactionColumns)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('manual_transaction_items')
+          .select(manualTransactionItemColumns)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('manual_transaction_payments')
+          .select(manualTransactionPaymentColumns)
+          .order('paid_at', { ascending: false }),
+        supabase
+          .from('manual_transaction_audit')
+          .select(manualTransactionAuditColumns)
+          .order('created_at', { ascending: false })
+          .limit(500),
+        supabase
+          .from('payment_instructions')
+          .select(paymentInstructionColumns)
+          .eq('is_active', true)
+          .order('updated_at', { ascending: false }),
       ])
 
       if (!active) return
@@ -1231,6 +1281,19 @@ function AdminApp() {
         setPaymentSettings({ ...emptyPaymentSettings, ...paymentSettingsResult.data })
         setPaymentSettingsError('')
       }
+      // Tabel baru boleh belum ada saat deploy bertahap; jangan hentikan dashboard.
+      const missingOptionalTable = (error: { code?: string } | null) =>
+        Boolean(error && ['42P01', 'PGRST205', '42703'].includes(error.code ?? ''))
+      if (manualTxResult.error && !missingOptionalTable(manualTxResult.error)) setAdminError(manualTxResult.error.message)
+      else setManualTransactions((manualTxResult.data as ManualTransaction[] | null) ?? [])
+      if (manualItemResult.error && !missingOptionalTable(manualItemResult.error)) setAdminError(manualItemResult.error.message)
+      else setManualTransactionItems((manualItemResult.data as ManualTransactionItem[] | null) ?? [])
+      if (manualPaymentResult.error && !missingOptionalTable(manualPaymentResult.error)) setAdminError(manualPaymentResult.error.message)
+      else setManualTransactionPayments((manualPaymentResult.data as ManualTransactionPayment[] | null) ?? [])
+      if (manualAuditResult.error && !missingOptionalTable(manualAuditResult.error)) setAdminError(manualAuditResult.error.message)
+      else setManualTransactionAudit((manualAuditResult.data as ManualTransactionAudit[] | null) ?? [])
+      if (instructionResult.error && !missingOptionalTable(instructionResult.error)) setAdminError(instructionResult.error.message)
+      else setPaymentInstructions((instructionResult.data as PaymentInstruction[] | null) ?? [])
       setCheckedAccessToken(session.access_token)
     }
 
@@ -1396,20 +1459,85 @@ function AdminApp() {
 
   // Satu dataset pemasukan untuk PDF, Excel, dan Word; aturannya sama
   // dengan view finance_income_events (pembayaran ledger + invoice lama
-  // tanpa baris pembayaran, tanpa duplikasi).
-  const financialIncomeEvents = () =>
-    normalizeIncomeEvents(invoicePayments, adminInvoices, (invoice) => invoiceCustomerName(invoice, adminBookings))
-  // Sumber baris sama untuk Excel dan Word.
-  const financialExportRows = () => {
-    const headers = ['Jenis', 'Tanggal (WIB)', 'Nomor', 'Invoice', 'Pelanggan', 'Kategori', 'Metode', 'Status', 'Nominal', 'Catatan']
+  // tanpa baris pembayaran + pembayaran transaksi manual, tanpa duplikasi).
+  const allIncomeEvents = () =>
+    normalizeIncomeEvents(
+      invoicePayments,
+      adminInvoices,
+      (invoice) => invoiceCustomerName(invoice, adminBookings),
+      manualIncomeEvents(manualTransactions, manualTransactionPayments),
+    )
+  const sourceMatches = (origin: TransactionOrigin | undefined) =>
+    financeSourceFilter === 'all' || (origin ?? 'app') === financeSourceFilter
+  const financialIncomeEvents = () => allIncomeEvents().filter((event) => sourceMatches(event.origin))
+  // Pengeluaran operasional admin dihitung sebagai sumber manual; pengeluaran
+  // dari pembayaran manual membawa penandanya sendiri.
+  const financialExpenseRows = () => [
+    ...expenses.map((expense) => ({ ...expense, origin: 'manual' as TransactionOrigin })),
+    ...manualExpenseCash(manualTransactions, manualTransactionPayments),
+    ...manualUnpaidExpenses(manualTransactions),
+  ].filter((expense) => sourceMatches(expense.origin))
+  // Sumber baris sama untuk PDF, Excel, dan Word.
+  const financialDataset = () => {
+    const headers = ['Jenis', 'Tanggal (WIB)', 'Nomor', 'Invoice', 'Pelanggan', 'Kategori', 'Metode', 'Status', 'Nominal', 'Catatan', 'Sumber']
+    const incomeEvents = financialIncomeEvents()
+    const expenseEvents = financialExpenseRows()
     const rows = buildFinancialRows({
-      incomeEvents: financialIncomeEvents(),
-      expenses,
+      incomeEvents,
+      expenses: expenseEvents,
       start: dailyReportRange.start,
       end: dailyReportRange.end,
       methodName: (method) => paymentMethods.find(([value]) => value === method)?.[1],
     })
-    return { headers, rows, amountColumn: 8 }
+    return { headers, rows, amountColumn: 8, incomeEvents, expenseEvents }
+  }
+  const financialExportRows = () => {
+    const { headers, rows, amountColumn } = financialDataset()
+    return { headers, rows, amountColumn }
+  }
+  // Lembar Excel tambahan diturunkan dari baris yang SAMA dengan lembar utama,
+  // jadi tidak ada rumus atau pengambilan data yang berbeda per format.
+  const extraFinancialSheets = () => {
+    const { headers, rows } = financialDataset()
+    const byKind = (kinds: string[]) => rows.filter((row) => kinds.includes(row[0]))
+    const daily = new Map<string, { income: number; expense: number; count: number }>()
+    const categories = new Map<string, { income: number; expense: number }>()
+    rows.forEach((row) => {
+      const day = String(row[1]).slice(0, 10)
+      const amount = typeof row[8] === 'number' ? row[8] : 0
+      const isIncome = row[0] === 'Pemasukan'
+      const isExpense = row[0] === 'Pengeluaran'
+      const dailyEntry = daily.get(day) ?? { income: 0, expense: 0, count: 0 }
+      if (isIncome) dailyEntry.income += amount
+      if (isExpense) dailyEntry.expense += amount
+      if (isIncome || isExpense) dailyEntry.count += 1
+      daily.set(day, dailyEntry)
+      const category = String(row[5] || 'Lainnya')
+      const categoryEntry = categories.get(category) ?? { income: 0, expense: 0 }
+      if (isIncome) categoryEntry.income += amount
+      if (isExpense) categoryEntry.expense += amount
+      categories.set(category, categoryEntry)
+    })
+    return [
+      { name: 'Pemasukan', headers, rows: byKind(['Pemasukan']), amountColumnIndex: 8 },
+      { name: 'Pengeluaran', headers, rows: byKind(['Pengeluaran', 'Utang belum dibayar']), amountColumnIndex: 8 },
+      { name: 'Transaksi Manual', headers, rows: rows.filter((row) => String(row[10]).startsWith('Manual')), amountColumnIndex: 8 },
+      { name: 'Transaksi Aplikasi', headers, rows: rows.filter((row) => String(row[10]).startsWith('Aplikasi')), amountColumnIndex: 8 },
+      {
+        name: 'Rekap Harian',
+        headers: ['Tanggal', 'Pemasukan', 'Pengeluaran', 'Bersih', 'Jumlah transaksi'],
+        rows: [...daily.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([day, value]) =>
+          [day, value.income, value.expense, value.income - value.expense, value.count]),
+        amountColumnIndex: 1,
+      },
+      {
+        name: 'Rekap Kategori',
+        headers: ['Kategori', 'Pemasukan', 'Pengeluaran', 'Selisih'],
+        rows: [...categories.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([category, value]) =>
+          [category, value.income, value.expense, value.income - value.expense]),
+        amountColumnIndex: 1,
+      },
+    ]
   }
   // Rekonsiliasi yang sama untuk PDF, Excel, dan Word. Null bila dashboard
   // belum termuat supaya tidak mencetak angka saldo palsu.
@@ -1431,7 +1559,7 @@ function AdminApp() {
   const exportFinancialExcel = () => {
     const { headers, rows, amountColumn } = financialExportRows()
     saveFile(
-      buildFinancialXlsx(headers, rows, amountColumn, exportPeriodLabel(), getJakartaDateInput(), financialReconciliation()),
+      buildFinancialXlsx(headers, rows, amountColumn, exportPeriodLabel(), getJakartaDateInput(), financialReconciliation(), extraFinancialSheets()),
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx')
   }
   const exportFinancialWord = () => {
@@ -1792,6 +1920,16 @@ function AdminApp() {
       .order('created_at', { ascending: false })
     if (error) throw error
     setBillingProposals((data as BillingProposal[] | null) || [])
+  }
+
+  const reloadPaymentInstructions = async () => {
+    const { data, error } = await supabase
+      .from('payment_instructions')
+      .select(paymentInstructionColumns)
+      .eq('is_active', true)
+      .order('updated_at', { ascending: false })
+    if (error) throw error
+    setPaymentInstructions((data as PaymentInstruction[] | null) || [])
   }
 
   const createBillingProposal = async (event: FormEvent<HTMLFormElement>) => {
@@ -3009,15 +3147,24 @@ function AdminApp() {
     .reduce((sum, item) => sum + Number(item.line_total), 0)
   const currentMonthKey = getJakartaDateInput().slice(0, 7)
   const inCurrentMonth = (value: string) => toJakartaDay(value).slice(0, 7) === currentMonthKey
-  const monthlyRevenue = financialIncomeEvents()
+  const monthlyRevenue = allIncomeEvents()
     .filter((event) => inCurrentMonth(event.date))
     .reduce((sum, event) => sum + event.amount, 0)
   // Rincian piutang/utang dengan rumus yang sama seperti dashboard.
-  const receivableList = receivableItems(adminInvoices, invoicePayments, (invoice) => invoiceCustomerName(invoice, adminBookings))
-  const payableList = payableItems(expenses)
+  const receivableList = [
+    ...receivableItems(adminInvoices, invoicePayments, (invoice) => invoiceCustomerName(invoice, adminBookings)),
+    ...manualReceivableItems(manualTransactions, getJakartaDateInput()),
+  ]
+  const payableList = [
+    ...payableItems(expenses),
+    ...manualPayableItems(manualTransactions, getJakartaDateInput()),
+  ]
   // Hanya kas keluar: pengeluaran void dan utang (belum dibayar) tidak dihitung.
-  const monthlyExpenses = expenses
-    .filter((expense) => expense.status !== 'voided' && (expense.payment_status ?? 'paid') === 'paid' && inCurrentMonth(expenseCashAt(expense)))
+  const monthlyExpenses = [
+    ...expenses.filter((expense) => expense.status !== 'voided' && (expense.payment_status ?? 'paid') === 'paid'),
+    ...manualExpenseCash(manualTransactions, manualTransactionPayments),
+  ]
+    .filter((expense) => inCurrentMonth(expenseCashAt(expense)))
     .reduce((sum, expense) => sum + Number(expense.amount), 0)
   const dailyReportTotals = dailyReport.reduce((totals, row) => ({
     income: totals.income + row.income_total,
@@ -3026,20 +3173,36 @@ function AdminApp() {
     incomeCount: totals.incomeCount + row.income_count,
     expenseCount: totals.expenseCount + row.expense_count,
   }), { income: 0, expenses: 0, net: 0, incomeCount: 0, expenseCount: 0 })
+  // Saat filter sumber aktif, kartu ringkasan mengikuti dataset ekspor yang
+  // sama supaya layar, PDF, Excel, dan Word menampilkan angka identik.
+  const sourceFilteredTotals = financeSourceFilter === 'all' ? null : (() => {
+    const rows = financialExportRows().rows
+    const income = sumByKind(rows, 'Pemasukan')
+    const expenseRows = sumByKind(rows, 'Pengeluaran')
+    return {
+      income,
+      expenses: expenseRows,
+      net: income - expenseRows,
+      incomeCount: rows.filter((row) => row[0] === 'Pemasukan').length,
+      expenseCount: rows.filter((row) => row[0] === 'Pengeluaran').length,
+    }
+  })()
+  const reportTotals = sourceFilteredTotals ?? dailyReportTotals
   const printFinancialReport = () => {
     const d = financialDashboard
+    const dataset = financialDataset()
     void printDocument('finance', {
       startDate: dailyReportRange.start,
       endDate: dailyReportRange.end,
       printedAt: new Date().toISOString(),
-      payments: financialIncomeEvents().map((event) => ({
+      payments: dataset.incomeEvents.map((event) => ({
         date: event.date,
         amount: event.amount,
         method: event.method,
         invoice: event.invoiceNumber || event.reference,
         customer: event.customer,
       })),
-      expenses: expenses.map((expense) => ({
+      expenses: dataset.expenseEvents.map((expense) => ({
         // Kas keluar dicatat pada tanggal bayar; utang memakai tanggal tagihan.
         date: expense.payment_status === 'unpaid' ? expense.incurred_at : expenseCashAt(expense),
         amount: Number(expense.amount),
@@ -3060,6 +3223,7 @@ function AdminApp() {
     if (!selectedPreview) return
     const invoice = selectedPreview
     const booking = selectedPreviewBooking
+    const instruction = paymentInstructions.find((row) => row.invoice_id === invoice.id && row.is_active)
     void printDocument('invoice', {
       number: invoice.invoice_number,
       date: invoice.created_at,
@@ -3082,6 +3246,10 @@ function AdminApp() {
         date: payment.paid_at || payment.created_at, number: payment.transaction_number, amount: Number(payment.amount),
         method: payment.payment_method, reference: payment.reference, notes: payment.notes,
       })),
+      bank: instruction
+        ? [instruction.provider_name, instruction.account_number, instruction.account_name ? `a.n. ${instruction.account_name}` : ''].filter(Boolean).join(' · ')
+        : '',
+      instructions: instruction?.notes || '',
     })
   }
   const archiveCompletedHistory = async () => {
@@ -3162,6 +3330,7 @@ function AdminApp() {
         { section: 'admin-invoices', label: 'Invoice', icon: ReceiptText },
         { section: 'admin-payments', label: 'Pembayaran', icon: CreditCard, badge: pendingProofCount },
         { section: 'admin-expenses', label: 'Pengeluaran', icon: ClipboardList },
+        ...(isFinanceStaffRole(staffRole) ? [{ section: 'admin-transactions-manual', label: 'Transaksi Manual', icon: Plus }] : []),
       ],
     },
     {
@@ -3255,6 +3424,9 @@ function AdminApp() {
             <button className={activeAdminSection === 'admin-invoices' ? 'active' : ''} aria-current={activeAdminSection === 'admin-invoices' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-invoices'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}><ReceiptText size={18} /> {t('Invoice')}</button>
             <button className={activeAdminSection === 'admin-payments' ? 'active' : ''} aria-current={activeAdminSection === 'admin-payments' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-payments'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}><CreditCard size={18} /> {t('Pembayaran')}</button>
             <button className={activeAdminSection === 'admin-expenses' ? 'active' : ''} aria-current={activeAdminSection === 'admin-expenses' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-expenses'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}><ClipboardList size={18} /> {t('Pengeluaran')}</button>
+            {isFinanceStaffRole(staffRole) && (
+              <button className={activeAdminSection === 'admin-transactions-manual' ? 'active' : ''} aria-current={activeAdminSection === 'admin-transactions-manual' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-transactions-manual'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}><Plus size={18} /> {t('Transaksi Manual')}</button>
+            )}
             <button className={activeAdminSection === 'admin-inventory' ? 'active' : ''} aria-current={activeAdminSection === 'admin-inventory' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-inventory'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}><Boxes size={18} /> {t('Stok')}</button>
             <button className={activeAdminSection === 'admin-customer-payments' ? 'active' : ''} aria-current={activeAdminSection === 'admin-customer-payments' ? 'page' : undefined} onClick={() => { setAdminError(''); setProposalError(''); setActiveAdminSection('admin-customer-payments'); document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' }) }}><Settings size={18} /> {t('Pembayaran Customer')}</button>
             {staffRole === 'super_admin' && (
@@ -3597,7 +3769,7 @@ function AdminApp() {
               <article className="tone-purple">
                 <span className="admin-stat-icon"><ReceiptText size={18} /></span>
                 <span className="admin-stat-label">Piutang invoice</span>
-                <strong>{money(adminInvoices.reduce((sum, invoice) => sum + Math.max(0, Number(invoice.amount) - paidForInvoice(invoice)), 0))}</strong>
+                <strong>{money(receivableList.reduce((sum, item) => sum + item.amount, 0))}</strong>
               </article>
             </section>
 
@@ -3652,28 +3824,28 @@ function AdminApp() {
                       <span className="finance-card-icon"><TrendingUp size={18} /></span>
                       <div>
                         <span className="finance-card-label">Total Pemasukan</span>
-                        <strong>{money(dailyReportTotals.income)}</strong>
+                        <strong>{money(reportTotals.income)}</strong>
                       </div>
                     </article>
                     <article className="finance-summary-card tone-red">
                       <span className="finance-card-icon"><TrendingDown size={18} /></span>
                       <div>
                         <span className="finance-card-label">Total Pengeluaran</span>
-                        <strong>{money(dailyReportTotals.expenses)}</strong>
+                        <strong>{money(reportTotals.expenses)}</strong>
                       </div>
                     </article>
                     <article className="finance-summary-card tone-green">
                       <span className="finance-card-icon"><ArrowLeftRight size={18} /></span>
                       <div>
                         <span className="finance-card-label">Arus Kas Bersih</span>
-                        <strong>{money(dailyReportTotals.net)}</strong>
+                        <strong>{money(reportTotals.net)}</strong>
                       </div>
                     </article>
                     <article className="finance-summary-card tone-purple">
                       <span className="finance-card-icon"><ReceiptText size={18} /></span>
                       <div>
                         <span className="finance-card-label">Jumlah Transaksi</span>
-                        <strong>{dailyReportTotals.incomeCount + dailyReportTotals.expenseCount}</strong>
+                        <strong>{reportTotals.incomeCount + reportTotals.expenseCount}</strong>
                       </div>
                     </article>
                   </div>
@@ -3693,6 +3865,25 @@ function AdminApp() {
                     <button type="button" className="finance-preset finance-export export-excel" onClick={exportFinancialExcel} disabled={dailyReportLoading}><FileSpreadsheet size={15} /> Ekspor Excel</button>
                     <button type="button" className="finance-preset finance-export export-word" onClick={exportFinancialWord} disabled={dailyReportLoading}><FileText size={15} /> Ekspor Word</button>
                   </div>
+                  <div className="finance-source-filter" role="group" aria-label="Filter sumber transaksi">
+                    <span>Filter sumber:</span>
+                    {([['all', 'Semua transaksi'], ['app', 'Aplikasi'], ['manual', 'Manual / Walk-in'], ['adjustment', 'Penyesuaian']] as const).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={financeSourceFilter === value}
+                        className={financeSourceFilter === value ? 'finance-source-chip active' : 'finance-source-chip'}
+                        onClick={() => setFinanceSourceFilter(value)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {financeSourceFilter !== 'all' && (
+                    <p className="payment-method-note">
+                      Kartu ringkasan dan ekspor mengikuti filter sumber. Tabel ringkasan harian dari database tetap memuat semua sumber.
+                    </p>
+                  )}
                   {financialDashboardError && <p className="daily-report-error" role="alert">{financialDashboardError}</p>}
                   {financialDashboard && (() => {
                     const rec = financialReconciliation()
@@ -4157,17 +4348,28 @@ function AdminApp() {
                 ) : (
                   <div className="admin-proposal-list">
                     {billingProposals.map((proposal) => (
-                      <AdminBillingProposalCard
-                        key={proposal.id}
-                        proposal={proposal}
-                        booking={adminBookings.find((booking) => booking.id === proposal.booking_id)}
-                        locale={locale}
-                        language={language}
-                        busy={proposalBusyId === proposal.id}
-                        onReview={(decision, note) => { void reviewProposalPayment(proposal, decision, note) }}
-                        onSetPaymentStatus={(decision) => { void setProposalPaymentStatus(proposal, decision) }}
-                        onIssueInvoice={() => { void issueProposalInvoice(proposal) }}
-                      />
+                      <div className="admin-proposal-wrap" key={proposal.id}>
+                        <AdminBillingProposalCard
+                          proposal={proposal}
+                          booking={adminBookings.find((booking) => booking.id === proposal.booking_id)}
+                          locale={locale}
+                          language={language}
+                          busy={proposalBusyId === proposal.id}
+                          onReview={(decision, note) => { void reviewProposalPayment(proposal, decision, note) }}
+                          onSetPaymentStatus={(decision) => { void setProposalPaymentStatus(proposal, decision) }}
+                          onIssueInvoice={() => { void issueProposalInvoice(proposal) }}
+                        />
+                        <PaymentInstructionEditor
+                          target={{ proposalId: proposal.id }}
+                          instruction={paymentInstructions.find((row) => row.proposal_id === proposal.id)}
+                          language={language}
+                          title={`Instruksi pembayaran · ${proposal.description}`}
+                          defaultAmount={Number(proposal.amount)}
+                          onSaved={reloadPaymentInstructions}
+                          onPickerStart={startAdminFilePicker}
+                          onPickerEnd={releaseAdminFilePicker}
+                        />
+                      </div>
                     ))}
                   </div>
                 )}
@@ -4334,6 +4536,7 @@ function AdminApp() {
                         <td>{invoice.due_at ? new Date(invoice.due_at).toLocaleDateString(locale) : '—'}</td>
                         <td>
                           <button className="secondary-button" type="button" onClick={() => setPreviewInvoiceId(invoice.id)}><Printer size={15} /> Cetak / PDF</button>
+                          <button className="secondary-button" type="button" onClick={() => setInstructionInvoiceId(instructionInvoiceId === invoice.id ? '' : invoice.id)}>Instruksi bayar</button>
                           {invoice.payment_status === 'Draft' && (
                             <button className="secondary-button" type="button" onClick={() => startEditInvoice(invoice)}>Edit draf</button>
                           )}
@@ -4346,6 +4549,23 @@ function AdminApp() {
                   </table>
                 </div>
               )}
+              {instructionInvoiceId && (() => {
+                const invoice = adminInvoices.find((item) => item.id === instructionInvoiceId)
+                if (!invoice) return null
+                return (
+                  <PaymentInstructionEditor
+                    key={invoice.id}
+                    target={{ invoiceId: invoice.id }}
+                    instruction={paymentInstructions.find((row) => row.invoice_id === invoice.id)}
+                    language={language}
+                    title={`Instruksi pembayaran · ${invoice.invoice_number}`}
+                    defaultAmount={Math.max(0, Number(invoice.amount) - paidForInvoice(invoice))}
+                    onSaved={reloadPaymentInstructions}
+                    onPickerStart={startAdminFilePicker}
+                    onPickerEnd={releaseAdminFilePicker}
+                  />
+                )
+              })()}
             </section>
 
             {selectedPreview && (
@@ -4677,6 +4897,26 @@ function AdminApp() {
                   </div>
                 )}
               </section>
+            )}
+
+            {isFinanceStaffRole(staffRole) && (
+              <ManualTransactionsPanel
+                staffRole={staffRole}
+                language={language}
+                locale={locale}
+                paymentMethods={paymentMethods.map(([value, label]) => [value, label])}
+                incomeCategories={INCOME_CATEGORIES}
+                expenseCategories={EXPENSE_CATEGORIES}
+                transactions={manualTransactions}
+                items={manualTransactionItems}
+                payments={manualTransactionPayments}
+                audit={manualTransactionAudit}
+                instructions={paymentInstructions}
+                onRefresh={() => { setAdminRefreshToken((current) => current + 1) }}
+                onInstructionsChanged={reloadPaymentInstructions}
+                onPickerStart={startAdminFilePicker}
+                onPickerEnd={releaseAdminFilePicker}
+              />
             )}
 
             <section className="admin-stats finance-stats admin-overview-stats" data-page="admin-inventory">
